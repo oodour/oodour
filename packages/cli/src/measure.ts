@@ -23,7 +23,6 @@ import {
   type TypedSource,
   typeHoppingChain,
   type Unit,
-  type UnitKind,
   unitName,
 } from '@oodour/core';
 import {
@@ -156,12 +155,14 @@ function measuredFile(file: string, source: Source): MeasuredFile {
 
   return {
     file,
-    functions: unitRows(
-      measured,
-      [complexity, abcSize, flogScore, halsteadVolume, maxParams],
-      (kind) => kind !== 'class' && kind !== 'file',
-    ),
-    classes: unitRows(measured, [classLines], (kind) => kind === 'class'),
+    functions: unitRows(measured, [
+      complexity,
+      abcSize,
+      flogScore,
+      halsteadVolume,
+      maxParams,
+    ]),
+    classes: unitRows(measured, [classLines]),
     findings: [
       ...measured.of(dataClumps).flatMap(({ value }) =>
         value.map(({ names, holders }) => ({
@@ -223,11 +224,11 @@ function measuredFile(file: string, source: Source): MeasuredFile {
   };
 }
 
-// One row per unit, in source order, with a key per metric that measured it.
+// One row per unit, in source order, with a key per metric that measured it. A unit only some metrics measure, such as
+// an overload signature, joins the rows after the others, so the rows are sorted.
 function unitRows(
   measured: Measurements,
   metrics: readonly Metric<unknown>[],
-  isKept: (kind: UnitKind) => boolean,
 ): Row[] {
   const rows = new Map<TSESTree.Node, { unit: Unit; values: Row }>();
 
@@ -240,7 +241,6 @@ function unitRows(
   }
 
   return [...rows.values()]
-    .filter(({ unit }) => isKept(unit.kind))
     .sort((a, b) => a.unit.node.range[0] - b.unit.node.range[0])
     .map(({ unit, values }) => ({
       name: unitName(unit),

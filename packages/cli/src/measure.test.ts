@@ -55,6 +55,7 @@ test('each function gets a row with every unit metric that measures it, in sourc
 test('the findings of the file-wide metrics come with their lines, in line order', (context) => {
   const root = folderWith(context, {
     'a.ts': [
+      'export const peek = (o: { _secret: number }) => o._secret;',
       'export function f(a: number, b: number) { return a + b; }',
       'export function g(a: number, b: number) { return a - b; }',
       'export function h(a: number, b: number) { return a * b; }',
@@ -63,7 +64,6 @@ test('the findings of the file-wide metrics come with their lines, in line order
       'export function draw(s: unknown) { if (s instanceof Dog) {} else if (s instanceof Cat) {} }',
       'export class Order { x = 1; total(o: Customer) { this.x; return o.a + o.b + o.c; } }',
       'export function show(on: boolean) { if (on) { return 1; } return 0; }',
-      'export const peek = (o: { _secret: number }) => o._secret;',
     ].join('\n'),
   });
   outsideAnyRepository(context);
@@ -71,18 +71,42 @@ test('the findings of the file-wide metrics come with their lines, in line order
   const [measured] = measureFiles(root, false).files;
 
   assert.deepEqual(measured?.findings, [
-    { metric: 'data-clumps', line: 1, names: ['a', 'b'], lines: [1, 2, 3] },
-    { metric: 'repeated-switches', line: 4, cases: "'a', 'b'", lines: [4, 5] },
-    { metric: 'manual-dispatch', line: 6, subject: 's' },
-    { metric: 'feature-envy', line: 7, name: 'o', count: 3, own: 1 },
-    { metric: 'flag-argument', line: 8, name: 'on' },
     {
       metric: 'private-access',
-      line: 9,
+      line: 1,
       member: '_secret',
       declared: 'underscored',
     },
+    { metric: 'data-clumps', line: 2, names: ['a', 'b'], lines: [2, 3, 4] },
+    { metric: 'repeated-switches', line: 5, cases: "'a', 'b'", lines: [5, 6] },
+    { metric: 'manual-dispatch', line: 7, subject: 's' },
+    { metric: 'feature-envy', line: 8, name: 'o', count: 3, own: 1 },
+    { metric: 'flag-argument', line: 9, name: 'on' },
   ]);
+});
+
+test('an overload signature and a nested function take their place in source order', (context) => {
+  const root = folderWith(context, {
+    'a.ts': [
+      'export function f(a: string): string;',
+      'export function f(a: unknown) {',
+      '  const g = () => a;',
+      '  return g();',
+      '}',
+    ].join('\n'),
+  });
+  outsideAnyRepository(context);
+
+  const [measured] = measureFiles(root, false).files;
+
+  assert.deepEqual(
+    measured?.functions.map((row) => [row['line'], Object.keys(row).length]),
+    [
+      [1, 3],
+      [2, 7],
+      [3, 7],
+    ],
+  );
 });
 
 test('test files are left out, and a file the parser cannot read is named with where it stopped', (context) => {
@@ -113,12 +137,18 @@ test('a trusted repository adds the types, and names a file no project holds as 
         'interface Customer { address: Address }',
         'interface Order { customer: Customer }',
         'export const city = (o: Order) => o.customer.address.city;',
+        'export class Account {',
+        '  // the balance',
+        '  private balance = 0;',
+        '}',
+        'export const peek = (a: Account) => a.balance;',
       ].join('\n'),
       'other/b.ts': 'export const b = (o: { a: { b: 1 } }) => o.a.b;',
     },
   ]);
 
   const measured = measureFiles(root, true);
+  const typed = measured.files.find(({ file }) => file === 'src/a.ts');
 
   assert.equal(measured.trusted, true);
   assert.deepEqual(measured.leftOut.untyped, ['other/b.ts']);
@@ -129,9 +159,20 @@ test('a trusted repository adds the types, and names a file no project holds as 
     ]),
     [
       ['other/b.ts', []],
-      ['src/a.ts', ['type-hopping-chain']],
+      ['src/a.ts', ['type-hopping-chain', 'private-access']],
     ],
   );
+  assert.deepEqual(typed?.findings[1], {
+    metric: 'private-access',
+    line: 9,
+    member: 'balance',
+    declared: 'non-public',
+  });
+  assert.deepEqual(typed?.classes[0]?.['class-lines'], {
+    code: 3,
+    comments: 1,
+    blank: 0,
+  });
 });
 
 test('a repository not trusted gets no types, so no type-hopping chain, and reads no tsconfig.json', (context) => {
