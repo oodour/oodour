@@ -342,6 +342,34 @@ test('a class is found through whichever re-export has it, also when files re-ex
   assert.deepEqual(modules.get('a.ts')?.concreteClassesNamed, ['Store']);
 });
 
+test(
+  'a ring of files that each re-export all the others is followed once per file',
+  { timeout: 10000 },
+  (context) => {
+    const ring = Array.from({ length: 12 }, (_, index) => `r${String(index)}`);
+    const modules = modulesOf(context, {
+      ...Object.fromEntries(
+        ring.map((name) => [
+          `${name}.ts`,
+          [...ring.filter((other) => other !== name), 'store']
+            .map((other) => `export * from './${other}';`)
+            .join('\n'),
+        ]),
+      ),
+      'store.ts': 'export class Store {}',
+      'a.ts': "import { Store } from './r0';",
+    });
+
+    assert.deepEqual(
+      [
+        modules.get('a.ts')?.concreteClassesNamed,
+        dependentsThroughReexports(modules).get('store.ts'),
+      ],
+      [['Store'], ['a.ts']],
+    );
+  },
+);
+
 test('a file is not its own dependent, and files that re-export each other are passed through once', (context) => {
   const modules = modulesOf(context, {
     'lib.ts': "import { other } from './index';\nexport const lib = 1;",

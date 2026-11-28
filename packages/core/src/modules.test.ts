@@ -333,3 +333,35 @@ describe('dependentsThroughReexports', () => {
     ]);
   });
 });
+
+describe('a ring of files that each re-export all the others', () => {
+  const ring = Array.from({ length: 12 }, (_, index) => `r${String(index)}`);
+  const files = {
+    ...Object.fromEntries(
+      ring.map((name) => [
+        `${name}.ts`,
+        [...ring.filter((other) => other !== name), 'store']
+          .map((other) => `export * from './${other}';`)
+          .join('\n'),
+      ]),
+    ),
+    'store.ts': 'export class Store {}',
+    'a.ts': "import { Store } from './r0';",
+  };
+
+  it(
+    'is followed once per file, so the class and the dependents come out at once',
+    { timeout: 5000 },
+    () => {
+      const modules = modulesOf(files);
+
+      assert.deepEqual(
+        [
+          modules.get('a.ts')?.concreteClassesNamed,
+          dependentsThroughReexports(modules).get('store.ts'),
+        ],
+        [['Store'], ['a.ts']],
+      );
+    },
+  );
+});

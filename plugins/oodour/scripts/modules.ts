@@ -41,32 +41,39 @@ export function readModules(
     }),
   );
 
-  const classExported = (
-    file: string,
-    name: string,
-    passed: ReadonlySet<string>,
-  ): string | undefined => {
-    const facts = parsed.get(file);
-    const own = facts?.classNameByExportName.get(name);
+  // Each file and name is looked at once per search, so files that re-export each other cost no more than a chain.
+  const classExported = (file: string, name: string): string | undefined => {
+    const seen = new Set<string>();
+    const search = (at: string, wanted: string): string | undefined => {
+      const facts = parsed.get(at);
+      const key = `${at}\n${wanted}`;
 
-    if (own !== undefined || facts === undefined || passed.has(file)) {
-      return own;
-    }
+      if (facts === undefined || seen.has(key)) {
+        return undefined;
+      }
 
-    return facts.reexports
-      .map(({ from, originalNameByExportName: originals }) => {
-        const original =
-          originals === 'all'
-            ? name === 'default'
-              ? undefined
-              : name
-            : originals.get(name);
+      seen.add(key);
 
-        return original === undefined
-          ? undefined
-          : classExported(from, original, new Set([...passed, file]));
-      })
-      .find((found) => found !== undefined);
+      const own = facts.classNameByExportName.get(wanted);
+
+      if (own !== undefined) {
+        return own;
+      }
+
+      for (const { from, originalNameByExportName } of facts.reexports) {
+        const original = passedOnAs(originalNameByExportName, wanted);
+        const found =
+          original === undefined ? undefined : search(from, original);
+
+        if (found !== undefined) {
+          return found;
+        }
+      }
+
+      return undefined;
+    };
+
+    return search(file, name);
   };
 
   return new Map(
@@ -82,7 +89,7 @@ export function readModules(
         },
       ]) => {
         const imported = importedNames.flatMap(({ from, name }) =>
-          present(classExported(from, name, new Set())),
+          present(classExported(from, name)),
         );
         const concreteClassesNamed = [
           ...new Set([...imported, ...createdClasses]),
@@ -112,25 +119,43 @@ export function dependentsThroughReexports(
     ({ imported }) => imported,
   );
 
-  const dependents = (
-    file: string,
-    passedThrough: ReadonlySet<string>,
-  ): string[] =>
-    (importers.get(file) ?? [])
-      .map((edge) => edge.file)
-      .filter((importer) => !passedThrough.has(importer))
-      .flatMap((importer) =>
-        modules.get(importer)?.reexportsOnly === true
-          ? dependents(importer, new Set([...passedThrough, importer]))
-          : [importer],
-      );
+  // A breadth-first walk through the files that only re-export, each entered once.
+  const dependents = (file: string): string[] => {
+    const found = new Set<string>();
+    const passedThrough = new Set([file]);
+    const waiting = [file];
 
-  return new Map(
-    [...modules.keys()].map((file) => [
-      file,
-      [...new Set(dependents(file, new Set([file])))].sort(),
-    ]),
-  );
+    for (const reached of waiting) {
+      for (const { file: importer } of importers.get(reached) ?? []) {
+        if (passedThrough.has(importer)) {
+          continue;
+        }
+
+        if (modules.get(importer)?.reexportsOnly === true) {
+          passedThrough.add(importer);
+          waiting.push(importer);
+        } else {
+          found.add(importer);
+        }
+      }
+    }
+
+    return [...found].sort();
+  };
+
+  return new Map([...modules.keys()].map((file) => [file, dependents(file)]));
+}
+
+/** The name a re-export takes `name` from, or undefined when it does not pass `name` on. */
+function passedOnAs(
+  originals: ReadonlyMap<string, string> | 'all',
+  name: string,
+): string | undefined {
+  if (originals !== 'all') {
+    return originals.get(name);
+  }
+
+  return name === 'default' ? undefined : name;
 }
 
 function parse(
