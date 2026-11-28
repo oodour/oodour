@@ -6,7 +6,15 @@
   "namedInputs": {
     "cliDependencies": [
       {
-        "externalDependencies": ["typescript", "ignore", "eslint", "@typescript-eslint/parser", "@types/node"]
+        "externalDependencies": [
+          "typescript",
+          "ignore",
+          "@typescript-eslint/scope-manager",
+          "@typescript-eslint/typescript-estree",
+          "@typescript-eslint/visitor-keys",
+          "esquery",
+          "@types/node"
+        ]
       }
     ]
   },

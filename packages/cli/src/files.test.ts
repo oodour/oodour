@@ -23,7 +23,7 @@ import {
   setForTest,
   writeFiles,
 } from './fixtures.ts';
-import { filesBelow, isTest, sources } from './files.ts';
+import { filesBelow, sources } from './files.ts';
 import { gitIn } from './git.ts';
 import { ignoreFileIn, isIgnored } from './gitignore.ts';
 
@@ -632,32 +632,6 @@ test("an ignore file's rules apply only to paths below its own folder", () => {
     isIgnored([ignoreFileIn('lib', 'x.ts\n')], 'other/x.ts', false),
     false,
   );
-});
-
-test('a test file is named .test or .spec, or sits in a __tests__ folder', () => {
-  const files = [
-    'src/a.test.ts',
-    'src/b.spec.jsx',
-    'src/__tests__/c.ts',
-    'src/f.test.mjs',
-    '__tests__/g.ts',
-    'src/d.ts',
-    'src/testing.ts',
-    'latest.ts',
-    'src/e.test.json',
-  ];
-
-  assert.deepEqual(files.map(isTest), [
-    true,
-    true,
-    true,
-    true,
-    true,
-    false,
-    false,
-    false,
-    false,
-  ]);
 });
 
 test('outside a repository the sources are the files below the scope, without node_modules or folders', (context) => {

@@ -1,49 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  complexity as cyclomaticComplexity,
+  dependentsThroughReexports,
+  type FileMeasures,
+  type FunctionComplexity,
+  hotspotPolicy as policy,
+  isTest,
+  measure,
+  type ModuleShape,
+  moduleShape,
+  parseSource,
+  type Ranked,
+  unitName,
+} from '@oodour/core';
 import { churn, type HistoryLimit, type Uncountable } from './churn.ts';
-import { type FunctionComplexity, functionComplexity } from './complexity.ts';
-import { type Ignored, isTest, sources } from './files.ts';
+import { type Ignored, sources } from './files.ts';
 import { gitIn, repositoryTop } from './git.ts';
-import { dependentsThroughReexports, readModules } from './modules.ts';
-
-export interface FileMeasures {
-  readonly file: string;
-  readonly commits: number;
-  readonly dependents: { readonly production: number; readonly test: number };
-  readonly largest: FunctionComplexity | undefined;
-  readonly exportsConcreteClass: boolean;
-  readonly concreteClassesNamed: readonly string[];
-}
-
-export type Quadrant =
-  | 'changed and complex'
-  | 'depended on'
-  | 'complex, seldom changed'
-  | 'simple';
-
-const auditFirstQuadrants: readonly Quadrant[] = [
-  'changed and complex',
-  'depended on',
-];
-
-const policy = {
-  percentile: 75,
-  leastCommits: 2,
-  leastComplexity: 5,
-  dependentsShare: 10,
-  leastDependents: 2,
-} as const;
-
-export interface Thresholds {
-  readonly commits: number;
-  readonly complexity: number;
-  readonly dependents: number;
-}
-
-export interface Ranked {
-  readonly thresholds: Thresholds;
-  readonly rows: readonly (FileMeasures & { readonly quadrant: Quadrant })[];
-}
+import { readModules } from './modules.ts';
 
 export type Uncounted = Uncountable | 'no repository' | 'untrusted';
 
@@ -71,7 +45,16 @@ export function measureScope(
   const counted = repository ? churn(repository.git, since) : uncounted;
   const commitsOf = (file: string): number =>
     typeof counted === 'string' ? 0 : (counted.commits.get(file) ?? 0);
-  const modules = readModules(root, all);
+  const parsed = new Map(all.map((file) => [file, parsedFile(root, file)]));
+  const modules = readModules(
+    root,
+    all,
+    new Map(
+      [...parsed].flatMap(([file, result]) =>
+        'parseError' in result ? [] : [[file, result.shape] as const],
+      ),
+    ),
+  );
   const dependents = dependentsThroughReexports(modules);
   const production = inScope.filter((file) => !isTest(file));
   const reexportsOnly = production.filter(
@@ -80,41 +63,32 @@ export function measureScope(
   const measured = production
     .filter((file) => modules.get(file)?.reexportsOnly !== true)
     .map((file) => {
-      // Stryker disable ArrayDeclaration: every file listed has its facts, so no fallback is taken
-      const { concreteClasses, concreteClassesNamed } = modules.get(file) ?? {
+      const result = parsed.get(file) ?? parsedFile(root, file);
+
+      if ('parseError' in result) {
+        return result;
+      }
+
+      // Stryker disable ArrayDeclaration: every file that parsed has its facts, so no fallback is taken
+      const facts = modules.get(file) ?? {
         concreteClasses: [],
         concreteClassesNamed: [],
       };
       // Stryker restore ArrayDeclaration
       // Stryker disable next-line ArrayDeclaration: every file listed has its dependents, an empty list at least
       const importers = dependents.get(file) ?? [];
-      const complexity = functionComplexity(
-        file,
-        readFileSync(join(root, file), 'utf8'),
-      );
 
-      return 'parseError' in complexity
-        ? complexity
-        : {
-            file,
-            commits: commitsOf(file),
-            dependents: {
-              production: importers.filter((importer) => !isTest(importer))
-                .length,
-              test: importers.filter(isTest).length,
-            },
-            largest: complexity.functions.reduce<
-              FunctionComplexity | undefined
-            >(
-              (most, next) =>
-                most === undefined || next.complexity > most.complexity
-                  ? next
-                  : most,
-              undefined,
-            ),
-            exportsConcreteClass: concreteClasses.length > 0,
-            concreteClassesNamed,
-          };
+      return {
+        file,
+        commits: commitsOf(file),
+        dependents: {
+          production: importers.filter((importer) => !isTest(importer)).length,
+          test: importers.filter(isTest).length,
+        },
+        largest: result.largest,
+        exportsConcreteClass: facts.concreteClasses.length > 0,
+        concreteClassesNamed: facts.concreteClassesNamed,
+      };
     });
 
   return {
@@ -128,6 +102,47 @@ export function measureScope(
     ),
     skipped,
     ignored,
+  };
+}
+
+interface ParsedFile {
+  readonly largest: FunctionComplexity | undefined;
+  readonly shape: ModuleShape;
+}
+
+// One parse and one walk per file give both its largest function and its module facts.
+function parsedFile(
+  root: string,
+  file: string,
+): ParsedFile | { readonly parseError: string } {
+  const source = parseSource(readFileSync(join(root, file), 'utf8'), file);
+
+  if ('parseError' in source) {
+    return source;
+  }
+
+  const measured = measure(source, [cyclomaticComplexity, moduleShape]);
+  const [shape] = measured.of(moduleShape);
+
+  if (shape === undefined) {
+    // Stryker disable next-line StringLiteral: the walk always closes the file unit, so nothing reaches this message
+    throw new Error(`The module shape of ${file} was not measured.`);
+  }
+
+  return {
+    largest: measured
+      .of(cyclomaticComplexity)
+      .map(({ unit, value }) => ({
+        name: unitName(unit),
+        line: unit.node.loc.start.line,
+        complexity: value,
+      }))
+      .reduce<FunctionComplexity | undefined>(
+        (most, next) =>
+          most === undefined || next.complexity > most.complexity ? next : most,
+        undefined,
+      ),
+    shape: shape.value,
   };
 }
 
@@ -226,72 +241,4 @@ export function renderHotspots(
     ...rows.map((row) => `| ${row} |`),
     '',
   ].join('\n');
-}
-
-export function rankHotspots(
-  files: readonly FileMeasures[],
-  limit: number,
-): Ranked {
-  const thresholds = {
-    commits: Math.max(
-      policy.leastCommits,
-      percentileOf(
-        files.flatMap(({ commits }) => (commits > 0 ? [commits] : [])),
-      ),
-    ),
-    complexity: Math.max(
-      policy.leastComplexity,
-      percentileOf(
-        files.flatMap(({ largest }) => (largest ? [largest.complexity] : [])),
-      ),
-    ),
-    dependents: Math.max(
-      policy.leastDependents,
-      Math.ceil(files.length / policy.dependentsShare),
-    ),
-  };
-  const complexityOf = (measured: FileMeasures): number =>
-    // Stryker disable next-line LzJsNumericLiteral: a function's complexity is 1 at least, so any value below 1 ranks a file with no function after the others
-    measured.largest?.complexity ?? 0;
-  const quadrantOf = (measured: FileMeasures): Quadrant => {
-    const often = measured.commits >= thresholds.commits;
-    const complex = complexityOf(measured) >= thresholds.complexity;
-
-    if (often && complex) {
-      return 'changed and complex';
-    }
-
-    if (
-      measured.dependents.production >= thresholds.dependents &&
-      (often || measured.exportsConcreteClass)
-    ) {
-      return 'depended on';
-    }
-
-    return complex ? 'complex, seldom changed' : 'simple';
-  };
-  const ranked = files
-    .map((measured) => ({ ...measured, quadrant: quadrantOf(measured) }))
-    .sort((a, b) => b.commits - a.commits || complexityOf(b) - complexityOf(a));
-  const auditFirst = auditFirstQuadrants.flatMap((quadrant) =>
-    ranked.filter((row) => row.quadrant === quadrant),
-  );
-  const rest = ranked.filter(
-    (row) => !auditFirstQuadrants.includes(row.quadrant),
-  );
-
-  return {
-    thresholds,
-    rows: [
-      ...auditFirst,
-      ...rest.slice(0, Math.max(0, limit - auditFirst.length)),
-    ],
-  };
-}
-
-function percentileOf(values: readonly number[]): number {
-  const index = Math.ceil((values.length * policy.percentile) / 100) - 1;
-
-  // Stryker disable next-line LzJsNumericLiteral: no values have no percentile, and each threshold has a least value of 2 or more
-  return values.toSorted((a, b) => a - b)[index] ?? 0;
 }

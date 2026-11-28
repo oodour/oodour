@@ -14,6 +14,8 @@ import {
 import { runCommand } from './command.ts';
 
 const cli = join(import.meta.dirname, 'oodour.ts');
+// The workspace links the core's package, whose built files a test run does not build first.
+const sourceCondition = '--conditions=@oodour/source';
 const usage =
   'usage: node oodour.ts [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n';
 
@@ -25,6 +27,7 @@ test('hotspots prints the hot-spot report for the scope it is given, counting co
   const run = spawnSync(
     process.execPath,
     [
+      sourceCondition,
       cli,
       '--trusted-repository',
       'hotspots',
@@ -59,7 +62,10 @@ test("a run keeps the CLI's compiled code in the temporary folder, for the next 
   Reflect.deleteProperty(env, 'NODE_COMPILE_CACHE');
   Reflect.deleteProperty(env, 'NODE_DISABLE_COMPILE_CACHE');
 
-  const run = spawnSync(process.execPath, [cli], { encoding: 'utf8', env });
+  const run = spawnSync(process.execPath, [sourceCondition, cli], {
+    encoding: 'utf8',
+    env,
+  });
 
   assert.equal(run.status, 2, run.stderr);
   assert.ok(
@@ -93,10 +99,14 @@ test('a relative folder, and no folder at all, are read from the working folder'
   ]);
 
   const runs = [['hotspots', 'lib'], ['hotspots']].map((args) =>
-    spawnSync(process.execPath, [cli, '--trusted-repository', ...args], {
-      cwd: root,
-      encoding: 'utf8',
-    }),
+    spawnSync(
+      process.execPath,
+      [sourceCondition, cli, '--trusted-repository', ...args],
+      {
+        cwd: root,
+        encoding: 'utf8',
+      },
+    ),
   );
 
   assert.deepEqual(
@@ -128,7 +138,7 @@ test(
 
     const run = spawnSync(
       process.execPath,
-      [cli, '--trusted-repository', 'hotspots'],
+      [sourceCondition, cli, '--trusted-repository', 'hotspots'],
       { cwd: root, encoding: 'utf8', env },
     );
 
@@ -155,7 +165,9 @@ test('a limit of 1 lists one file, with nothing on stderr', (context) => {
 });
 
 test('the command line writes a refusal to stderr and exits with its status', () => {
-  const run = spawnSync(process.execPath, [cli, 'churn'], { encoding: 'utf8' });
+  const run = spawnSync(process.execPath, [sourceCondition, cli, 'churn'], {
+    encoding: 'utf8',
+  });
 
   assert.deepEqual(
     [run.status, run.stdout, run.stderr],

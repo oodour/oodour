@@ -31,10 +31,6 @@ export interface Sources {
 
 const source = /(?<!\.d)\.[cm]?[jt]sx?$/;
 
-export function isTest(file: string): boolean {
-  return /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)__tests__\//.test(file);
-}
-
 // Git never lists what is in .git, whatever its case where names have none; node_modules is left out by choice.
 const isNotWalked = (name: string): boolean =>
   isNamed(name, '.git') || name === 'node_modules';

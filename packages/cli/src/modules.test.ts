@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type TestContext, test } from 'node:test';
-import { folderWith, writeFiles } from './fixtures.ts';
 import {
-  boundedTo,
   dependentsThroughReexports,
-  readModules,
-} from './modules.ts';
+  measure,
+  moduleShape,
+  parseSource,
+} from '@oodour/core';
+import { folderWith, writeFiles } from './fixtures.ts';
+import { boundedTo, readModules } from './modules.ts';
 
 function modulesOf(
   context: TestContext,
@@ -16,10 +18,23 @@ function modulesOf(
 ) {
   const root = folderWith(context, files);
   prepare?.(root);
+  const sources = Object.entries(files).filter(([file]) =>
+    /(?<!\.d)\.[cm]?[jt]sx?$/.test(file),
+  );
 
   return readModules(
     root,
-    Object.keys(files).filter((file) => /(?<!\.d)\.[cm]?[jt]sx?$/.test(file)),
+    sources.map(([file]) => file),
+    new Map(
+      sources.map(([file, text]) => {
+        const source = parseSource(text, file);
+        assert.ok(!('parseError' in source), `${file} parses`);
+        const [shape] = measure(source, [moduleShape]).of(moduleShape);
+        assert.ok(shape, `${file} has a shape`);
+
+        return [file, shape.value];
+      }),
+    ),
   );
 }
 

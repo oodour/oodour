@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { enableCompileCache } from 'node:module';
 
 // Node.js keeps the compiled code of the modules imported below in a folder under the system's temporary folder, so the

@@ -1,3 +1,4 @@
+import { commitsPerCurrentPath } from '@oodour/core';
 import type { Git } from './git.ts';
 
 export type HistoryLimit = 'shallow' | 'partial';
@@ -71,24 +72,3 @@ const promisorIn = (config: string): boolean =>
           ))
       );
     });
-
-export function commitsPerCurrentPath(
-  newestFirstLog: string,
-): Map<string, number> {
-  const commits = new Map<string, number>();
-  const laterPath = new Map<string, string>();
-
-  for (const line of newestFirstLog.split('\n')) {
-    const [, from, to] = line.split('\t');
-
-    if (from !== undefined) {
-      const path = laterPath.get(to ?? from) ?? to ?? from;
-
-      commits.set(path, (commits.get(path) ?? 0) + 1);
-      // Without a rename this names the path the line already counts for.
-      laterPath.set(from, path);
-    }
-  }
-
-  return commits;
-}

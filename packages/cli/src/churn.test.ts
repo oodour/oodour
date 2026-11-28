@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { churn, commitsPerCurrentPath } from './churn.ts';
+import { churn } from './churn.ts';
 import {
   commitFiles,
   folderWith,
@@ -26,61 +26,12 @@ import {
 } from './fixtures.ts';
 import { type Git, gitIn } from './git.ts';
 
-const hash = (digit: string): string => digit.repeat(40);
-
 function gitOf(folder: string): Git {
   const repository = gitIn(folder);
   assert.ok(repository);
 
   return repository.git;
 }
-
-test('a file one commit changed counts one commit', () => {
-  const log = [hash('a'), '', 'M\tsrc/a.ts', ''].join('\n');
-
-  assert.deepEqual(commitsPerCurrentPath(log), new Map([['src/a.ts', 1]]));
-});
-
-test('each commit that changes a file adds one to its count', () => {
-  const log = [
-    hash('b'),
-    '',
-    'M\tsrc/a.ts',
-    'A\tsrc/b.ts',
-    '',
-    hash('a'),
-    '',
-    'A\tsrc/a.ts',
-    '',
-  ].join('\n');
-
-  assert.deepEqual(
-    commitsPerCurrentPath(log),
-    new Map([
-      ['src/a.ts', 2],
-      ['src/b.ts', 1],
-    ]),
-  );
-});
-
-test('the commits before a rename count for the path the file has now', () => {
-  const log = [
-    hash('c'),
-    '',
-    'R100\tsrc/b.ts\tsrc/c.ts',
-    '',
-    hash('b'),
-    '',
-    'R087\tsrc/a.ts\tsrc/b.ts',
-    '',
-    hash('a'),
-    '',
-    'A\tsrc/a.ts',
-    '',
-  ].join('\n');
-
-  assert.deepEqual(commitsPerCurrentPath(log), new Map([['src/c.ts', 3]]));
-});
 
 test('churn counts the commits of the period in a repository and leaves out older ones', (context) => {
   const root = repositoryWith(context, []);
