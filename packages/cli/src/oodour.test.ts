@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import {
   folderWith,
   networkShare,
+  outsideAnyRepository,
   refusedByGit,
   repositoryWith,
   setForTest,
@@ -17,7 +18,8 @@ const cli = join(import.meta.dirname, 'oodour.ts');
 // The workspace links the core's package, whose built files a test run does not build first.
 const sourceCondition = '--conditions=@oodour/source';
 const usage =
-  'usage: node oodour.ts [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n';
+  'usage: oodour [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n' +
+  '       oodour [--trusted-repository] measure [-- <folder>]\n';
 
 test('hotspots prints the hot-spot report for the scope it is given, counting commits in a trusted repository', (context) => {
   const root = repositoryWith(context, [
@@ -91,6 +93,23 @@ test('a repository not trusted gets no commit counts, and its history line says 
     /\nHistory: a repository not trusted with --trusted-repository, so no commit counts, and no file counts as often changed\.\n/,
   );
   assert.match(stdout, /\n\| a\.ts \| - \| 0, 0 \|/);
+});
+
+test('measure prints the measurements as JSON, under the scope as it was given', (context) => {
+  const root = folderWith(context, { 'a.ts': 'export const a = 1;' });
+  outsideAnyRepository(context);
+
+  const { status, stdout, stderr } = runCommand(['measure', root]);
+  const printed: unknown = JSON.parse(stdout);
+
+  assert.deepEqual([status, stderr], [0, '']);
+  assert.ok(stdout.endsWith('}\n'));
+  assert.deepEqual(printed, {
+    scope: root,
+    trusted: false,
+    files: [{ file: 'a.ts', functions: [], classes: [], findings: [] }],
+    leftOut: { notParsed: [], untyped: [], skipped: [], ignored: [] },
+  });
 });
 
 test('a relative folder, and no folder at all, are read from the working folder', (context) => {
@@ -266,6 +285,15 @@ test('a wrong argument is named above the usage, with exit 2', () => {
     [
       ['hotspots', '.', '--trusted-repository'],
       '--trusted-repository goes first, before the command',
+    ],
+    [['measure', 'a', 'b'], 'one folder at most, not b'],
+    [
+      ['measure', '--since', '1 week ago'],
+      '--since and --limit belong to hotspots, not measure',
+    ],
+    [
+      ['measure', '--limit', '5'],
+      '--since and --limit belong to hotspots, not measure',
     ],
   ];
 

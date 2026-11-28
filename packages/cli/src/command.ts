@@ -1,15 +1,19 @@
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { localPath } from './below.ts';
 import { rankHotspots } from '@oodour/core';
+import { localPath } from './below.ts';
 import { measureScope, renderHotspots } from './hotspots.ts';
+import { measureFiles } from './measure.ts';
 
-interface HotspotsCommand {
-  readonly scope: string;
-  readonly since: string;
-  readonly limit: number;
-}
+type Command =
+  | {
+      readonly name: 'hotspots';
+      readonly scope: string;
+      readonly since: string;
+      readonly limit: number;
+    }
+  | { readonly name: 'measure'; readonly scope: string };
 
 export interface CommandResult {
   readonly status: number;
@@ -18,10 +22,11 @@ export interface CommandResult {
 }
 
 const usage =
-  'usage: node oodour.ts [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n';
+  'usage: oodour [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n' +
+  '       oodour [--trusted-repository] measure [-- <folder>]\n';
 const trustFlag = '--trusted-repository';
 
-function parseCommand(args: readonly string[]): HotspotsCommand | string {
+function parseCommand(args: readonly string[]): Command | string {
   let parsed;
 
   try {
@@ -29,8 +34,8 @@ function parseCommand(args: readonly string[]): HotspotsCommand | string {
       args: [...args],
       allowPositionals: true,
       options: {
-        since: { type: 'string', default: '12 months ago' },
-        limit: { type: 'string', default: '30' },
+        since: { type: 'string' },
+        limit: { type: 'string' },
         'trusted-repository': { type: 'boolean' },
       },
     });
@@ -44,13 +49,14 @@ function parseCommand(args: readonly string[]): HotspotsCommand | string {
   }
 
   const [command, scope = '.', extra] = parsed.positionals;
-  const limit = Number(parsed.values.limit);
+  const { since = '12 months ago', limit: written = '30' } = parsed.values;
+  const limit = Number(written);
 
   if (command === undefined) {
     return 'no command';
   }
 
-  if (command !== 'hotspots') {
+  if (command !== 'hotspots' && command !== 'measure') {
     return `unknown command ${command}`;
   }
 
@@ -58,11 +64,34 @@ function parseCommand(args: readonly string[]): HotspotsCommand | string {
     return `one folder at most, not ${extra}`;
   }
 
-  if (!Number.isInteger(limit) || limit < 1) {
-    return `--limit takes a whole number of 1 or more, not ${parsed.values.limit}`;
+  if (command === 'measure') {
+    return parsed.values.since === undefined &&
+      parsed.values.limit === undefined
+      ? { name: command, scope }
+      : '--since and --limit belong to hotspots, not measure';
   }
 
-  return { scope, since: parsed.values.since, limit };
+  if (!Number.isInteger(limit) || limit < 1) {
+    return `--limit takes a whole number of 1 or more, not ${written}`;
+  }
+
+  return { name: command, scope, since, limit };
+}
+
+function report(command: Command, folder: string, trusted: boolean): string {
+  if (command.name === 'measure') {
+    return `${JSON.stringify({ scope: command.scope, ...measureFiles(folder, trusted) }, null, 2)}\n`;
+  }
+
+  const { scope, since, limit } = command;
+  const measured = measureScope(folder, since, trusted);
+
+  return renderHotspots(
+    scope,
+    since,
+    measured,
+    rankHotspots(measured.files, limit),
+  );
 }
 
 export function runCommand(args: readonly string[]): CommandResult {
@@ -73,7 +102,7 @@ export function runCommand(args: readonly string[]): CommandResult {
     return { status: 2, stdout: '', stderr: `oodour: ${command}\n${usage}` };
   }
 
-  const { scope, since, limit } = command;
+  const { scope } = command;
   // Windows and Node.js apply a `..` by text, so the folder is checked and read by the same resolved text.
   const folder = resolve(scope);
 
@@ -91,18 +120,7 @@ export function runCommand(args: readonly string[]): CommandResult {
   }
 
   try {
-    const measured = measureScope(folder, since, trusted);
-
-    return {
-      status: 0,
-      stdout: renderHotspots(
-        scope,
-        since,
-        measured,
-        rankHotspots(measured.files, limit),
-      ),
-      stderr: '',
-    };
+    return { status: 0, stdout: report(command, folder, trusted), stderr: '' };
   } catch (error) {
     return {
       status: 1,

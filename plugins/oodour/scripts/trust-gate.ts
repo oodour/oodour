@@ -11,7 +11,7 @@ function fieldOf(value: unknown, name: string): unknown {
 // The plugin's own script, then the command name as the first argument: the CLI reads trust only from the first one.
 // Only plain argument characters may follow: Bash and PowerShell each have characters that start a second command.
 const untrustedForm =
-  /^[ \t]*node[ \t]+(?:"(?<quoted>[^"]+)"|(?<bare>[^\s"]+))[ \t]+hotspots(?:[ \t][\p{L}\p{N} \t"'/\\:._~=+@-]*)?$/u;
+  /^[ \t]*node[ \t]+(?:"(?<quoted>[^"]+)"|(?<bare>[^\s"]+))[ \t]+(?:hotspots|measure)(?:[ \t][\p{L}\p{N} \t"'/\\:._~=+@-]*)?$/u;
 
 const withSlashes = (path: string): string => path.replaceAll('\\', '/');
 

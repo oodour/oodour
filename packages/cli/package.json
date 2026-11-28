@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@oodour/core": "0.0.0",
+    "@typescript-eslint/typescript-estree": "^8.72.1",
     "ignore": "^7.0.14",
     "typescript": "~6.0.3"
   }

@@ -30,6 +30,20 @@ test('in auto mode the untrusted command runs without asking', () => {
   );
 });
 
+test('in auto mode an untrusted measure runs without asking, and a trusted one asks', () => {
+  assert.deepEqual(
+    [
+      trustDecision(call(`node ${script} measure -- D:/repo`), root),
+      trustDecision(
+        call(`node ${script} --trusted-repository measure -- D:/repo`),
+        root,
+      ),
+      trustDecision(call(`node ${script} measurements -- D:/repo`), root),
+    ],
+    [undefined, 'ask', 'ask'],
+  );
+});
+
 test('in auto mode any other call of an oodour.ts asks, since its words could reach the CLI as the trust flag', () => {
   const commands = [
     `node ${script} hotspots -- D:/repo && node ${script} --trusted-repository hotspots -- D:/repo`,
