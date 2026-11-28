@@ -1,5 +1,16 @@
 export { builtInConstructors } from './built-in-constructors.ts';
 export {
+  commitsPerCurrentPath,
+  type FileMeasures,
+  type FunctionComplexity,
+  hotspotPolicy,
+  isTest,
+  type Quadrant,
+  type Ranked,
+  rankHotspots,
+  type Thresholds,
+} from './hotspots.ts';
+export {
   defineMetric,
   measure,
   type Measurement,
@@ -10,6 +21,12 @@ export {
   type SourceFor,
   type UnitOf,
 } from './metric.ts';
+export {
+  dependentsThroughReexports,
+  linkModules,
+  type ModuleFacts,
+  type ResolveImport,
+} from './modules.ts';
 export { type AbcCounts, abcSize } from './metrics/abc-size.ts';
 export { type ClassLines, classLines } from './metrics/class-lines.ts';
 export { complexity } from './metrics/complexity.ts';
@@ -35,6 +52,7 @@ export {
   type RepeatedSwitch,
   repeatedSwitches,
 } from './metrics/repeated-switches.ts';
+export { moduleShape, type ModuleShape } from './metrics/module-shape.ts';
 export { defineSelectorMetric } from './metrics/selector-matches.ts';
 export {
   type TypeHoppingChain,

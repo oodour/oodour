@@ -1,0 +1,303 @@
+import {
+  AST_NODE_TYPES,
+  type TSESTree,
+} from '@typescript-eslint/typescript-estree';
+import { defineMetric } from '../metric.ts';
+
+/** What one file says about modules, read from its own tree. Specifiers are as written, not yet resolved. */
+export interface ModuleShape {
+  /**
+   * Every module the file names: imports, exports from, `import x = require`, `require()`, `import()`, import types,
+   * and in a module the modules it augments. A method named `require` names none.
+   */
+  readonly importSpecifiers: readonly string[];
+  /** True when the file has an export statement and every statement imports or exports without declaring anything. */
+  readonly reexportsOnly: boolean;
+  /** The classes declared here that are not abstract, by the name each is exported under. */
+  readonly classNameByExportName: ReadonlyMap<string, string>;
+  /** What the file passes on from other modules: some names, or with `export *` every name but the default. */
+  readonly reexports: readonly {
+    readonly specifier: string;
+    readonly originalNameByExportName: ReadonlyMap<string, string> | 'all';
+  }[];
+  /** The names the file imports from each module, `default` for a default import; namespace imports name none. */
+  readonly importedNames: readonly {
+    readonly specifier: string;
+    readonly name: string;
+  }[];
+  /** The classes declared here that the file creates with `new`. */
+  readonly createdClasses: readonly string[];
+}
+
+interface Collected {
+  readonly importSpecifiers: string[];
+  readonly created: string[];
+}
+
+type ModuleName = TSESTree.Identifier | TSESTree.StringLiteral;
+
+const nameOf = (name: ModuleName): string =>
+  name.type === AST_NODE_TYPES.Identifier ? name.name : name.value;
+
+/** A string literal's value, or a template literal's when it has no substitutions. */
+function stringOf(node: TSESTree.Node | null): string[] {
+  if (node?.type === AST_NODE_TYPES.TemplateLiteral) {
+    const [quasi] = node.quasis;
+
+    return node.expressions.length === 0 && quasi?.value.cooked != null
+      ? [quasi.value.cooked]
+      : [];
+  }
+
+  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string'
+    ? [node.value]
+    : [];
+}
+
+const isModuleSyntax = (statement: TSESTree.ProgramStatement): boolean =>
+  statement.type === AST_NODE_TYPES.ImportDeclaration ||
+  statement.type === AST_NODE_TYPES.ExportAllDeclaration ||
+  statement.type === AST_NODE_TYPES.ExportNamedDeclaration ||
+  statement.type === AST_NODE_TYPES.ExportDefaultDeclaration ||
+  statement.type === AST_NODE_TYPES.TSExportAssignment;
+
+/** In a module, `declare module './x'` augments that module, so it depends on it; in a script it declares one. */
+function augmentedModules(
+  statements: readonly TSESTree.ProgramStatement[],
+): string[] {
+  return statements.some(isModuleSyntax)
+    ? statements.flatMap((statement) =>
+        statement.type === AST_NODE_TYPES.TSModuleDeclaration
+          ? stringOf(statement.id)
+          : [],
+      )
+    : [];
+}
+
+function specifiersNamedBy(node: TSESTree.Node): string[] {
+  switch (node.type) {
+    case AST_NODE_TYPES.ImportDeclaration:
+    case AST_NODE_TYPES.ExportAllDeclaration:
+    case AST_NODE_TYPES.ExportNamedDeclaration:
+    case AST_NODE_TYPES.ImportExpression: {
+      return stringOf(node.source);
+    }
+
+    case AST_NODE_TYPES.TSExternalModuleReference: {
+      return stringOf(node.expression);
+    }
+
+    case AST_NODE_TYPES.TSImportType: {
+      return stringOf(node.source);
+    }
+
+    case AST_NODE_TYPES.CallExpression: {
+      const [argument] = node.arguments;
+
+      return node.callee.type === AST_NODE_TYPES.Identifier &&
+        node.callee.name === 'require' &&
+        node.arguments.length === 1 &&
+        argument !== undefined
+        ? stringOf(argument)
+        : [];
+    }
+
+    default: {
+      return [];
+    }
+  }
+}
+
+/** The class a statement declares, also behind `export` or `export default`. */
+function classDeclaredBy(
+  statement: TSESTree.ProgramStatement,
+): TSESTree.ClassDeclaration | undefined {
+  if (statement.type === AST_NODE_TYPES.ClassDeclaration) {
+    return statement;
+  }
+
+  if (
+    (statement.type === AST_NODE_TYPES.ExportNamedDeclaration ||
+      statement.type === AST_NODE_TYPES.ExportDefaultDeclaration) &&
+    statement.declaration?.type === AST_NODE_TYPES.ClassDeclaration
+  ) {
+    return statement.declaration;
+  }
+
+  return undefined;
+}
+
+const isExportOfNamesOrModule = (
+  statement: TSESTree.ProgramStatement,
+): boolean =>
+  statement.type === AST_NODE_TYPES.ExportAllDeclaration ||
+  (statement.type === AST_NODE_TYPES.ExportNamedDeclaration &&
+    statement.declaration === null);
+
+function classNamesByExportName(
+  statements: readonly TSESTree.ProgramStatement[],
+): ReadonlyMap<string, string> {
+  const concrete = statements.flatMap((statement) => {
+    const declared = classDeclaredBy(statement);
+
+    return declared === undefined || declared.abstract
+      ? []
+      : [{ statement, declared }];
+  });
+  const declaredHere = new Set(
+    concrete.flatMap(({ declared }) =>
+      declared.id === null ? [] : [declared.id.name],
+    ),
+  );
+  const exportedWhereDeclared = concrete.flatMap(({ statement, declared }) => {
+    const name = declared.id?.name ?? 'default';
+
+    switch (statement.type) {
+      case AST_NODE_TYPES.ExportDefaultDeclaration: {
+        return [['default', name] as const];
+      }
+
+      case AST_NODE_TYPES.ExportNamedDeclaration: {
+        return [[name, name] as const];
+      }
+
+      default: {
+        return [];
+      }
+    }
+  });
+  const exportedLater = statements
+    .flatMap(localNameByExportName)
+    .filter(([, name]) => declaredHere.has(name));
+
+  return new Map([...exportedWhereDeclared, ...exportedLater]);
+}
+
+function localNameByExportName(
+  statement: TSESTree.ProgramStatement,
+): (readonly [string, string])[] {
+  if (
+    statement.type === AST_NODE_TYPES.ExportDefaultDeclaration &&
+    statement.declaration.type === AST_NODE_TYPES.Identifier
+  ) {
+    return [['default', statement.declaration.name]];
+  }
+
+  return statement.type === AST_NODE_TYPES.ExportNamedDeclaration &&
+    statement.source === null
+    ? namesExportedBy(statement.specifiers)
+    : [];
+}
+
+function namesExportedBy(
+  specifiers: readonly TSESTree.ExportSpecifier[],
+): (readonly [string, string])[] {
+  return specifiers.map(({ exported, local }) => [
+    nameOf(exported),
+    nameOf(local),
+  ]);
+}
+
+function reexportsOf(
+  statement: TSESTree.ProgramStatement,
+): ModuleShape['reexports'] {
+  if (
+    statement.type === AST_NODE_TYPES.ExportAllDeclaration &&
+    statement.exported === null
+  ) {
+    return [
+      { specifier: statement.source.value, originalNameByExportName: 'all' },
+    ];
+  }
+
+  return statement.type === AST_NODE_TYPES.ExportNamedDeclaration &&
+    statement.source !== null
+    ? [
+        {
+          specifier: statement.source.value,
+          originalNameByExportName: new Map(
+            namesExportedBy(statement.specifiers),
+          ),
+        },
+      ]
+    : [];
+}
+
+function importedNamesOf(
+  statement: TSESTree.ProgramStatement,
+): ModuleShape['importedNames'] {
+  if (statement.type !== AST_NODE_TYPES.ImportDeclaration) {
+    return [];
+  }
+
+  return statement.specifiers.flatMap((specifier) => {
+    switch (specifier.type) {
+      case AST_NODE_TYPES.ImportDefaultSpecifier: {
+        return [{ specifier: statement.source.value, name: 'default' }];
+      }
+
+      case AST_NODE_TYPES.ImportSpecifier: {
+        return [
+          {
+            specifier: statement.source.value,
+            name: nameOf(specifier.imported),
+          },
+        ];
+      }
+
+      default: {
+        return [];
+      }
+    }
+  });
+}
+
+/**
+ * What a file imports, passes on and exports, and which of its own classes it creates: one value per file, the module
+ * facts a hot-spot ranking links into an import graph.
+ */
+export const moduleShape = defineMetric({
+  name: 'module-shape',
+  needs: 'syntax',
+  units: ['file'],
+  open: (): Collected => ({ importSpecifiers: [], created: [] }),
+  enter(node, collected) {
+    collected.importSpecifiers.push(...specifiersNamedBy(node));
+
+    if (
+      node.type === AST_NODE_TYPES.NewExpression &&
+      node.callee.type === AST_NODE_TYPES.Identifier
+    ) {
+      collected.created.push(node.callee.name);
+    }
+  },
+  close(
+    { importSpecifiers, created },
+    { node: { body: statements } },
+  ): ModuleShape {
+    const declared = new Set(
+      statements.flatMap((statement) => {
+        const id = classDeclaredBy(statement)?.id;
+
+        return id === undefined || id === null ? [] : [id.name];
+      }),
+    );
+
+    return {
+      importSpecifiers: [...importSpecifiers, ...augmentedModules(statements)],
+      reexportsOnly:
+        statements.some(isExportOfNamesOrModule) &&
+        statements.every(
+          (statement) =>
+            isExportOfNamesOrModule(statement) ||
+            statement.type === AST_NODE_TYPES.ImportDeclaration,
+        ),
+      classNameByExportName: classNamesByExportName(statements),
+      reexports: statements.flatMap(reexportsOf),
+      importedNames: statements.flatMap(importedNamesOf),
+      createdClasses: [
+        ...new Set(created.filter((name) => declared.has(name))),
+      ],
+    };
+  },
+});
