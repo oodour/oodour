@@ -8,8 +8,12 @@ import { defineMetric } from '../metric.ts';
 export interface RepeatedSwitch {
   /** The case labels as source text, sorted and joined by `, `, without `default`. */
   readonly cases: string;
-  /** In source order, two or more. */
-  readonly switches: readonly TSESTree.SwitchStatement[];
+  /** In source order. */
+  readonly switches: readonly [
+    TSESTree.SwitchStatement,
+    TSESTree.SwitchStatement,
+    ...TSESTree.SwitchStatement[],
+  ];
 }
 
 /**
@@ -34,9 +38,13 @@ export const repeatedSwitches = defineMetric({
         )
         .toSorted()
         .join(', ');
-    const repeated = [...Map.groupBy(switches, casesOf)]
-      .filter(([cases, group]) => cases !== '' && group.length > 1)
-      .map(([cases, group]) => ({ cases, switches: group }));
+    const repeated = [...Map.groupBy(switches, casesOf)].flatMap(
+      ([cases, [first, second, ...rest]]): RepeatedSwitch[] =>
+        // Stryker disable next-line ConditionalExpression: every group holds one switch at least, so `first` is always there
+        cases !== '' && first !== undefined && second !== undefined
+          ? [{ cases, switches: [first, second, ...rest] }]
+          : [],
+    );
 
     return repeated.length === 0 ? undefined : repeated;
   },

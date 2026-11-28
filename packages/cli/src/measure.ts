@@ -175,7 +175,7 @@ function measuredFile(file: string, source: Source): MeasuredFile {
       ...measured.of(repeatedSwitches).flatMap(({ value }) =>
         value.map(({ cases, switches }) => ({
           metric: repeatedSwitches.name,
-          line: lineOf(switches[0] ?? source.ast),
+          line: lineOf(switches[0]),
           cases,
           lines: switches.map(lineOf),
         })),
