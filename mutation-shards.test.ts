@@ -12,7 +12,8 @@ import { parse } from 'yaml';
 interface Shard {
   readonly target: string;
   readonly config: string;
-  readonly patterns: readonly string[];
+  /** Undefined for a job with no --mutate, which mutates everything its configuration lists. */
+  readonly patterns: readonly string[] | undefined;
 }
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -28,15 +29,15 @@ function shardOf(entry: unknown): Shard | undefined {
   const config = field(entry, 'config');
   const mutate = field(entry, 'mutate');
 
-  if (
-    typeof target !== 'string' ||
-    typeof config !== 'string' ||
-    typeof mutate !== 'string'
-  ) {
+  if (typeof target !== 'string' || typeof config !== 'string') {
     return undefined;
   }
 
-  return { target, config, patterns: mutate.split(',') };
+  return {
+    target,
+    config,
+    patterns: typeof mutate === 'string' ? mutate.split(',') : undefined,
+  };
 }
 
 function shards(): readonly Shard[] {
@@ -95,7 +96,7 @@ function takes(patterns: readonly string[], file: string): boolean {
 }
 
 // Read from the folders, not from Git: Stryker runs this test in a sandbox copy that Git ignores.
-const sources = ['packages', 'plugins'].flatMap((folder) =>
+const sources = ['.claude', 'packages', 'plugins', 'tools'].flatMap((folder) =>
   readdirSync(`${root}/${folder}`, { recursive: true, encoding: 'utf8' })
     .map((file) => `${folder}/${file.replaceAll('\\', '/')}`)
     .filter(
@@ -126,22 +127,24 @@ function withNewNames(files: readonly string[]): readonly string[] {
 const byConfig = Map.groupBy(shards(), (shard) => shard.config);
 
 test('mutation.yml shares out at least one configuration', () => {
-  assert.ok(byConfig.size > 0);
+  assert.ok([...byConfig.values()].some((jobs) => jobs.length > 1));
 });
 
 for (const [config, configShards] of byConfig) {
-  test(`every file ${config} mutates lands in exactly one of its shards, and no other file in any`, () => {
+  test(`every file ${config} mutates lands in exactly one of its jobs, and no other file in any`, () => {
     const own = ownPatterns(config);
+    const shardTakes = (shard: Shard, file: string): boolean =>
+      takes(shard.patterns ?? own, file);
     const candidates = withNewNames(
       sources.filter(
         (file) =>
           takes(own, file) ||
-          configShards.some((shard) => takes(shard.patterns, file)),
+          configShards.some((shard) => shardTakes(shard, file)),
       ),
     );
     const wrong = candidates.flatMap((file) => {
       const hits = configShards
-        .filter((shard) => takes(shard.patterns, file))
+        .filter((shard) => shardTakes(shard, file))
         .map((shard) => shard.target);
       const expected = takes(own, file) ? 1 : 0;
 
