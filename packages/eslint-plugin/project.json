@@ -43,7 +43,14 @@
       "outputs": []
     },
     "build": {
-      "command": "tsc -p packages/eslint-plugin/tsconfig.build.json",
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('packages/eslint-plugin/dist', { recursive: true, force: true })\"",
+          "tsc -p packages/eslint-plugin/tsconfig.build.json"
+        ],
+        "parallel": false
+      },
       "cache": true,
       "dependsOn": ["^build"],
       "inputs": ["default", "^default", "ruleDependencies", { "externalDependencies": ["@types/node"] }],

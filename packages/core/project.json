@@ -41,7 +41,14 @@
       "outputs": []
     },
     "build": {
-      "command": "tsc -p packages/core/tsconfig.build.json",
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('packages/core/dist', { recursive: true, force: true })\"",
+          "tsc -p packages/core/tsconfig.build.json"
+        ],
+        "parallel": false
+      },
       "cache": true,
       "inputs": ["default", "coreDependencies"],
       "outputs": ["{projectRoot}/dist"]

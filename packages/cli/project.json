@@ -34,7 +34,14 @@
       "outputs": []
     },
     "build": {
-      "command": "tsc -p packages/cli/tsconfig.build.json",
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('packages/cli/dist', { recursive: true, force: true })\"",
+          "tsc -p packages/cli/tsconfig.build.json"
+        ],
+        "parallel": false
+      },
       "cache": true,
       "dependsOn": ["^build"],
       "inputs": ["default", "^default", "cliDependencies"],
