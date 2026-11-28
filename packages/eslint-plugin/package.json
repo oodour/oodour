@@ -5,6 +5,14 @@
   "type": "module",
   "description": "ESLint rules and presets for object-oriented design in JavaScript and TypeScript.",
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oodour/oodour.git",
+    "directory": "packages/eslint-plugin"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",

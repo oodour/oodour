@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Fallow limits that point a health run at the places OOdour's audit looks first.",
+  "homepage": "https://github.com/oodour/oodour#readme-ov-file",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oodour/oodour.git",
+    "directory": "packages/fallow-config"
+  },
   "main": "fallowrc.json",
   "files": [
     "fallowrc.json",

@@ -5,6 +5,14 @@
   "type": "module",
   "description": "Code metrics for object-oriented design in JavaScript and TypeScript, measured in one walk of a typescript-estree tree.",
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oodour/oodour.git",
+    "directory": "packages/core"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
   "exports": {
     ".": {
       "@oodour/source": "./src/index.ts",
