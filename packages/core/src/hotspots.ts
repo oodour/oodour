@@ -27,7 +27,7 @@ const auditFirstQuadrants: readonly Quadrant[] = [
 ];
 
 /** The numbers the thresholds are derived with, exported so that a report can state them. */
-export const hotspotPolicy = {
+export const hotSpotPolicy = {
   percentile: 75,
   leastCommits: 2,
   leastComplexity: 5,
@@ -55,26 +55,26 @@ export function isTest(file: string): boolean {
  * Derives the thresholds from the files, sorts each file into a quadrant, and keeps the rows worth showing: every file
  * of the two quadrants to audit first, then the rest by commits and complexity up to `limit` rows.
  */
-export function rankHotspots(
+export function rankHotSpots(
   files: readonly FileMeasures[],
   limit: number,
 ): Ranked {
   const thresholds = {
     commits: Math.max(
-      hotspotPolicy.leastCommits,
+      hotSpotPolicy.leastCommits,
       percentileOf(
         files.flatMap(({ commits }) => (commits > 0 ? [commits] : [])),
       ),
     ),
     complexity: Math.max(
-      hotspotPolicy.leastComplexity,
+      hotSpotPolicy.leastComplexity,
       percentileOf(
         files.flatMap(({ largest }) => (largest ? [largest.complexity] : [])),
       ),
     ),
     dependents: Math.max(
-      hotspotPolicy.leastDependents,
-      Math.ceil(files.length / hotspotPolicy.dependentsShare),
+      hotSpotPolicy.leastDependents,
+      Math.ceil(files.length / hotSpotPolicy.dependentsShare),
     ),
   };
   const complexityOf = (measured: FileMeasures): number =>
@@ -117,7 +117,7 @@ export function rankHotspots(
 }
 
 function percentileOf(values: readonly number[]): number {
-  const index = Math.ceil((values.length * hotspotPolicy.percentile) / 100) - 1;
+  const index = Math.ceil((values.length * hotSpotPolicy.percentile) / 100) - 1;
 
   // Stryker disable next-line LzJsNumericLiteral: no values have no percentile, and each threshold has a least value of 2 or more
   return values.toSorted((a, b) => a - b)[index] ?? 0;

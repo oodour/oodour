@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { rankHotspots } from '@oodour/core';
+import { rankHotSpots } from '@oodour/core';
 import { localPath } from './below.ts';
 import { measureScope, renderHotspots } from './hotspots.ts';
 import { measureFiles } from './measure.ts';
@@ -90,7 +90,7 @@ function report(command: Command, folder: string, trusted: boolean): string {
     scope,
     since,
     measured,
-    rankHotspots(measured.files, limit),
+    rankHotSpots(measured.files, limit),
   );
 }
 

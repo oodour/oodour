@@ -4,7 +4,7 @@ import {
   commitsPerCurrentPath,
   type FileMeasures,
   isTest,
-  rankHotspots,
+  rankHotSpots,
 } from './index.ts';
 
 function measures(
@@ -28,9 +28,9 @@ const largest = (complexity: number) => ({
   complexity,
 });
 
-describe('rankHotspots', () => {
+describe('rankHotSpots', () => {
   it('puts a file at or above the thresholds of commits and complexity in changed and complex', () => {
-    const { rows } = rankHotspots(
+    const { rows } = rankHotSpots(
       [measures('a.ts', { commits: 3, largest: largest(6) })],
       30,
     );
@@ -46,7 +46,7 @@ describe('rankHotspots', () => {
       measures(`${String(index)}.ts`, { commits, largest: largest(9) }),
     );
 
-    const { thresholds, rows } = rankHotspots(files, 30);
+    const { thresholds, rows } = rankHotSpots(files, 30);
 
     assert.equal(thresholds.commits, 3);
     assert.deepEqual(
@@ -66,7 +66,7 @@ describe('rankHotspots', () => {
       }),
     );
 
-    const { thresholds, rows } = rankHotspots(files, 30);
+    const { thresholds, rows } = rankHotSpots(files, 30);
 
     assert.equal(thresholds.complexity, 6);
     assert.deepEqual(
@@ -76,7 +76,7 @@ describe('rankHotspots', () => {
       ['3.ts', '2.ts'],
     );
     assert.equal(
-      rankHotspots([measures('a.ts', { largest: largest(3) })], 30).thresholds
+      rankHotSpots([measures('a.ts', { largest: largest(3) })], 30).thresholds
         .complexity,
       5,
     );
@@ -87,7 +87,7 @@ describe('rankHotspots', () => {
       measures(`${String(index)}.ts`, { commits }),
     );
 
-    assert.equal(rankHotspots(files, 30).thresholds.commits, 8);
+    assert.equal(rankHotSpots(files, 30).thresholds.commits, 8);
   });
 
   it('takes the value at the rank counted up from the smallest, whatever order the files come in', () => {
@@ -95,7 +95,7 @@ describe('rankHotspots', () => {
       measures(`${String(index)}.ts`, { commits: ((index * 13) % 35) + 1 }),
     );
 
-    assert.equal(rankHotspots(files, 30).thresholds.commits, 27);
+    assert.equal(rankHotSpots(files, 30).thresholds.commits, 27);
   });
 
   it('lists the more complex of files with the same commits first, and a file with no function last', () => {
@@ -105,7 +105,7 @@ describe('rankHotspots', () => {
     ];
 
     assert.deepEqual(
-      rankHotspots(files, 30).rows.map(({ file }) => file),
+      rankHotSpots(files, 30).rows.map(({ file }) => file),
       ['simple.ts', 'none.ts'],
     );
   });
@@ -117,7 +117,7 @@ describe('rankHotspots', () => {
     ];
 
     assert.deepEqual(
-      rankHotspots(files, 30).rows.map(({ file, quadrant }) => [
+      rankHotSpots(files, 30).rows.map(({ file, quadrant }) => [
         file,
         quadrant,
       ]),
@@ -145,7 +145,7 @@ describe('rankHotspots', () => {
       ...others,
     ];
 
-    const { thresholds, rows } = rankHotspots(files, 30);
+    const { thresholds, rows } = rankHotSpots(files, 30);
 
     assert.equal(thresholds.dependents, 2);
     assert.deepEqual(
@@ -164,7 +164,7 @@ describe('rankHotspots', () => {
 
     assert.deepEqual(
       [35, 5].map(
-        (count) => rankHotspots(filesOf(count), 30).thresholds.dependents,
+        (count) => rankHotSpots(filesOf(count), 30).thresholds.dependents,
       ),
       [4, 2],
     );
@@ -184,11 +184,11 @@ describe('rankHotspots', () => {
     ];
 
     assert.deepEqual(
-      rankHotspots(files, 4).rows.map(({ file }) => file),
+      rankHotSpots(files, 4).rows.map(({ file }) => file),
       ['hot.ts', 'store.ts', 'busy.ts', 'kept.ts'],
     );
     assert.deepEqual(
-      rankHotspots(files, 1).rows.map(({ file }) => file),
+      rankHotSpots(files, 1).rows.map(({ file }) => file),
       ['hot.ts', 'store.ts'],
     );
   });

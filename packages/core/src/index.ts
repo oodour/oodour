@@ -3,11 +3,11 @@ export {
   commitsPerCurrentPath,
   type FileMeasures,
   type FunctionComplexity,
-  hotspotPolicy,
+  hotSpotPolicy,
   isTest,
   type Quadrant,
   type Ranked,
-  rankHotspots,
+  rankHotSpots,
   type Thresholds,
 } from './hotspots.ts';
 export {

@@ -9,7 +9,7 @@ import {
   repositoryWith,
   writeFiles,
 } from './fixtures.ts';
-import { type FileMeasures, rankHotspots } from '@oodour/core';
+import { type FileMeasures, rankHotSpots } from '@oodour/core';
 import { type Measured, measureScope, renderHotspots } from './hotspots.ts';
 
 function measures(
@@ -100,7 +100,7 @@ test('the report states the period, the history, the thresholds and what was lef
   };
 
   assert.equal(
-    renderHotspots('src', '12 months ago', measured, rankHotspots(files, 30)),
+    renderHotspots('src', '12 months ago', measured, rankHotSpots(files, 30)),
     [
       'Hot spots in src: 2 production files, commits since 12 months ago.',
       'History: a shallow clone, so the commit counts are too low; ' +
@@ -129,7 +129,7 @@ test('the report adds a left-out line only for a list with entries, and names a 
       'src',
       '12 months ago',
       { files: [], history: [], skipped: [], ignored: undefined, ...lists },
-      rankHotspots([], 30),
+      rankHotSpots([], 30),
     )
       .split('\n\n')[0]
       ?.split('\n')
@@ -214,7 +214,7 @@ test('outside a repository there is no history and the report shows no commit co
     root,
     '12 months ago',
     measured,
-    rankHotspots(measured.files, 30),
+    rankHotSpots(measured.files, 30),
   );
 
   assert.equal(measured.history, 'no repository');
@@ -255,7 +255,7 @@ test('the report names what the walk did not enter, so the reader leaves it unre
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     /\nLeft out, not entered \(links, folders it may not list, names ending in a dot or a space, other repositories\): linked\.\n/,
   );
@@ -282,7 +282,7 @@ test('a listing that applied ignore files names the folders they left out, also 
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     new RegExp(
       `\\n${ignoredBy}the folders dist, lib/out, and the files they match\\.\\n`,
@@ -305,7 +305,7 @@ test('one ignored folder is named as one folder', (context) => {
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     new RegExp(`\\n${ignoredBy}the folder gen, and the files they match\\.\\n`),
   );
@@ -322,7 +322,7 @@ test('a listing in a repository with no ignore file still says what it does not 
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     new RegExp(`\\n${ignoredBy}the files they match\\.\\n`),
   );
@@ -343,7 +343,7 @@ test('a scope inside an ignored folder says so, since its table is empty', (cont
       scope,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     /\nLeft out, ignored: the whole scope, which lies in a folder the repository's ignore files ignore\.\n/,
   );
@@ -359,7 +359,7 @@ test('a full history is stated as such', (context) => {
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     /\nHistory: the full history of the period\.\n/,
   );
@@ -380,7 +380,7 @@ test('a treeless clone shows no commit counts and says why', (context) => {
     clone,
     '12 months ago',
     measured,
-    rankHotspots(measured.files, 30),
+    rankHotSpots(measured.files, 30),
   );
 
   assert.match(
@@ -403,7 +403,7 @@ test("a partial clone's history says renames are not followed", (context) => {
       clone,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     /\nHistory: a partial clone, so renames are not followed and a renamed file's older commits count for its old path\.\n/,
   );

@@ -5,7 +5,7 @@ import {
   dependentsThroughReexports,
   type FileMeasures,
   type FunctionComplexity,
-  hotspotPolicy as policy,
+  hotSpotPolicy as policy,
   isTest,
   measure,
   type ModuleShape,
