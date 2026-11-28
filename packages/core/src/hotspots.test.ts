@@ -156,6 +156,20 @@ describe('rankHotspots', () => {
     );
   });
 
+  it('counts as many dependents one in ten of the files, and at least 2', () => {
+    const filesOf = (count: number): FileMeasures[] =>
+      Array.from({ length: count }, (_, index) =>
+        measures(`${String(index)}.ts`),
+      );
+
+    assert.deepEqual(
+      [35, 5].map(
+        (count) => rankHotspots(filesOf(count), 30).thresholds.dependents,
+      ),
+      [4, 2],
+    );
+  });
+
   it('lists the files to audit first by quadrant, then the rest by commits, up to the limit', () => {
     const files = [
       measures('busy.ts', { commits: 9, largest: largest(1) }),

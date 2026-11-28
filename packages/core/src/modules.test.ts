@@ -82,13 +82,25 @@ describe('moduleShape', () => {
   });
 
   it('names the module a module augments, and none that a script declares', () => {
+    const augmenting = (moduleSyntax: string): readonly string[] =>
+      shapeOf('a.ts', `${moduleSyntax}\ndeclare module './x' {}`)
+        .importSpecifiers;
+
     assert.deepEqual(
       [
-        shapeOf('a.ts', "export {};\ndeclare module './b' {}"),
-        shapeOf('c.ts', "declare module 'd' {}"),
-      ].map(({ importSpecifiers }) => importSpecifiers),
-      [['./b'], []],
+        "import './a';",
+        "export * from './a';",
+        'export {};',
+        'export default 1;',
+        'export = 1;',
+        'const script = 1;',
+      ].map(augmenting),
+      [['./a', './x'], ['./a', './x'], ['./x'], ['./x'], ['./x'], []],
     );
+  });
+
+  it('is printed as module-shape', () => {
+    assert.equal(moduleShape.name, 'module-shape');
   });
 
   it('passes on every name but the default with export *, and nothing with export * as', () => {

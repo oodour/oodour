@@ -31,7 +31,8 @@ export interface ModuleShape {
 
 interface Collected {
   readonly importSpecifiers: string[];
-  readonly created: string[];
+  /** The names of the classes created with `new`, each once, in the order first created. */
+  readonly created: Set<string>;
 }
 
 type ModuleName = TSESTree.Identifier | TSESTree.StringLiteral;
@@ -144,10 +145,8 @@ function classNamesByExportName(
       ? []
       : [{ statement, declared }];
   });
-  const declaredHere = new Set(
-    concrete.flatMap(({ declared }) =>
-      declared.id === null ? [] : [declared.id.name],
-    ),
+  const declaredHere = new Set<string | undefined>(
+    concrete.map(({ declared }) => declared.id?.name),
   );
   const exportedWhereDeclared = concrete.flatMap(({ statement, declared }) => {
     const name = declared.id?.name ?? 'default';
@@ -260,7 +259,7 @@ export const moduleShape = defineMetric({
   name: 'module-shape',
   needs: 'syntax',
   units: ['file'],
-  open: (): Collected => ({ importSpecifiers: [], created: [] }),
+  open: (): Collected => ({ importSpecifiers: [], created: new Set() }),
   enter(node, collected) {
     collected.importSpecifiers.push(...specifiersNamedBy(node));
 
@@ -268,19 +267,15 @@ export const moduleShape = defineMetric({
       node.type === AST_NODE_TYPES.NewExpression &&
       node.callee.type === AST_NODE_TYPES.Identifier
     ) {
-      collected.created.push(node.callee.name);
+      collected.created.add(node.callee.name);
     }
   },
   close(
     { importSpecifiers, created },
     { node: { body: statements } },
   ): ModuleShape {
-    const declared = new Set(
-      statements.flatMap((statement) => {
-        const id = classDeclaredBy(statement)?.id;
-
-        return id === undefined || id === null ? [] : [id.name];
-      }),
+    const declared = new Set<string | undefined>(
+      statements.map((statement) => classDeclaredBy(statement)?.id?.name),
     );
 
     return {
@@ -295,9 +290,7 @@ export const moduleShape = defineMetric({
       classNameByExportName: classNamesByExportName(statements),
       reexports: statements.flatMap(reexportsOf),
       importedNames: statements.flatMap(importedNamesOf),
-      createdClasses: [
-        ...new Set(created.filter((name) => declared.has(name))),
-      ],
+      createdClasses: [...created].filter((name) => declared.has(name)),
     };
   },
 });
