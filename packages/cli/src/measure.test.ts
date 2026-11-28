@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   folderWith,
@@ -52,7 +53,7 @@ test('each function gets a row with every unit metric that measures it, in sourc
   ]);
 });
 
-test('the findings of the file-wide metrics come with their lines, in line order', (context) => {
+test('the results of the file-wide metrics come with their lines, in line order', (context) => {
   const root = folderWith(context, {
     'a.ts': [
       'export const peek = (o: { _secret: number }) => o._secret;',
@@ -70,7 +71,7 @@ test('the findings of the file-wide metrics come with their lines, in line order
 
   const [measured] = measureFiles(root, false).files;
 
-  assert.deepEqual(measured?.findings, [
+  assert.deepEqual(measured?.fileMetrics, [
     {
       metric: 'private-access',
       line: 1,
@@ -154,18 +155,24 @@ test('a trusted repository adds the types, and names a file no project holds as 
   assert.ok(account);
 
   assert.equal(measured.trusted, true);
-  assert.deepEqual(measured.leftOut.untyped, ['other/b.ts']);
+  assert.deepEqual(measured.leftOut.ignored, undefined);
+  assert.deepEqual(measured.leftOut.untyped, [
+    {
+      file: 'other/b.ts',
+      reason: `${join(root, 'other', 'b.ts')} was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.`,
+    },
+  ]);
   assert.deepEqual(
-    measured.files.map(({ file, findings }) => [
+    measured.files.map(({ file, fileMetrics }) => [
       file,
-      findings.map(({ metric }) => metric),
+      fileMetrics.map(({ metric }) => metric),
     ]),
     [
       ['other/b.ts', []],
       ['src/a.ts', ['type-hopping-chain', 'private-access']],
     ],
   );
-  assert.deepEqual(typed.findings[1], {
+  assert.deepEqual(typed.fileMetrics[1], {
     metric: 'private-access',
     line: 9,
     member: 'balance',
@@ -189,7 +196,11 @@ test('a repository not trusted gets no types, so no type-hopping chain, and read
   const measured = measureFiles(root, false);
 
   assert.deepEqual(
-    [measured.trusted, measured.leftOut.untyped, measured.files[0]?.findings],
+    [
+      measured.trusted,
+      measured.leftOut.untyped,
+      measured.files[0]?.fileMetrics,
+    ],
     [false, [], []],
   );
 });

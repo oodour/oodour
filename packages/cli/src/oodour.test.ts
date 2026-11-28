@@ -107,8 +107,8 @@ test('measure prints the measurements as JSON, under the scope as it was given',
   assert.deepEqual(printed, {
     scope: root,
     trusted: false,
-    files: [{ file: 'a.ts', functions: [], classes: [], findings: [] }],
-    leftOut: { notParsed: [], untyped: [], skipped: [], ignored: [] },
+    files: [{ file: 'a.ts', functions: [], classes: [], fileMetrics: [] }],
+    leftOut: { notParsed: [], untyped: [], skipped: [] },
   });
 });
 
