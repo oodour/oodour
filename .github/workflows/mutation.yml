@@ -73,6 +73,35 @@ jobs:
             config: stryker.oodour-scripts.config.ts
             os: windows-latest
             mutate: plugins/oodour/scripts/[!a-l]*.ts,!plugins/oodour/scripts/metadata.ts,!plugins/oodour/scripts/metadata-*.ts,!plugins/oodour/scripts/*.test.ts
+          # The command-line package started as a copy of the scripts, so it is shared out the same way.
+          - target: cli-a-c
+            config: stryker.cli.config.ts
+            os: windows-latest
+            mutate: packages/cli/src/[a-c]*.ts,!packages/cli/src/*.test.ts
+          - target: cli-d-f
+            config: stryker.cli.config.ts
+            os: windows-latest
+            mutate: packages/cli/src/[d-f]*.ts,!packages/cli/src/*.test.ts,!packages/cli/src/fixtures.ts
+          - target: cli-g
+            config: stryker.cli.config.ts
+            os: windows-latest
+            mutate: packages/cli/src/g*.ts,!packages/cli/src/*.test.ts
+          - target: cli-h-l
+            config: stryker.cli.config.ts
+            os: windows-latest
+            mutate: packages/cli/src/[h-l]*.ts,!packages/cli/src/*.test.ts
+          - target: cli-metadata
+            config: stryker.cli.config.ts
+            os: windows-latest
+            mutate: packages/cli/src/metadata.ts
+          - target: cli-metadata-parts
+            config: stryker.cli.config.ts
+            os: windows-latest
+            mutate: packages/cli/src/metadata-*.ts,!packages/cli/src/*.test.ts
+          - target: cli-rest
+            config: stryker.cli.config.ts
+            os: windows-latest
+            mutate: packages/cli/src/[!a-l]*.ts,!packages/cli/src/metadata.ts,!packages/cli/src/metadata-*.ts,!packages/cli/src/*.test.ts
           # The core took 19 minutes as one job.
           - target: core-metrics-a-f
             config: stryker.core.config.ts
