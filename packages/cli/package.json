@@ -1,0 +1,32 @@
+{
+  "name": "@oodour/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ranks the files of a JavaScript or TypeScript project by churn, complexity and dependents, to show where an object-oriented design audit should start.",
+  "homepage": "https://github.com/oodour/oodour#readme-ov-file",
+  "bin": {
+    "oodour": "./dist/src/oodour.js"
+  },
+  "exports": {
+    ".": {
+      "@oodour/source": "./src/command.ts",
+      "types": "./dist/src/command.d.ts",
+      "default": "./dist/src/command.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@oodour/core": "0.0.0",
+    "@typescript-eslint/parser": "^8.72.1",
+    "eslint": "^10.0.0",
+    "ignore": "^7.0.14",
+    "typescript": "~6.0.3"
+  }
+}

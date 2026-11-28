@@ -1,0 +1,50 @@
+{
+  "name": "cli",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/cli/src",
+  "namedInputs": {
+    "cliDependencies": [
+      {
+        "externalDependencies": ["typescript", "ignore", "eslint", "@typescript-eslint/parser", "@types/node"]
+      }
+    ]
+  },
+  "targets": {
+    "typecheck": {
+      "command": "tsc -p packages/cli/tsconfig.json",
+      "inputs": ["default", "^default", "cliDependencies"]
+    },
+    "lint": {
+      "command": "eslint packages/cli",
+      "inputs": ["default", "^default", "eslintConfig", "cliDependencies"]
+    },
+    "test": {
+      "command": "node --conditions=@oodour/source --test \"packages/cli/src/*.test.ts\"",
+      "cache": true,
+      "inputs": ["default", "^default", "cliDependencies", { "runtime": "node --version" }],
+      "outputs": []
+    },
+    "build": {
+      "command": "tsc -p packages/cli/tsconfig.build.json",
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["default", "^default", "cliDependencies"],
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "pack": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').mkdirSync('dist/packages', { recursive: true })\"",
+          "npm pack ./packages/cli --pack-destination dist/packages"
+        ],
+        "parallel": false
+      },
+      "dependsOn": ["build"],
+      "cache": true,
+      "inputs": ["default"],
+      "outputs": ["{workspaceRoot}/dist/packages/oodour-cli-*.tgz"]
+    }
+  }
+}

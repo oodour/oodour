@@ -207,18 +207,21 @@ on each of the three.
 
 ## Nx workspace
 
-The repository is an Nx workspace with six projects: `tooling` (the hooks, the mod and the tools, from
-`project.json`), `oodour` (the plugin, inferred by `tools/nx/claude-plugin.ts` from its manifest), and the four
-packages `core`, `eslint-plugin`, `fallow-config` and `test-metrics` (each from its `project.json` under `packages/`,
-published as `@oodour/<name>`). Run Nx as `npm exec -- nx`.
+The repository is an Nx workspace with seven projects: `tooling` (the hooks, the mod and the tools, from
+`project.json`), `oodour` (the plugin, inferred by `tools/nx/claude-plugin.ts` from its manifest), and the five
+packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (each from its `project.json` under
+`packages/`, published as `@oodour/<name>`). Run Nx as `npm exec -- nx`.
+
+- `cli` started as a copy of the plugin's `scripts/`. Until the packages are published, the plugin keeps its own
+  copy unchanged, and a fix to code both hold goes into both in one commit.
 
 - The packages are npm workspaces of the root `package.json`, so `npm install` links each into `node_modules/@oodour/`.
   A package that others import (the core) lists its source under the `@oodour/source` export condition, which the root
   `tsconfig.json` sets as a custom condition; run Node.js with `--conditions=@oodour/source` to test against the source
   without a build. Without the condition, an import resolves to the package's `dist/`, as a registry install does.
-- `npm exec -- nx run-many -t pack` writes the core, ESLint and Fallow packages as tarballs to `dist/packages/`, for
-  evals and slim `claude -p` runs until the packages are published. The core's and the ESLint package's `pack` run
-  their `build` first, because Node.js strips no types under `node_modules`, so an installed package must ship
+- `npm exec -- nx run-many -t pack` writes the core, CLI, ESLint and Fallow packages as tarballs to `dist/packages/`,
+  for evals and slim `claude -p` runs until the packages are published. The core's, the CLI's and the ESLint package's
+  `pack` run their `build` first, because Node.js strips no types under `node_modules`, so an installed package must ship
   JavaScript.
 
 - `npm run check` runs `nx run-many -t typecheck lint test test-mods validate overlap citations`, then
