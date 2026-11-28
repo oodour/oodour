@@ -212,17 +212,17 @@ The repository is an Nx workspace with seven projects: `tooling` (the hooks, the
 packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (each from its `project.json` under
 `packages/`, published as `@oodour/<name>`). Run Nx as `npm exec -- nx`.
 
-- `cli` started as a copy of the plugin's `scripts/`. Until the packages are published, the plugin keeps its own
-  copy unchanged, and a fix to code both hold goes into both in one commit.
-
+- `cli` started as a copy of the plugin's `scripts/`. Until the packages are published, the plugin keeps its own copy
+  rather than calling the CLI, and a fix to code both hold goes into both in one commit.
 - The packages are npm workspaces of the root `package.json`, so `npm install` links each into `node_modules/@oodour/`.
-  A package that others import (the core) lists its source under the `@oodour/source` export condition, which the root
-  `tsconfig.json` sets as a custom condition; run Node.js with `--conditions=@oodour/source` to test against the source
-  without a build. Without the condition, an import resolves to the package's `dist/`, as a registry install does.
-- `npm exec -- nx run-many -t pack` writes the core, CLI, ESLint and Fallow packages as tarballs to `dist/packages/`,
-  for evals and slim `claude -p` runs until the packages are published. The core's, the CLI's and the ESLint package's
-  `pack` run their `build` first, because Node.js strips no types under `node_modules`, so an installed package must ship
-  JavaScript.
+  The core, the CLI and the test reporters list their source under the `@oodour/source` export condition, which the
+  root `tsconfig.json` sets as a custom condition; run Node.js with `--conditions=@oodour/source` to test against the
+  source without a build. Without the condition, an import resolves to the package's `dist/`, as a registry install
+  does.
+- `npm exec -- nx run-many -t pack` writes all five packages as tarballs to `dist/packages/`, for evals and slim
+  `claude -p` runs until the packages are published. Every `pack` but the Fallow package's runs its `build` first,
+  because Node.js strips no types under `node_modules`, so an installed package must ship JavaScript; each `build`
+  empties its `dist/` first, so a deleted source leaves nothing behind in the tarball.
 
 - `npm run check` runs `nx run-many -t typecheck lint test test-mods validate overlap citations`, then
   `nx format:check --all`. `citations` fails when the distributed plugin cites a chapter number, a title that

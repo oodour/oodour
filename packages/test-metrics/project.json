@@ -41,6 +41,38 @@
       ],
       "outputs": []
     },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('packages/test-metrics/dist', { recursive: true, force: true })\"",
+          "tsc -p packages/test-metrics/tsconfig.build.json"
+        ],
+        "parallel": false
+      },
+      "dependsOn": ["^build"],
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        { "externalDependencies": ["typescript", "@types/node", "@typescript-eslint/typescript-estree", "vitest"] }
+      ],
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "pack": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').mkdirSync('dist/packages', { recursive: true })\"",
+          "npm pack ./packages/test-metrics --pack-destination dist/packages"
+        ],
+        "parallel": false
+      },
+      "dependsOn": ["build"],
+      "cache": true,
+      "inputs": ["default"],
+      "outputs": ["{workspaceRoot}/dist/packages/oodour-test-metrics-*.tgz"]
+    },
     "mutate": {
       "command": "node --conditions=@oodour/source --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.test-metrics.config.ts",
       "cache": false,

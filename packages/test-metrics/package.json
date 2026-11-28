@@ -5,11 +5,34 @@
   "type": "module",
   "description": "Vitest and node:test reporters that flag untested code from the coverage of the test run: CRAP scores, public methods no test called, and branch paths no test took.",
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oodour/oodour.git",
+    "directory": "packages/test-metrics"
+  },
   "exports": {
-    ".": "./src/index.ts",
-    "./vitest": "./src/vitest.ts",
-    "./node-test": "./src/node-test.ts",
+    ".": {
+      "@oodour/source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./vitest": {
+      "@oodour/source": "./src/vitest.ts",
+      "types": "./dist/src/vitest.d.ts",
+      "default": "./dist/src/vitest.js"
+    },
+    "./node-test": {
+      "@oodour/source": "./src/node-test.ts",
+      "types": "./dist/src/node-test.d.ts",
+      "default": "./dist/src/node-test.js"
+    },
     "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
   },
   "peerDependencies": {
     "typescript": ">=4.8.4 <6.1.0",
