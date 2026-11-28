@@ -149,6 +149,9 @@ test('a trusted repository adds the types, and names a file no project holds as 
 
   const measured = measureFiles(root, true);
   const typed = measured.files.find(({ file }) => file === 'src/a.ts');
+  assert.ok(typed);
+  const [account] = typed.classes;
+  assert.ok(account);
 
   assert.equal(measured.trusted, true);
   assert.deepEqual(measured.leftOut.untyped, ['other/b.ts']);
@@ -162,13 +165,13 @@ test('a trusted repository adds the types, and names a file no project holds as 
       ['src/a.ts', ['type-hopping-chain', 'private-access']],
     ],
   );
-  assert.deepEqual(typed?.findings[1], {
+  assert.deepEqual(typed.findings[1], {
     metric: 'private-access',
     line: 9,
     member: 'balance',
     declared: 'non-public',
   });
-  assert.deepEqual(typed?.classes[0]?.['class-lines'], {
+  assert.deepEqual(account['class-lines'], {
     code: 3,
     comments: 1,
     blank: 0,
