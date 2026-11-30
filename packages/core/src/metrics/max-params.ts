@@ -19,7 +19,7 @@ export interface ParameterCount {
  * pattern, and each key the body reads from an anonymous object, an identifier parameter with no type or an inline
  * object type that the body only reads data from. A parameter of a named type (the result of Introduce Parameter
  * Object), or one the body sends a message to or passes on whole, counts as one. A function passed straight to a call
- * as a callback has nothing to report, since the callee decides its parameters.
+ * or `new` as a callback has nothing to report, since the callee decides its parameters.
  */
 export const maxParams = defineMetric({
   name: 'max-params',
@@ -44,10 +44,11 @@ export const maxParams = defineMetric({
   },
 });
 
-/** A function handed straight to a call, whose parameters the callee decides. */
+/** A function handed straight to a call or `new`, whose parameters the callee decides. */
 function isCallbackArgument({ node, parent }: Unit): boolean {
   return (
-    parent?.type === AST_NODE_TYPES.CallExpression &&
+    (parent?.type === AST_NODE_TYPES.CallExpression ||
+      parent?.type === AST_NODE_TYPES.NewExpression) &&
     parent.arguments.some((argument) => argument === node)
   );
 }

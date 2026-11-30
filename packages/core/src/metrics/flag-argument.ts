@@ -37,7 +37,7 @@ interface State {
  * The flag arguments of each file: a parameter the body branches on when it can only hold a few constants. Its
  * declared type is `boolean` or a union of literals (by the syntax, or by the checker when type information is there),
  * its default is a boolean or a string, or a call in the same file passes it a boolean, string or number literal. A
- * callback passed straight to a call is not checked, since the callee decides its parameters, nor is the parameter an
+ * callback passed straight to a call or `new` is not checked, since the callee decides its parameters, nor is the parameter an
  * assertion function asserts, nor a factory, whose every `return` creates an object.
  */
 export const flagArgument = defineMetric({
@@ -164,10 +164,11 @@ function isFactory(returns: readonly TSESTree.ReturnStatement[]): boolean {
   );
 }
 
-/** A function handed straight to a call, whose parameters the callee decides. */
+/** A function handed straight to a call or `new`, whose parameters the callee decides. */
 function isCallbackArgument(fn: FunctionNode): boolean {
   return (
-    fn.parent.type === T.CallExpression &&
+    (fn.parent.type === T.CallExpression ||
+      fn.parent.type === T.NewExpression) &&
     fn.parent.arguments.some((argument) => argument === fn)
   );
 }

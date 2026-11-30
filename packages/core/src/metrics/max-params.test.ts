@@ -93,6 +93,13 @@ describe('maxParams', () => {
     ]);
   });
 
+  it('leaves out a function passed to a constructor, whose parameters the constructor decides', () => {
+    assert.deepEqual(
+      counts('new Promise((resolve, reject, extra) => resolve(1));'),
+      [],
+    );
+  });
+
   it("uses the caller's scope analysis when it hands one over", () => {
     const text = 'function f(o) { return o.a; }';
     // The scope analysis of another parse of the text knows none of this tree's nodes, so it finds no variables.

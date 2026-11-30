@@ -9,7 +9,7 @@ import { defineMetricRule } from '../define-metric-rule.ts';
  * Reports a parameter the body branches on when it can only hold a few constants: its declared type is `boolean` or a
  * union of literals (by the syntax, or by the checker when type information is there), its default is a boolean or a
  * string, or a call in the same file passes it a boolean, string or number literal. A callback passed straight to a call
- * is not checked, since the callee decides its parameters, nor is the parameter an assertion function asserts, nor a
+ * or `new` is not checked, since the callee decides its parameters, nor is the parameter an assertion function asserts, nor a
  * factory, whose every `return` creates an object.
  */
 export const flagArgument = defineMetricRule<

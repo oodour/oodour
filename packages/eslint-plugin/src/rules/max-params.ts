@@ -17,7 +17,7 @@ type MeasuredKind = 'function' | 'declared-function';
 
 /**
  * Counts parameters as values the function depends on, as the core's `maxParams` does: the keys of a pattern or of an
- * options object the body only reads, one for a parameter of a named type. A callback argument is not checked.
+ * options object the body only reads, one for a parameter of a named type. A callback passed to a call or `new` is not checked.
  */
 export const maxParams = defineMetricRule<
   Options,

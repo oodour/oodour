@@ -58,6 +58,13 @@ describe('flagArgument', () => {
     assert.deepEqual(flags(text), []);
   });
 
+  it('passes a function passed to a constructor, whose parameters the constructor decides', () => {
+    assert.deepEqual(
+      flags('new Watcher((on: boolean) => { if (on) {} });'),
+      [],
+    );
+  });
+
   it('lists the flags in source order', () => {
     assert.deepEqual(
       flags(
