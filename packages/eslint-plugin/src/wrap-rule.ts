@@ -165,7 +165,10 @@ export function wrapRule<TOptions extends readonly unknown[]>(
 
       const { needsTypeScriptParserOn: nodes = [] } = definition;
 
-      if (nodes.length > 0 && !hasTypeScriptParserServices(context.sourceCode)) {
+      if (
+        nodes.length > 0 &&
+        !hasTypeScriptParserServices(context.sourceCode)
+      ) {
         const refuse = (): never => {
           throw new Error(
             `@oodour/${name} needs typescript-eslint's parser, which reads JavaScript too: set ` +
