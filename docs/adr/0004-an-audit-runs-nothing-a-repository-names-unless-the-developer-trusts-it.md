@@ -33,7 +33,8 @@ The metadata check stays on the trusted path as a best-effort alarm for plain ne
 - In auto mode a classifier decides prompts and could approve the trusted command with nobody asked. The plugin's
   PreToolUse hook answers "ask" for any `oodour.ts` call in auto mode other than the plugin's own untrusted command, and
   gives no decision in other modes. Lars, 2026-11-24, "1: OK", to keeping it. An organisation's managed settings can
-  block plugin hooks, so nothing else depends on it.
+  block plugin hooks, so nothing else depends on it. The hook covers Bash, PowerShell and Monitor, whose command runs in
+  the same shell as Bash (added 2026-11-30, after the pre-publish security audit found Monitor calls bypassed it).
 
 ## Considered Options
 
@@ -66,6 +67,11 @@ The metadata check stays on the trusted path as a best-effort alarm for plain ne
 - In auto mode the hook asks even when an allow rule grants the trusted command (measured), so unattended trusted
   audits run in another permission mode. The hook's filter matches the text `oodour.ts` in the command, so a command
   that names the script another way (a glob, a variable) never reaches it; no text filter can close that.
+- The Monitor hook has no `if` filter, because it is not known whether Claude Code reads a `Monitor(...)` pattern, and a
+  pattern it ignored would leave the gate out silently. So the gate runs on every Monitor call and filters for
+  `oodour.ts` itself, and a gate that cannot start, such as with no `node` on the path, blocks every Monitor call, not
+  only the plugin's (Claude's decision, 2026-11-30). Failing open instead would let a trusted Monitor call through in
+  auto mode.
 - The hook guards only the plugin's own command. In an untrusted audit, the skill's text alone keeps the model from
   running Git, tests, linters or package scripts; in auto mode such a command goes to Claude Code's own classifier, and
   `git blame` and `git log -S` start a program the repository's config names (measured). A hook that asked about every

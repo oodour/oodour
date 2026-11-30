@@ -153,7 +153,7 @@ test("without a plugin folder every call asks, since no script is then the plugi
   );
 });
 
-test('input the hook cannot read asks, since the hook runs only for calls that name oodour.ts', () => {
+test('input the hook cannot read asks, since the hook cannot tell which call it is', () => {
   assert.deepEqual(
     [
       trustDecision(
