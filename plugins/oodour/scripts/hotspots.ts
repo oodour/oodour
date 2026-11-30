@@ -4,7 +4,11 @@ import { churn, type HistoryLimit, type Uncountable } from './churn.ts';
 import { type FunctionComplexity, functionComplexity } from './complexity.ts';
 import { type Ignored, isTest, sources } from './files.ts';
 import { gitIn, repositoryTop } from './git.ts';
-import { dependentsThroughReexports, readModules } from './modules.ts';
+import {
+  dependentsThroughReexports,
+  type ModuleFacts,
+  readModules,
+} from './modules.ts';
 
 export interface FileMeasures {
   readonly file: string;
@@ -56,79 +60,118 @@ export interface Measured {
   readonly ignored: Ignored;
 }
 
-// A repository not trusted runs no Git: Git starts programs its config names and opens paths its metadata names.
-export function measureScope(
-  scope: string,
-  since: string,
-  trusted: boolean,
-): Measured {
-  const repository = trusted ? gitIn(scope) : undefined;
-  const { root, all, inScope, skipped, ignored } = sources(scope, repository);
-  const uncounted =
-    !trusted && repositoryTop(scope) !== undefined
-      ? 'untrusted'
-      : 'no repository';
-  const counted = repository ? churn(repository.git, since) : uncounted;
-  const commitsOf = (file: string): number =>
-    typeof counted === 'string' ? 0 : (counted.commits.get(file) ?? 0);
-  const modules = readModules(root, all);
-  const dependents = dependentsThroughReexports(modules);
-  const production = inScope.filter((file) => !isTest(file));
-  const reexportsOnly = production.filter(
-    (file) => modules.get(file)?.reexportsOnly === true,
+type Counted = ReturnType<typeof churn> | Uncounted;
+
+interface Surveyed {
+  readonly root: string;
+  readonly modules: ReadonlyMap<string, ModuleFacts>;
+  readonly dependents: ReadonlyMap<string, readonly string[]>;
+  readonly counted: Counted;
+}
+
+export function measureTrustedScope(scope: string, since: string): Measured {
+  const repository = gitIn(scope);
+
+  return measureCounted(
+    scope,
+    repository,
+    repository ? churn(repository.git, since) : 'no repository',
   );
+}
+
+// A repository not trusted runs no Git: Git starts programs its config names and opens paths its metadata names.
+export function measureUntrustedScope(scope: string): Measured {
+  return measureCounted(
+    scope,
+    undefined,
+    repositoryTop(scope) !== undefined ? 'untrusted' : 'no repository',
+  );
+}
+
+function measureCounted(
+  scope: string,
+  repository: ReturnType<typeof gitIn>,
+  counted: Counted,
+): Measured {
+  const { root, all, inScope, skipped, ignored } = sources(scope, repository);
+  const modules = readModules(root, all);
+  const survey = {
+    root,
+    modules,
+    dependents: dependentsThroughReexports(modules),
+    counted,
+  };
+  const production = inScope.filter((file) => !isTest(file));
   const measured = production
     .filter((file) => modules.get(file)?.reexportsOnly !== true)
-    .map((file) => {
-      // Stryker disable ArrayDeclaration: every file listed has its facts, so no fallback is taken
-      const { concreteClasses, concreteClassesNamed } = modules.get(file) ?? {
-        concreteClasses: [],
-        concreteClassesNamed: [],
-      };
-      // Stryker restore ArrayDeclaration
-      // Stryker disable next-line ArrayDeclaration: every file listed has its dependents, an empty list at least
-      const importers = dependents.get(file) ?? [];
-      const complexity = functionComplexity(
-        file,
-        readFileSync(join(root, file), 'utf8'),
-      );
-
-      return 'parseError' in complexity
-        ? complexity
-        : {
-            file,
-            commits: commitsOf(file),
-            dependents: {
-              production: importers.filter((importer) => !isTest(importer))
-                .length,
-              test: importers.filter(isTest).length,
-            },
-            largest: complexity.functions.reduce<
-              FunctionComplexity | undefined
-            >(
-              (most, next) =>
-                most === undefined || next.complexity > most.complexity
-                  ? next
-                  : most,
-              undefined,
-            ),
-            exportsConcreteClass: concreteClasses.length > 0,
-            concreteClassesNamed,
-          };
-    });
+    .map((file) => measureFile(file, survey));
 
   return {
     files: measured.flatMap((result) =>
       'parseError' in result ? [] : [result],
     ),
     history: typeof counted === 'string' ? counted : counted.limits,
-    reexportsOnly,
+    reexportsOnly: production.filter(
+      (file) => modules.get(file)?.reexportsOnly === true,
+    ),
     parseErrors: measured.flatMap((result) =>
       'parseError' in result ? [result.parseError] : [],
     ),
     skipped,
     ignored,
   };
+}
+
+function measureFile(
+  file: string,
+  survey: Surveyed,
+): FileMeasures | { readonly parseError: string } {
+  const { counted } = survey;
+  // Stryker disable ArrayDeclaration: every file listed has its facts, so no fallback is taken
+  const { concreteClasses, concreteClassesNamed } = survey.modules.get(
+    file,
+  ) ?? {
+    concreteClasses: [],
+    concreteClassesNamed: [],
+  };
+  // Stryker restore ArrayDeclaration
+  const complexity = functionComplexity(
+    file,
+    readFileSync(join(survey.root, file), 'utf8'),
+  );
+
+  if ('parseError' in complexity) {
+    return complexity;
+  }
+
+  return {
+    file,
+    commits: typeof counted === 'string' ? 0 : (counted.commits.get(file) ?? 0),
+    // Stryker disable next-line ArrayDeclaration: every file listed has its dependents, an empty list at least
+    dependents: dependentCounts(survey.dependents.get(file) ?? []),
+    largest: largestOf(complexity.functions),
+    exportsConcreteClass: concreteClasses.length > 0,
+    concreteClassesNamed,
+  };
+}
+
+function dependentCounts(
+  importers: readonly string[],
+): FileMeasures['dependents'] {
+  return {
+    production: importers.filter((importer) => !isTest(importer)).length,
+    test: importers.filter(isTest).length,
+  };
+}
+
+function largestOf(
+  functions: readonly FunctionComplexity[],
+): FunctionComplexity | undefined {
+  return functions.reduce<FunctionComplexity | undefined>(
+    (most, next) =>
+      most === undefined || next.complexity > most.complexity ? next : most,
+    undefined,
+  );
 }
 
 function ignoredLines({ ignored }: Measured): string[] {
@@ -182,32 +225,37 @@ export function renderHotspots(
   measured: Measured,
   ranked: Ranked,
 ): string {
-  const { commits, complexity, dependents } = ranked.thresholds;
-  const listed = (items: readonly string[]): string =>
-    items.length > 0 ? items.join(', ') : 'none';
-  const rows = ranked.rows.map((row) =>
-    [
-      row.file,
-      typeof measured.history === 'string' ? '-' : row.commits,
-      `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
-      row.largest
-        ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
-        : 'none',
-      row.exportsConcreteClass ? 'yes' : 'no',
-      listed(row.concreteClassesNamed),
-      row.quadrant,
-    ].join(' | '),
-  );
-  const percentile = `the ${String(policy.percentile)}th percentile`;
-
   return [
     `Hot spots in ${scope}: ${String(measured.files.length)} production files, commits since ${since}.`,
     `History: ${historyLine(measured.history)}`,
-    `Thresholds: often changed at ${String(commits)} commits or more (${percentile}, at least ${String(policy.leastCommits)}); ` +
-      `complex at a largest function of ${String(complexity)} or more (${percentile}, at least ${String(policy.leastComplexity)}); ` +
-      `many dependents at ${String(dependents)} production files or more ` +
-      `(one in ${String(policy.dependentsShare)}, at least ${String(policy.leastDependents)}).`,
+    thresholdsLine(ranked.thresholds),
     ...ignoredLines(measured),
+    ...leftOutLines(measured),
+    '',
+    '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
+    '| --- | ---: | --- | --- | --- | --- | --- |',
+    ...ranked.rows.map((row) => `| ${tableRow(row, measured.history)} |`),
+    '',
+  ].join('\n');
+}
+
+function thresholdsLine({
+  commits,
+  complexity,
+  dependents,
+}: Thresholds): string {
+  const percentile = `the ${String(policy.percentile)}th percentile`;
+
+  return (
+    `Thresholds: often changed at ${String(commits)} commits or more (${percentile}, at least ${String(policy.leastCommits)}); ` +
+    `complex at a largest function of ${String(complexity)} or more (${percentile}, at least ${String(policy.leastComplexity)}); ` +
+    `many dependents at ${String(dependents)} production files or more ` +
+    `(one in ${String(policy.dependentsShare)}, at least ${String(policy.leastDependents)}).`
+  );
+}
+
+function leftOutLines(measured: Measured): string[] {
+  return [
     ...(measured.reexportsOnly.length > 0
       ? [`Left out, only re-exporting: ${measured.reexportsOnly.join(', ')}.`]
       : []),
@@ -220,19 +268,30 @@ export function renderHotspots(
             `${measured.skipped.join(', ')}.`,
         ]
       : []),
-    '',
-    '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
-    '| --- | ---: | --- | --- | --- | --- | --- |',
-    ...rows.map((row) => `| ${row} |`),
-    '',
-  ].join('\n');
+  ];
 }
 
-export function rankHotSpots(
-  files: readonly FileMeasures[],
-  limit: number,
-): Ranked {
-  const thresholds = {
+function tableRow(
+  row: Ranked['rows'][number],
+  history: Measured['history'],
+): string {
+  return [
+    row.file,
+    typeof history === 'string' ? '-' : row.commits,
+    `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
+    row.largest
+      ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
+      : 'none',
+    row.exportsConcreteClass ? 'yes' : 'no',
+    row.concreteClassesNamed.length > 0
+      ? row.concreteClassesNamed.join(', ')
+      : 'none',
+    row.quadrant,
+  ].join(' | ');
+}
+
+function thresholdsOf(files: readonly FileMeasures[]): Thresholds {
+  return {
     commits: Math.max(
       policy.leastCommits,
       percentileOf(
@@ -250,28 +309,41 @@ export function rankHotSpots(
       Math.ceil(files.length / policy.dependentsShare),
     ),
   };
-  const complexityOf = (measured: FileMeasures): number =>
-    // Stryker disable next-line LzJsNumericLiteral: a function's complexity is 1 at least, so any value below 1 ranks a file with no function after the others
-    measured.largest?.complexity ?? 0;
-  const quadrantOf = (measured: FileMeasures): Quadrant => {
-    const often = measured.commits >= thresholds.commits;
-    const complex = complexityOf(measured) >= thresholds.complexity;
+}
 
-    if (often && complex) {
-      return 'changed and complex';
-    }
+function complexityOf(measured: FileMeasures): number {
+  // Stryker disable next-line LzJsNumericLiteral: a function's complexity is 1 at least, so any value below 1 ranks a file with no function after the others
+  return measured.largest?.complexity ?? 0;
+}
 
-    if (
-      measured.dependents.production >= thresholds.dependents &&
-      (often || measured.exportsConcreteClass)
-    ) {
-      return 'depended on';
-    }
+function quadrantOf(measured: FileMeasures, thresholds: Thresholds): Quadrant {
+  const often = measured.commits >= thresholds.commits;
+  const complex = complexityOf(measured) >= thresholds.complexity;
 
-    return complex ? 'complex, seldom changed' : 'simple';
-  };
+  if (often && complex) {
+    return 'changed and complex';
+  }
+
+  if (
+    measured.dependents.production >= thresholds.dependents &&
+    (often || measured.exportsConcreteClass)
+  ) {
+    return 'depended on';
+  }
+
+  return complex ? 'complex, seldom changed' : 'simple';
+}
+
+export function rankHotSpots(
+  files: readonly FileMeasures[],
+  limit: number,
+): Ranked {
+  const thresholds = thresholdsOf(files);
   const ranked = files
-    .map((measured) => ({ ...measured, quadrant: quadrantOf(measured) }))
+    .map((measured) => ({
+      ...measured,
+      quadrant: quadrantOf(measured, thresholds),
+    }))
     .sort((a, b) => b.commits - a.commits || complexityOf(b) - complexityOf(a));
   const auditFirst = auditFirstQuadrants.flatMap((quadrant) =>
     ranked.filter((row) => row.quadrant === quadrant),

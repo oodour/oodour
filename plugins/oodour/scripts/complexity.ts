@@ -25,7 +25,9 @@ function isRuleContext(value: unknown): value is Rule.RuleContext {
 }
 
 // Stryker restore ConditionalExpression
-export function functionComplexity(file: string, text: string): Complexity {
+function loadedComplexityRule(): Rule.RuleModule & {
+  readonly meta: NonNullable<Rule.RuleModule['meta']>;
+} {
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- ESLint 10 has no other route to a core rule's module
   const complexity = builtinRules.get('complexity');
 
@@ -34,10 +36,16 @@ export function functionComplexity(file: string, text: string): Complexity {
     throw new Error("ESLint's complexity rule could not be loaded.");
   }
 
-  const functions: FunctionComplexity[] = [];
+  return { ...complexity, meta: complexity.meta };
+}
+
+function collectingInto(
+  functions: FunctionComplexity[],
+): (descriptor: Rule.ReportDescriptor) => void {
   // A class field whose value is a function is reported for the function, then for the initializer, on one node.
   const reported = new Set<unknown>();
-  const count = (descriptor: Rule.ReportDescriptor): void => {
+
+  return (descriptor) => {
     const node = 'node' in descriptor ? descriptor.node : undefined;
     const name = descriptor.data?.['name'];
     const paths = descriptor.data?.['complexity'];
@@ -54,7 +62,13 @@ export function functionComplexity(file: string, text: string): Complexity {
       functions.push({ name, line: node.loc.start.line, complexity: paths });
     }
   };
-  const counting: Rule.RuleModule = {
+}
+
+function countingRule(
+  complexity: ReturnType<typeof loadedComplexityRule>,
+  count: (descriptor: Rule.ReportDescriptor) => void,
+): Rule.RuleModule {
+  return {
     meta: complexity.meta,
     create(context) {
       // ESLint freezes the context, so an object that inherits from it shadows `report` instead.
@@ -72,6 +86,14 @@ export function functionComplexity(file: string, text: string): Complexity {
       return complexity.create(listening);
     },
   };
+}
+
+export function functionComplexity(file: string, text: string): Complexity {
+  const functions: FunctionComplexity[] = [];
+  const counting = countingRule(
+    loadedComplexityRule(),
+    collectingInto(functions),
+  );
 
   // Linted by its base name, the file sits below ESLint's cwd and in no folder its default ignores name.
   const fatal = new Linter()

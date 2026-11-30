@@ -2,7 +2,13 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { localPath } from './below.ts';
-import { measureScope, rankHotSpots, renderHotspots } from './hotspots.ts';
+import {
+  type Measured,
+  measureTrustedScope,
+  measureUntrustedScope,
+  rankHotSpots,
+  renderHotspots,
+} from './hotspots.ts';
 
 interface HotspotsCommand {
   readonly scope: string;
@@ -20,11 +26,26 @@ const usage =
   'usage: node oodour.ts [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n';
 const trustFlag = '--trusted-repository';
 
-function parseCommand(args: readonly string[]): HotspotsCommand | string {
-  let parsed;
+interface Arguments {
+  readonly positionals: readonly string[];
+  readonly since: string;
+  readonly limit: string;
+  readonly trusted: boolean;
+}
 
+type Measure = (folder: string, since: string) => Measured;
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function failure(status: number, stderr: string): CommandResult {
+  return { status, stdout: '', stderr };
+}
+
+function readArguments(args: readonly string[]): Arguments | string {
   try {
-    parsed = parseArgs({
+    const { values, positionals } = parseArgs({
       args: [...args],
       allowPositionals: true,
       options: {
@@ -33,17 +54,32 @@ function parseCommand(args: readonly string[]): HotspotsCommand | string {
         'trusted-repository': { type: 'boolean' },
       },
     });
+
+    return {
+      positionals,
+      since: values.since,
+      limit: values.limit,
+      trusted: values['trusted-repository'] === true,
+    };
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return messageOf(error);
+  }
+}
+
+function parseCommand(args: readonly string[]): HotspotsCommand | string {
+  const read = readArguments(args);
+
+  if (typeof read === 'string') {
+    return read;
   }
 
   // Trust is read from the first argument only, so a flag that ends a longer command line grants nothing.
-  if (parsed.values['trusted-repository'] === true) {
+  if (read.trusted) {
     return `${trustFlag} goes first, before the command`;
   }
 
-  const [command, scope = '.', extra] = parsed.positionals;
-  const limit = Number(parsed.values.limit);
+  const [command, scope = '.', extra] = read.positionals;
+  const limit = Number(read.limit);
 
   if (command === undefined) {
     return 'no command';
@@ -58,55 +94,65 @@ function parseCommand(args: readonly string[]): HotspotsCommand | string {
   }
 
   if (!Number.isInteger(limit) || limit < 1) {
-    return `--limit takes a whole number of 1 or more, not ${parsed.values.limit}`;
+    return `--limit takes a whole number of 1 or more, not ${read.limit}`;
   }
 
-  return { scope, since: parsed.values.since, limit };
+  return { scope, since: read.since, limit };
 }
 
-export function runCommand(args: readonly string[]): CommandResult {
-  const trusted = args[0] === trustFlag;
-  const command = parseCommand(trusted ? args.slice(1) : args);
+function hotspotsReport(
+  command: HotspotsCommand,
+  folder: string,
+  measure: Measure,
+): CommandResult {
+  try {
+    const measured = measure(folder, command.since);
+
+    return {
+      status: 0,
+      stdout: renderHotspots(
+        command.scope,
+        command.since,
+        measured,
+        rankHotSpots(measured.files, command.limit),
+      ),
+      stderr: '',
+    };
+  } catch (error) {
+    return failure(1, `oodour: ${messageOf(error)}\n`);
+  }
+}
+
+function runWith(args: readonly string[], measure: Measure): CommandResult {
+  const command = parseCommand(args);
 
   if (typeof command === 'string') {
-    return { status: 2, stdout: '', stderr: `oodour: ${command}\n${usage}` };
+    return failure(2, `oodour: ${command}\n${usage}`);
   }
 
-  const { scope, since, limit } = command;
+  const { scope } = command;
   // Windows and Node.js apply a `..` by text, so the folder is checked and read by the same resolved text.
   const folder = resolve(scope);
 
   // On Windows, opening \\host\share sends the user's credentials to that host, so the folder's links are read first.
   if (localPath(folder) === undefined) {
-    return {
-      status: 1,
-      stdout: '',
-      stderr: `oodour: ${scope} is a network or device path, or leads to one; audit a local folder\n`,
-    };
+    return failure(
+      1,
+      `oodour: ${scope} is a network or device path, or leads to one; audit a local folder\n`,
+    );
   }
 
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
-    return { status: 1, stdout: '', stderr: `oodour: no folder ${scope}\n` };
+    return failure(1, `oodour: no folder ${scope}\n`);
   }
 
-  try {
-    const measured = measureScope(folder, since, trusted);
+  return hotspotsReport(command, folder, measure);
+}
 
-    return {
-      status: 0,
-      stdout: renderHotspots(
-        scope,
-        since,
-        measured,
-        rankHotSpots(measured.files, limit),
-      ),
-      stderr: '',
-    };
-  } catch (error) {
-    return {
-      status: 1,
-      stdout: '',
-      stderr: `oodour: ${error instanceof Error ? error.message : String(error)}\n`,
-    };
+export function runCommand(args: readonly string[]): CommandResult {
+  if (args[0] === trustFlag) {
+    return runWith(args.slice(1), measureTrustedScope);
   }
+
+  return runWith(args, (folder) => measureUntrustedScope(folder));
 }

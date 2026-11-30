@@ -178,44 +178,58 @@ function parse(
           ts.isImportDeclaration(statement),
       ),
     classNameByExportName: concreteClassesByExportName(statements),
-    reexports: statements
-      .filter(ts.isExportDeclaration)
-      .flatMap(({ moduleSpecifier, exportClause }) => {
-        const from =
-          moduleSpecifier && ts.isStringLiteral(moduleSpecifier)
-            ? resolve(moduleSpecifier.text)
-            : undefined;
+    reexports: reexportsOf(statements, resolve),
+    importedNames: importedNamesOf(statements, resolve),
+    createdClasses: createdClassesOf(source),
+  };
+}
 
-        if (
-          from === undefined ||
-          (exportClause !== undefined && !ts.isNamedExports(exportClause))
-        ) {
-          return [];
-        }
-
-        const originalNameByExportName =
-          exportClause === undefined
-            ? ('all' as const)
-            : new Map(namesExportedBy(exportClause));
-
-        return [{ from, originalNameByExportName }];
-      }),
-    importedNames: statements
-      .filter(ts.isImportDeclaration)
-      .flatMap(({ moduleSpecifier, importClause }) => {
-        const from = ts.isStringLiteral(moduleSpecifier)
+function reexportsOf(
+  statements: readonly ts.Statement[],
+  resolve: (specifier: string) => string | undefined,
+): Parsed['reexports'] {
+  return statements
+    .filter(ts.isExportDeclaration)
+    .flatMap(({ moduleSpecifier, exportClause }) => {
+      const from =
+        moduleSpecifier && ts.isStringLiteral(moduleSpecifier)
           ? resolve(moduleSpecifier.text)
           : undefined;
 
-        return from === undefined
-          ? []
-          : exportedNamesImportedBy(importClause).map((name) => ({
-              from,
-              name,
-            }));
-      }),
-    createdClasses: createdClassesOf(source),
-  };
+      if (
+        from === undefined ||
+        (exportClause !== undefined && !ts.isNamedExports(exportClause))
+      ) {
+        return [];
+      }
+
+      const originalNameByExportName =
+        exportClause === undefined
+          ? ('all' as const)
+          : new Map(namesExportedBy(exportClause));
+
+      return [{ from, originalNameByExportName }];
+    });
+}
+
+function importedNamesOf(
+  statements: readonly ts.Statement[],
+  resolve: (specifier: string) => string | undefined,
+): Parsed['importedNames'] {
+  return statements
+    .filter(ts.isImportDeclaration)
+    .flatMap(({ moduleSpecifier, importClause }) => {
+      const from = ts.isStringLiteral(moduleSpecifier)
+        ? resolve(moduleSpecifier.text)
+        : undefined;
+
+      return from === undefined
+        ? []
+        : exportedNamesImportedBy(importClause).map((name) => ({
+            from,
+            name,
+          }));
+    });
 }
 
 function present<T>(value: T | undefined): T[] {

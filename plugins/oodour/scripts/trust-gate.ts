@@ -16,20 +16,28 @@ const untrustedForm =
 const withSlashes = (path: string): string => path.replaceAll('\\', '/');
 
 // Bash removes a backslash outside quotes, so there the path Node opens is not the one written.
+function writtenScriptPath(command: string, tool: unknown): string | undefined {
+  const script = untrustedForm.exec(command)?.groups;
+  const bare = script?.['bare'];
+
+  if (tool === 'Bash' && bare?.includes('\\') === true) {
+    return undefined;
+  }
+
+  return script?.['quoted'] ?? bare;
+}
+
 function isUntrustedForm(
   command: string,
   pluginRoot: string | undefined,
   tool: unknown,
 ): boolean {
-  const script = untrustedForm.exec(command)?.groups;
-  const bare = script?.['bare'];
-  const path = script?.['quoted'] ?? bare;
+  const path = writtenScriptPath(command, tool);
 
   return (
     path !== undefined &&
     pluginRoot !== undefined &&
     pluginRoot !== '' &&
-    !(tool === 'Bash' && bare?.includes('\\') === true) &&
     withSlashes(path) === `${withSlashes(pluginRoot)}/scripts/oodour.ts`
   );
 }
