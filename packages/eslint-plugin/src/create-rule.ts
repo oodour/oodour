@@ -77,6 +77,14 @@ export type OopRuleModule<
   readonly meta: { readonly docs: OopRuleDocs & RuleMetaDataDocs };
 };
 
+/** The rule's page in the public repository, from the manifest's `repository` URL and folder. */
+function ruleDocUrl(name: string): string {
+  const { url, directory } = packageJson.repository;
+  const repository = url.replace(/^git\+/, '').replace(/\.git$/, '');
+
+  return `${repository}/blob/main/${directory}/docs/rules/${name}.md`;
+}
+
 /**
  * The one way to define a rule in this package. Sets the docs URL, derives `fixable` and `hasSuggestions` from the
  * remedy, and ends every message of a `none` rule with the reason no automatic change exists.
@@ -104,7 +112,7 @@ export function createRule<
     name: definition.name,
     meta: {
       ...definition.meta,
-      docs: { ...definition.meta.docs, url: packageJson.homepage },
+      docs: { ...definition.meta.docs, url: ruleDocUrl(definition.name) },
       ...(remedy.kind === 'fix' ? { fixable: 'code' } : {}),
       ...(remedy.kind === 'suggestion' ? { hasSuggestions: true } : {}),
       messages,

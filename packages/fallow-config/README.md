@@ -12,21 +12,25 @@ test files out. Everything else stays at Fallow's defaults.
 
 The limits exist so that code a person approves stays readable to that person, whoever wrote it, an agent or a human.
 
-Written for and measured with Fallow 3.43.2. The package is private and unpublished for now.
+The presets were written for and measured with Fallow 3.43.2.
 
 ## Use it
 
-Extend it from your own `.fallowrc.json` by path today:
+Install it with Fallow as dev dependencies and extend it from your own `.fallowrc.json`:
+
+```sh
+npm install --save-dev fallow @oodour/fallow-config
+```
+
+The presets need Fallow 3.43.2 or later; an older Fallow stops with a message that names both versions.
 
 ```json
 {
-  "extends": "./path/to/oodour/packages/fallow-config/fallowrc.json"
+  "extends": "npm:@oodour/fallow-config"
 }
 ```
 
-For the strict preset, extend `strict.json` in the same folder instead. Once the package is published, extend it by
-name: `"extends": "npm:@oodour/fallow-config"`, or `"npm:@oodour/fallow-config/strict.json"` for the
-strict preset.
+For the strict preset, extend `"npm:@oodour/fallow-config/strict.json"` instead.
 
 Fallow merges `extends` sources in order, object by object, and your own file's keys win. To use a stricter or looser
 value than the preset, set the same key in your own file.
@@ -49,7 +53,7 @@ The lz-gardener example, where the four CLIs are the production entry points:
 
 ```json
 {
-  "extends": "./path/to/oodour/packages/fallow-config/fallowrc.json",
+  "extends": "npm:@oodour/fallow-config",
   "entry": [
     "plugins/lz-gardening/skills/lz-garden/scripts/census.ts",
     "plugins/lz-gardening/skills/lz-garden/scripts/diffs.ts",
@@ -92,8 +96,8 @@ Run Fallow twice, for two jobs:
 
 ## The recommended preset
 
-Every key `fallowrc.json` sets, the `oodour` guidance it serves, and why the number. The test suite checks that this
-table and `fallowrc.json` hold the same keys and values.
+The table lists every key `fallowrc.json` sets, the `oodour` guidance it serves, and the reason for its value. The test
+suite checks that this table and `fallowrc.json` hold the same keys and values.
 
 <!-- preset-values:start -->
 
@@ -103,7 +107,7 @@ table and `fallowrc.json` hold the same keys and values.
 | `rules.complexity-cyclomatic` | `"error"` | The cyclomatic limit below. | Fallow's default is already `error`; stating it keeps the gate failing if that default changes. A function over the limit fails the run. |
 | `rules.complexity-cognitive` | `"error"` | The cognitive limit below. | Stated for the same reason. |
 | `rules.complexity-crap` | `"error"` | Complex functions that no test covers. | Stays at `error`. CRAP is cyclomatic² × (1 − coverage)³ + cyclomatic, so with the cyclomatic limit at 4 a function within that limit scores at most 20, below Fallow's CRAP limit of 30. CRAP therefore fails no function the cyclomatic limit passes; it marks which flagged functions tests leave uncovered. Read that only from a run with `--coverage`. The `overrides` row below turns it off in test files. |
-| `health.maxCyclomatic` | `4` | `oodour-audit` step 2, Complexity: cyclomatic complexity is the least number of tests that covers a function's paths, and the complex functions inside hot spots are where the audit reads first. The same limit as the `complexity` rule of `eslint-plugin`. | The JavaScript companion code of *99 Bottles of OOP* never goes above 4 at any chapter's end; its factory method, a three-way choice with a default, sits at 4 (measured with ESLint and Fallow 3.43.2). Fallow and ESLint count the same on 97% of 25,034 functions in four repositories, and where they differ ESLint is higher (it also counts default values and every `?.`), so one number serves both and the two flagged sets overlap most (90.5%). At 4, Fallow flags 8.0 to 8.8% of source functions in lz-node-test, stryker-playwright-runner and lz-gardener, and 2.4% in ts-morph. Fallow's default of 20 flags under 0.2%. Each flag asks for a fix or a stated exception. A legacy repository adopts the preset through a Fallow baseline, not a raised limit. |
+| `health.maxCyclomatic` | `4` | The `oodour-audit` hot-spot step: cyclomatic complexity is the least number of tests that covers a function's paths, and the complex functions inside hot spots are where the audit reads first. The same limit as the `complexity` rule of `eslint-plugin`. | The JavaScript companion code of *99 Bottles of OOP* never goes above 4 at any chapter's end; its factory method, a three-way choice with a default, sits at 4 (measured with ESLint and Fallow 3.43.2). Fallow and ESLint count the same on 97% of 25,034 functions in four repositories, and where they differ ESLint is higher (it also counts default values and every `?.`), so one number serves both and the two flagged sets overlap most (90.5%). At 4, Fallow flags 8.0 to 8.8% of source functions in lz-node-test, stryker-playwright-runner and lz-gardener, and 2.4% in ts-morph. Fallow's default of 20 flags under 0.2%. Each flag asks for a fix or a stated exception. A legacy repository adopts the preset through a Fallow baseline, not a raised limit. |
 | `health.maxCognitive` | `4` | Cognitive complexity, the second reading of how hard a function is to follow: nesting and runs of boolean operators weigh more than a flat branch. The same limit as the `cognitive-complexity` rule of `eslint-plugin`, and the same number as the cyclomatic limit. | The same companion code never goes above 2. Fallow and sonarjs count the same on 82% of functions; Fallow is almost always the higher, because it also counts runs of `\|\|` and `??`, and at 4 the flagged sets overlap 82.0%. At 4, Fallow flags 4.3 to 5.7% of source functions in lz-node-test, stryker-playwright-runner and lz-gardener, and 1.8% in ts-morph; nearly all of them are over the cyclomatic limit too, so the cognitive limit adds few reports of its own (1 or 2 functions per repository, 37 in ts-morph). |
 | `health.changeCoupling.minDegree` | `0.4` | `references/smells.md`, Shotgun Surgery: files that change together with no import between them, so one change needs edits in each. | Change coupling is advisory: no rule exists for it, so it never fails the run. Measured on pairs with at least 5 shared commits, 0.25 sits below the median degree in lz-node-test (0.34) and stryker-playwright-runner (0.32) and lists most pairs, mostly a file and its own test. 0.4 keeps the strongest third: 32 of 102 pairs in stryker-playwright-runner, 5 of 18 in lz-node-test, 4 in ts-morph (all source files, among them the two runtime adapters that change together), and 10 in lz-gardener, none of them two source files. tldraw still gets 143, mostly release lockstep and sibling tools. Fallow has no setting that leaves out only the pairs of a source file and its test; see "Test files" below. |
 | `duplicates.ignore` | `["**/*.test.*","**/*.spec.*","**/__tests__/**","**/test/**","**/tests/**","**/spec/**","**/e2e/**"]` | Duplication in production code only: removing duplication pays much less in tests, where each test reads best on its own. | Fallow's own duplication ignores already skip `*.test.*`, `*.spec.*`, `__tests__` and `__mocks__`; this list adds the test folders. Fallow adds `duplicates.ignore` to its own ignores (`ignoreDefaults` stays `true`). |
@@ -127,10 +131,10 @@ checks against `strict.json` the same way:
 
 <!-- strict-preset-values:end -->
 
-The size limit `oodour` follows (`references/smells.md`, Size limits) is per class, about 100 lines, not per file, and
-`eslint-plugin` checks it with its `max-class-lines` rule. A file can hold several small classes and module functions that each stay within their limits,
-so file length is a looser backstop: it catches a module that has taken on several jobs, and only the strict preset
-sets it.
+The size limit `oodour` follows (`references/smells.md`, Size limits) is per class, not per file, and `eslint-plugin`
+checks it with its `max-class-lines` rule, at 110 lines of code in its strict presets only. A file can hold several
+small classes and module functions that each stay within their limits, so file length is a looser backstop. It catches
+a module that has taken on several jobs, and only the strict preset sets it.
 
 ## Test files
 
@@ -151,10 +155,10 @@ Fallow's `extends` merges objects key by key but replaces arrays. If your own co
 ## With eslint-plugin
 
 Each tool works alone, and both can run fully enabled. They share the cyclomatic and cognitive limits, but they count
-differently, so a function near a limit can fail one and pass the other: ESLint counts cyclomatic complexity a little
-higher (it also counts default values and every `?.`), and Fallow counts cognitive complexity higher (it also counts
-runs of `||` and `??`). The `health.maxCyclomatic` and `health.maxCognitive` rows above give the measured overlap. In ESLint,
-cognitive complexity comes only from the plugin's `sonarjs` companion config.
+differently, so a function near a limit can fail one and pass the other. ESLint counts cyclomatic complexity a little
+higher, since it also counts default values and every `?.`. Fallow counts cognitive complexity higher, since it also
+counts runs of `||` and `??`. The `health.maxCyclomatic` and `health.maxCognitive` rows above give the measured overlap.
+In ESLint, cognitive complexity comes only from the plugin's `sonarjs` companion config.
 
 With both enabled, a function over a limit is reported twice, and an exception needs two entries: an `eslint-disable`
 comment with its reason, and a `fallow-ignore` comment or a `health.thresholdOverrides` entry. To report each function
@@ -202,8 +206,8 @@ once, turn one tool's complexity limits off:
 
 ## Why two presets
 
-The complexity limits match `eslint-plugin`'s, so both tools hold a function to the same numbers, and there is
-no measured second set of complexity limits to back a lenient preset. The presets differ in one check instead: the
-file-length limit, which is strict only because the limit `oodour` takes from its sources is per class, not per file.
-The recommended preset leaves file length to the class limit in ESLint; the strict preset adds the 250-line backstop,
-which holds in four of the five repositories measured.
+The complexity limits match `eslint-plugin`'s, so both tools hold a function to the same numbers, and there is no
+measured second set of complexity limits to back a lenient preset. The presets differ in one check instead, the
+file-length limit. It is strict only because the limit `oodour` takes from its sources is per class, not per file. The
+recommended preset sets no length limit; pair it with ESLint's strict preset for the class limit. The strict preset adds
+the 250-line backstop, which holds in four of the five repositories measured.

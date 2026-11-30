@@ -48,12 +48,12 @@ test('a rule with remedy "suggestion" gets meta.hasSuggestions, no fixable, and 
   });
 });
 
-test("the docs URL points at the readme of the plugin's public repository", () => {
+test("the docs URL points at the rule's own page in the public repository", () => {
   const rule = ruleWith({ kind: 'fix' });
 
   assert.equal(
     rule.meta.docs.url,
-    'https://github.com/oodour/oodour#readme-ov-file',
+    'https://github.com/oodour/oodour/blob/main/packages/eslint-plugin/docs/rules/some-rule.md',
   );
 });
 

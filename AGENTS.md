@@ -224,10 +224,12 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   because Node.js strips no types under `node_modules`, so an installed package must ship JavaScript; each `build`
   empties its `dist/` first, so a deleted source leaves nothing behind in the tarball.
 
-- `npm run check` runs `nx run-many -t typecheck lint test test-mods validate overlap citations`, then
+- `npm run check` runs `nx run-many -t typecheck lint test test-mods validate overlap citations docs`, then
   `nx format:check --all`. `citations` fails when the distributed plugin cites a chapter number, a title that
   `plugins/oodour/ATTRIBUTION.md` lists (two words or more), a stand-in such as "the book", or "her" or "she" (see "What
-  you write").
+  you write"). `docs` runs eslint-doc-generator in check mode on the ESLint package: the rule list in its README and
+  the header and options table of each page in `packages/eslint-plugin/docs/rules/` must match the rules' metadata.
+  `npm exec -- nx run eslint-plugin:docs:write` rewrites them; each page's text below the header is written by hand.
 - CI (`.github/workflows/ci.yml`) runs `npm run check:ci`: the same targets with `--configuration=ci` and without
   `overlap`. A clean clone has no store and none of the declarations a Claude Code session writes beside each mod, so
   the tooling targets' `ci` configuration skips the one test that reads the store and leaves each mod's `register`

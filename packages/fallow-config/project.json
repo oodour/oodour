@@ -30,6 +30,10 @@
       "cache": true,
       "inputs": ["default"],
       "outputs": ["{workspaceRoot}/dist/packages/oodour-fallow-config-*.tgz"]
+    },
+    "overlap": {
+      "command": "node tools/source-overlap.ts --min-words 6 packages/fallow-config/README.md",
+      "cache": false
     }
   }
 }

@@ -9,14 +9,15 @@ time. Each run checks three signals:
 - **Branch paths no test took**: in a function the tests did call, the paths of its own branches that no test took.
 
 Each signal prints a stop-and-look message on one line, led by the function's file and line so that editors and
-terminals link to it. It names the concept, Untested Code, what it found and the cure. Only CRAP lines fail the run. The other two are pointers to read, not gates.
+terminals link to it. It names the concept, Untested Code, what it found and the cure. Only CRAP lines fail the run.
+The other two are pointers to read, not gates.
 
 The path count is the one that the `complexity` rule of ESLint counts, so it matches the `complexity` rule of
-`eslint-plugin`. The reporters count it with the OOdour metrics core, which a test holds equal to ESLint's rule,
-so they need no ESLint.
+`eslint-plugin`. The reporters count it with the OOdour metrics core, which a test holds equal to ESLint's rule, so they
+need no ESLint.
 
-The package is private and unpublished for now. Measured with Vitest 5.1.0 (both coverage providers) and Node.js 22.23.1
-and 24.22.0. Inside this repository, run Node.js with `--conditions=@oodour/source` so the core loads from its source.
+The package needs Node.js 22.18 or later, and the Vitest reporter needs Vitest 5.1 or a later 5.x. The reporters were
+measured with Vitest 5.1.0 (both coverage providers) and Node.js 22.23.1 and 24.22.0.
 
 The package ships JavaScript with type declarations. Install it as a dev dependency:
 
@@ -97,7 +98,7 @@ A function that no test called gets no branch line. Its CRAP score already count
 
 ## How often each signal fires
 
-Measured at the defaults with the `node:test` reporter on Node.js 24.22.0. Each project's own `test` target ran with
+These numbers were measured at the defaults with the `node:test` reporter on Node.js 24.22.0. Each project's own `test` target ran with
 coverage of that project's source files, test files and fixtures left out. Every repository tests well: 97% of its
 functions ran in at least one test.
 
@@ -119,14 +120,14 @@ The branch share counts the functions a test called, since only those get a bran
 
 ts-morph, the fourth repository the Fallow preset was measured on, runs its tests with mocha under Deno, so neither
 reporter runs there. One test in lz-node-test fails under `--experimental-test-coverage` alone, with no reporter
-added: it formats `NaN` and expects `-NaN`.
+added. It formats `NaN` and expects `-NaN`.
 
 ## A called function is not a tested one
 
 Coverage records that a test ran a function, not that a test checked what it did. A test that calls a method and
 asserts nothing counts as a call. A test that puts a stand-in in place of a collaborator keeps the collaborator's code
 from running, so that code stays uncalled. Read each line as a place to look, not as proof either way, and never
-write a test to make a line go away: a test that checks nothing removes the line and leaves the code untested.
+write a test to make a line go away. A test that checks nothing removes the line and leaves the code untested.
 
 ## Why the two runners can disagree
 
@@ -149,8 +150,7 @@ The two runners measure coverage in different units, so one function can get dif
   coverage lists no class field initializers and no static blocks. With the `istanbul` provider, it lists no `#private`
   methods. `node:test` coverage gives a class's instance field initializers one count for the whole class, and its
   static field initializers and static blocks another, so the `node:test` reporter scores none of them. It scores
-  static methods. Under both runners, a function that a coverage ignore comment
-  covers is left out.
+  static methods. Under both runners, a function that a coverage ignore comment covers is left out.
 
 The first line of a function in `node:test` coverage also holds what ran around the function, such as the `export`
 that ran when the module loaded. The reporter counts a function that no test called as 0% run, whatever its first line

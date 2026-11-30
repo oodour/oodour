@@ -42,7 +42,7 @@ const selectorRows = [
   },
   {
     name: 'module-let',
-    description: 'Report a let declared at the top level of a module',
+    description: 'Report a let in the body of a module',
     concept: 'Global Data',
     cures: ['Encapsulate Variable'],
     tier: 'strict',

@@ -1,0 +1,21 @@
+{
+  "configEmoji": [
+    ["recommended", "✅"],
+    ["recommended-type-checked", "☑️"],
+    ["strict", "🔒"],
+    ["strict-type-checked", "🔐"]
+  ],
+  "ignoreConfig": ["recommendedTypeChecked", "strictTypeChecked", "conflicts", "unicorn", "sonarjs", "functional"],
+  "ruleListColumns": [
+    "name",
+    "description",
+    "configsError",
+    "fixable",
+    "hasSuggestions",
+    "requiresTypeChecking",
+    "options"
+  ],
+  "ruleDocNotices": ["description", "configs", "fixableAndHasSuggestions", "requiresTypeChecking", "options"],
+  "urlConfigs": "https://github.com/oodour/oodour/blob/main/packages/eslint-plugin/README.md#use-a-preset",
+  "urlRuleDoc": "https://github.com/oodour/oodour/blob/main/packages/eslint-plugin/docs/rules/{name}.md"
+}

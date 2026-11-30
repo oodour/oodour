@@ -71,6 +71,10 @@
       "command": "node --conditions=@oodour/source --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.core.config.ts",
       "cache": false,
       "parallelism": false
+    },
+    "overlap": {
+      "command": "node tools/source-overlap.ts --min-words 6 packages/core/README.md",
+      "cache": false
     }
   }
 }

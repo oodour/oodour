@@ -77,6 +77,10 @@
       "command": "node --conditions=@oodour/source --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.test-metrics.config.ts",
       "cache": false,
       "parallelism": false
+    },
+    "overlap": {
+      "command": "node tools/source-overlap.ts --min-words 6 packages/test-metrics/README.md",
+      "cache": false
     }
   }
 }

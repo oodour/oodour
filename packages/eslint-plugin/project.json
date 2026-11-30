@@ -56,6 +56,17 @@
       "inputs": ["default", "^default", "ruleDependencies", { "externalDependencies": ["@types/node"] }],
       "outputs": ["{projectRoot}/dist"]
     },
+    "docs": {
+      "command": "eslint-doc-generator --check",
+      "options": { "cwd": "packages/eslint-plugin" },
+      "configurations": {
+        "write": { "command": "eslint-doc-generator" }
+      },
+      "dependsOn": ["build"],
+      "cache": true,
+      "inputs": ["default", { "externalDependencies": ["eslint-doc-generator"] }],
+      "outputs": []
+    },
     "pack": {
       "executor": "nx:run-commands",
       "options": {
@@ -74,6 +85,10 @@
       "command": "node --conditions=@oodour/source --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.eslint-plugin.config.ts",
       "cache": false,
       "parallelism": false
+    },
+    "overlap": {
+      "command": "node tools/source-overlap.ts --min-words 6 packages/eslint-plugin/README.md packages/eslint-plugin/docs/rules",
+      "cache": false
     }
   }
 }

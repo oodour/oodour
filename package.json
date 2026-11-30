@@ -4,8 +4,8 @@
   "type": "module",
   "description": "Type-check, lint and test the oracle firewall's hooks, mod and tools.",
   "scripts": {
-    "check": "nx run-many -t typecheck lint test test-mods validate overlap citations && nx format:check --all",
-    "check:ci": "nx run-many -t typecheck lint test test-mods validate citations --configuration=ci && nx format:check --all"
+    "check": "nx run-many -t typecheck lint test test-mods validate overlap citations docs && nx format:check --all",
+    "check:ci": "nx run-many -t typecheck lint test test-mods validate citations docs --configuration=ci && nx format:check --all"
   },
   "workspaces": [
     "packages/*"
@@ -26,6 +26,7 @@
     "@vitest/coverage-v8": "5.1.0",
     "ajv": "8.20.0",
     "eslint": "10.13.0",
+    "eslint-doc-generator": "3.7.1",
     "eslint-plugin-functional": "10.0.1",
     "eslint-plugin-sonarjs": "4.2.2",
     "eslint-plugin-unicorn": "80.0.0",
