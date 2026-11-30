@@ -1,3 +1,4 @@
+import type { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 import type {
   ReportDescriptor,
@@ -131,7 +132,7 @@ export interface WrappedRuleDefinition<TOptions extends readonly unknown[]> {
    * The nodes on which the wrapped rule reads fields only typescript-eslint's parser sets; it crashes on such a node of
    * a tree another parser built, and a file without one lints as usual.
    */
-  readonly needsTypeScriptParserOn?: readonly string[];
+  readonly needsTypeScriptParserOn?: readonly `${AST_NODE_TYPES}`[];
 }
 
 /**

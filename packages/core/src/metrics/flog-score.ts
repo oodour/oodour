@@ -245,7 +245,7 @@ function switchCaseEvent(node: TSESTree.SwitchCase): Event {
 }
 
 /** The Flog event of one node: its A, B and C weights and where its children sit. */
-// eslint-disable-next-line @oodour/abc-size, @oodour/flog-score, @oodour/halstead-volume -- a flat dispatch table: each case is a one-line call to its node type's handler
+// eslint-disable-next-line @oodour/abc-size, @oodour/flog-score, @oodour/halstead-volume -- a flat dispatch table: each case is a single return
 function eventOf(node: TSESTree.Node): Event {
   if (isFunction(node) || isTypeOnly(node)) {
     return { parts: [] };
