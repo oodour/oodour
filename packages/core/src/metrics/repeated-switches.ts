@@ -40,8 +40,10 @@ export const repeatedSwitches = defineMetric({
         .join(', ');
     const repeated = [...Map.groupBy(switches, casesOf)].flatMap(
       ([cases, [first, second, ...rest]]): RepeatedSwitch[] =>
+        cases !== '' &&
+        second !== undefined &&
         // Stryker disable next-line ConditionalExpression: every group holds one switch at least, so `first` is always there
-        cases !== '' && first !== undefined && second !== undefined
+        first !== undefined
           ? [{ cases, switches: [first, second, ...rest] }]
           : [],
     );
