@@ -1,0 +1,188 @@
+// Reads one eval case in `claude plugin eval`'s format (prompt.md and graders/*.md with YAML front matter, and
+// case.yaml for a case with a scaffold script), so the hybrid runner and `claude plugin eval` share their cases.
+// Repository-only; nothing here ships with the plugin.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { parse } from 'yaml';
+import { isRecord, type Assertion } from './eval-layout.ts';
+
+export interface EvalCase {
+  readonly name: string;
+  readonly folder: string;
+  // The prompt without its front matter, as the session gets it.
+  readonly prompt: string;
+  readonly allowedTools: readonly string[];
+  readonly maxTurns: number | null;
+  readonly timeoutMinutes: number;
+  // The scaffold script's absolute path, or null for a case that starts in an empty folder.
+  readonly scaffold: string | null;
+  readonly assertions: readonly Assertion[];
+}
+
+export interface FrontMatter {
+  readonly data: Readonly<Record<string, unknown>>;
+  readonly body: string;
+}
+
+export function frontMatter(text: string, file: string): FrontMatter {
+  const found = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+
+  if (found === null) {
+    throw new Error(`${file} has no YAML front matter`);
+  }
+
+  const data: unknown = parse(found[1] ?? '');
+
+  if (!isRecord(data)) {
+    throw new Error(`${file}: the front matter is not a mapping`);
+  }
+
+  return { data, body: (found[2] ?? '').trim() };
+}
+
+function optionalCount(
+  value: unknown,
+  field: string,
+  file: string,
+): number | null {
+  if (value === undefined) {
+    return null;
+  }
+
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new Error(`${file}: ${field} must be a whole number of at least 0`);
+  }
+
+  return value;
+}
+
+function withOnly(arm: unknown, tool: unknown, file: string): boolean {
+  if (arm === undefined) {
+    return tool === 'Skill';
+  }
+
+  if (arm !== 'with-only' && arm !== 'both') {
+    throw new Error(`${file}: arm must be with-only or both`);
+  }
+
+  return arm === 'with-only';
+}
+
+// A `tool_used` grader passes when the matching calls number from `min` (default 1) to `max` (default no limit); a
+// `tool: Skill` grader without an `arm` counts as with-only, as `claude plugin eval` counts it.
+export function parseGrader(file: string, text: string): Assertion {
+  const { data, body } = frontMatter(text, file);
+  const { type, tool, input_match: inputMatch, min, max, arm } = data;
+  const name = basename(file, '.md');
+
+  if (type === 'llm') {
+    return {
+      name,
+      text: body,
+      withOnly: withOnly(arm, undefined, file),
+      toolUsed: null,
+    };
+  }
+
+  if (type !== 'tool_used') {
+    throw new Error(`${file}: type must be tool_used or llm`);
+  }
+
+  if (typeof tool !== 'string' || tool === '') {
+    throw new Error(`${file}: a tool_used grader needs a tool`);
+  }
+
+  if (inputMatch !== undefined && typeof inputMatch !== 'string') {
+    throw new Error(`${file}: input_match must be a string`);
+  }
+
+  return {
+    name,
+    text: body,
+    withOnly: withOnly(arm, tool, file),
+    toolUsed: {
+      tool,
+      inputMatch: inputMatch ?? null,
+      min: optionalCount(min, 'min', file) ?? 1,
+      max: optionalCount(max, 'max', file),
+    },
+  };
+}
+
+function scaffoldScript(folder: string): string | null {
+  const file = join(folder, 'case.yaml');
+
+  if (!existsSync(file)) {
+    return null;
+  }
+
+  const parsed: unknown = parse(readFileSync(file, 'utf8'));
+  const context = isRecord(parsed) ? parsed['context'] : undefined;
+  const script = isRecord(context) ? context['scaffold_script'] : undefined;
+
+  if (script === undefined) {
+    return null;
+  }
+
+  if (typeof script !== 'string') {
+    throw new Error(`${file}: context.scaffold_script must be a string`);
+  }
+
+  return join(folder, script).replaceAll('\\', '/');
+}
+
+const defaultTimeoutMinutes = 15;
+
+export function readCase(folder: string): EvalCase {
+  const promptFile = join(folder, 'prompt.md');
+  const { data, body } = frontMatter(
+    readFileSync(promptFile, 'utf8'),
+    promptFile,
+  );
+  const {
+    allowed_tools: allowedTools,
+    max_turns: maxTurns,
+    timeout_seconds: timeoutSeconds,
+  } = data;
+
+  if (
+    !Array.isArray(allowedTools) ||
+    !allowedTools.every((tool) => typeof tool === 'string')
+  ) {
+    throw new Error(
+      `${promptFile}: allowed_tools must be a list of tool names`,
+    );
+  }
+
+  if (
+    timeoutSeconds !== undefined &&
+    (typeof timeoutSeconds !== 'number' || timeoutSeconds <= 0)
+  ) {
+    throw new Error(`${promptFile}: timeout_seconds must be a positive number`);
+  }
+
+  const graders = join(folder, 'graders');
+  const assertions = readdirSync(graders)
+    .filter((name) => name.endsWith('.md'))
+    .sort()
+    .map((name) =>
+      parseGrader(
+        join(graders, name),
+        readFileSync(join(graders, name), 'utf8'),
+      ),
+    );
+
+  return {
+    name: basename(folder),
+    folder: folder.replaceAll('\\', '/'),
+    prompt: body,
+    allowedTools,
+    maxTurns: optionalCount(maxTurns, 'max_turns', promptFile),
+    timeoutMinutes:
+      timeoutSeconds === undefined
+        ? defaultTimeoutMinutes
+        : timeoutSeconds / 60,
+    scaffold: scaffoldScript(folder),
+    assertions,
+  };
+}
