@@ -1,4 +1,16 @@
+import oodour from '@oodour/eslint-plugin';
 import tseslint from 'typescript-eslint';
+
+const typedFiles = [
+  '.claude/hooks/**/*.ts',
+  'tools/**/*.ts',
+  '.claude/mods/*/hooks/**/*.ts',
+  '.claude/mods/*/.node-test/*.ts',
+  '*.test.ts',
+  'stryker*.ts',
+  'packages/*/src/**/*.ts',
+  'plugins/*/scripts/*.ts',
+];
 
 export default tseslint.config(
   {
@@ -14,16 +26,7 @@ export default tseslint.config(
     ],
   },
   {
-    files: [
-      '.claude/hooks/**/*.ts',
-      'tools/**/*.ts',
-      '.claude/mods/*/hooks/**/*.ts',
-      '.claude/mods/*/.node-test/*.ts',
-      '*.test.ts',
-      'stryker*.ts',
-      'packages/*/src/**/*.ts',
-      'plugins/*/scripts/*.ts',
-    ],
+    files: typedFiles,
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -50,6 +53,10 @@ export default tseslint.config(
       ],
     },
   },
+  // OOdour's own preset, built from packages/eslint-plugin.
+  oodour.configs['recommended-type-checked'].map((config) =>
+    config.rules === undefined ? config : { ...config, files: typedFiles },
+  ),
   {
     // The engine's generic `on` overloads expand each hook parameter to a union of every event's hook,
     // which this check walks for each call: minutes per file against 1 s for tsc. Hooks return

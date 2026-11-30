@@ -36,6 +36,7 @@ export const abcSize = defineMetric({
   needs: 'syntax',
   units: ['function'],
   open: () => ({ assignments: 0, sends: 0, conditions: 0 }),
+  // eslint-disable-next-line @oodour/max-params -- `counts` is the mutable tally this hook adds to, not an options object; the three parameters are fixed by defineMetric for every metric
   enter: (node, counts, at) => {
     counts.assignments += isAssignment(node) ? 1 : 0;
     counts.sends +=

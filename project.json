@@ -20,6 +20,7 @@
           "command": "tsc -p tsconfig.json && tsc -p .claude/mods/oracle-scrub/.node-test && tsc -p .claude/mods/oracle-guard/.node-test"
         }
       },
+      "dependsOn": [{ "projects": ["eslint-plugin"], "target": "build" }],
       "inputs": [
         "default",
         {

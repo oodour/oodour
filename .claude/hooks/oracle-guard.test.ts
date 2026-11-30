@@ -38,6 +38,7 @@ const storeNotebook = { notebook_path: '.oracle/n.ipynb' };
 const indexRead = { file_path: '.oracle/99-bottles-2e-js/index.md' };
 const mcpStoreRead = { path: '/repo/.oracle/a.md' };
 
+// eslint-disable-next-line @oodour/abc-size -- one assertion per pinned guard decision; shrinking it would mean changing the guard's assertions, which must stay as they are
 test('the guard denies the driver and other agents every route into the store', () => {
   assert.match(call('Read', absoluteIndexRead) ?? '', /oracle-guard/);
   assert.match(call('Glob', storeGlob) ?? '', /oracle-guard/);
@@ -60,6 +61,7 @@ test('a store name right after a shell redirection is denied', () => {
   );
 });
 
+// eslint-disable-next-line @oodour/abc-size -- one assertion per pinned guard decision; shrinking it would mean changing the guard's assertions, which must stay as they are
 test('a store name next to a separator, a brace, a comma or a stream suffix is denied', () => {
   assert.match(
     call('Bash', { command: 'cd .oracle;cat */*.md' }) ?? '',
@@ -462,6 +464,7 @@ const agentsWrite = { file_path: 'AGENTS.md', content: 'keep out of .oracle/' };
 const literalGrep = { pattern: '\\.oracle', path: 'AGENTS.md' };
 const overlapTestRead = { file_path: 'tools/source-overlap.test.ts' };
 
+// eslint-disable-next-line @oodour/abc-size -- one assertion per pinned guard decision; shrinking it would mean changing the guard's assertions, which must stay as they are
 test('the guard lets the permitted routes through', () => {
   assert.equal(call('Read', indexRead, 'oracle'), undefined);
   assert.equal(call('Glob', reviewerGlob, 'oracle-reviewer'), undefined);
@@ -667,6 +670,7 @@ const multiEditOutside = { file_path: 'AGENTS.md', edits: [] };
 const referenceRead = { file_path: 'references/oracle-store.md' };
 const copyOutOfStore = { command: 'cp .oracle/x/a.md D:/tmp/a.md' };
 
+// eslint-disable-next-line @oodour/abc-size -- one assertion per pinned guard decision; shrinking it would mean changing the guard's assertions, which must stay as they are
 test('the curator writes inside the store and keeps its other tools everywhere', () => {
   assert.equal(curator('Write', storeWriteInside), undefined);
   assert.equal(curator('Edit', storeEditInside), undefined);

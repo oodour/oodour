@@ -5,13 +5,24 @@
     "sharedGlobals": ["{workspaceRoot}/tsconfig.json"],
     "eslintConfig": [
       "{workspaceRoot}/eslint.config.ts",
-      { "externalDependencies": ["eslint", "typescript-eslint", "typescript", "jiti"] }
+      { "dependentTasksOutputFiles": "**/*.js", "transitive": true },
+      {
+        "externalDependencies": [
+          "eslint",
+          "typescript-eslint",
+          "typescript",
+          "jiti",
+          "@typescript-eslint/eslint-plugin",
+          "@eslint-community/eslint-plugin-eslint-comments"
+        ]
+      }
     ]
   },
   "plugins": ["./tools/nx/claude-plugin.ts"],
   "targetDefaults": {
     "lint": {
       "cache": true,
+      "dependsOn": [{ "projects": ["eslint-plugin"], "target": "build" }],
       "outputs": [],
       "inputs": ["default", "eslintConfig"]
     },
