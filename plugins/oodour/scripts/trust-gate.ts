@@ -76,8 +76,7 @@ export function trustDecision(
 
   if (
     fieldOf(parsed, 'permission_mode') !== 'auto' ||
-    (typeof command === 'string' &&
-      isUntrustedForm(command, pluginRoot, tool))
+    (typeof command === 'string' && isUntrustedForm(command, pluginRoot, tool))
   ) {
     return undefined;
   }
