@@ -513,15 +513,11 @@ function lockOf(
   script: string | undefined,
   owner: string | undefined,
 ): Lock | null {
-  if (script === undefined && owner === undefined) {
-    return null;
-  }
-
-  if (script === undefined || owner === undefined) {
+  if ([script, owner].filter((given) => given !== undefined).length === 1) {
     throw new Error('--lock and --lock-owner go together');
   }
 
-  return { script, owner };
+  return script === undefined || owner === undefined ? null : { script, owner };
 }
 
 function optionsOf(args: readonly string[]): Options {
