@@ -3,7 +3,9 @@ import {
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
 import { visitorKeys } from '@typescript-eslint/visitor-keys';
+import { type FunctionNode, isCallArgument, isFunction } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
+import { isTypeOnly } from '../type-only.ts';
 
 /** Flog's weighted counts of a function: assignments, branches and calls, each weighing more the deeper it sits. */
 export interface FlogCounts {
@@ -11,11 +13,6 @@ export interface FlogCounts {
   readonly b: number;
   readonly c: number;
 }
-
-type FunctionNode =
-  | TSESTree.ArrowFunctionExpression
-  | TSESTree.FunctionDeclaration
-  | TSESTree.FunctionExpression;
 
 /** A child and the depth it adds to the multiplier. */
 type Part = readonly [TSESTree.Node | null | undefined, number];
@@ -54,42 +51,9 @@ function childrenOf(node: TSESTree.Node): TSESTree.Node[] {
   });
 }
 
-const isFunction = (node: TSESTree.Node): node is FunctionNode =>
-  node.type === T.ArrowFunctionExpression ||
-  node.type === T.FunctionDeclaration ||
-  node.type === T.FunctionExpression;
-
 /** A function passed straight to a call or `new`, which is scored into the function around it. */
-function isCallback(
-  node: TSESTree.Node,
-): node is TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression {
-  const { parent } = node;
-
-  return (
-    isFunction(node) &&
-    (parent?.type === T.CallExpression || parent?.type === T.NewExpression) &&
-    parent.arguments.some((argument) => argument === node)
-  );
-}
-
-const typeOnly = new Set<string>([
-  T.TSTypeAnnotation,
-  T.TSTypeParameterDeclaration,
-  T.TSTypeParameterInstantiation,
-  T.TSTypeAliasDeclaration,
-  T.TSInterfaceDeclaration,
-]);
-
-function isTypeOnly(node: TSESTree.Node): boolean {
-  const { parent } = node;
-  const asserted =
-    parent?.type === T.TSAsExpression ||
-    parent?.type === T.TSSatisfiesExpression ||
-    parent?.type === T.TSTypeAssertion;
-
-  return (
-    typeOnly.has(node.type) || (asserted && parent.typeAnnotation === node)
-  );
+function isCallback(node: TSESTree.Node): node is FunctionNode {
+  return isFunction(node) && isCallArgument(node);
 }
 
 const sends = new Set(['call', 'apply', 'bind']);

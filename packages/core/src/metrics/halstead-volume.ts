@@ -1,10 +1,7 @@
-import {
-  AST_NODE_TYPES,
-  type TSESTree,
-} from '@typescript-eslint/typescript-estree';
+import type { TSESTree } from '@typescript-eslint/typescript-estree';
 import { defineMetric } from '../metric.ts';
 import type { Source } from '../source.ts';
-import type { Position } from '../units.ts';
+import { isTypeOnly } from '../type-only.ts';
 
 /** A function's Halstead counts: the operators and operands it uses, and how many of them are distinct. */
 export interface HalsteadCounts {
@@ -39,18 +36,6 @@ const closingBrackets = new Set([
   'Punctuator ]',
   'Punctuator }',
 ]);
-const typeOnly = new Set<string>([
-  AST_NODE_TYPES.TSTypeAnnotation,
-  AST_NODE_TYPES.TSTypeParameterDeclaration,
-  AST_NODE_TYPES.TSTypeParameterInstantiation,
-  AST_NODE_TYPES.TSTypeAliasDeclaration,
-  AST_NODE_TYPES.TSInterfaceDeclaration,
-]);
-const typeAssertions = new Set<string>([
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.TSTypeAssertion,
-]);
 
 /**
  * The Halstead volume of each function: its length (operators and operands used, as tokens) times the base-2 logarithm
@@ -69,8 +54,8 @@ export const halsteadVolume = defineMetric({
 
     return skipped;
   },
-  enter(node, skipped, at) {
-    if (isTypeOnly(node, at)) {
+  enter(node, skipped) {
+    if (isTypeOnly(node)) {
       skipped.types.push(node);
     }
   },
@@ -78,17 +63,6 @@ export const halsteadVolume = defineMetric({
     countsOf(node.range, skipped, source),
 });
 
-function isTypeOnly(node: TSESTree.Node, { parent, key }: Position): boolean {
-  // Stryker disable ConditionalExpression: every other typeAnnotation key sits inside a node already type-only
-  return (
-    typeOnly.has(node.type) ||
-    (parent !== undefined &&
-      typeAssertions.has(parent.type) &&
-      key === 'typeAnnotation')
-  );
-}
-
-// Stryker restore ConditionalExpression
 function countsOf(
   range: Range,
   skipped: Skipped,

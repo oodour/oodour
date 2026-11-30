@@ -3,10 +3,10 @@ import {
   AST_NODE_TYPES,
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
+import { isCallArgument } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
 import { propertyName } from '../property-name.ts';
 import { scopesOf } from '../source.ts';
-import type { Unit } from '../units.ts';
 
 /** The values a function depends on through its parameters, and how many of them are keys read from an options object. */
 export interface ParameterCount {
@@ -27,7 +27,7 @@ export const maxParams = defineMetric({
   units: ['function', 'declared-function'],
   open: () => undefined,
   close: (_state, unit, source): ParameterCount | undefined => {
-    if (isCallbackArgument(unit)) {
+    if (isCallArgument(unit.node)) {
       return undefined;
     }
 
@@ -43,15 +43,6 @@ export const maxParams = defineMetric({
     };
   },
 });
-
-/** A function handed straight to a call or `new`, whose parameters the callee decides. */
-function isCallbackArgument({ node, parent }: Unit): boolean {
-  return (
-    (parent?.type === AST_NODE_TYPES.CallExpression ||
-      parent?.type === AST_NODE_TYPES.NewExpression) &&
-    parent.arguments.some((argument) => argument === node)
-  );
-}
 
 function isThisParameter(param: TSESTree.Parameter): boolean {
   return param.type === AST_NODE_TYPES.Identifier && param.name === 'this';

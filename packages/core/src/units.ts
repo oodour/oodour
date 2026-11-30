@@ -2,6 +2,7 @@ import {
   AST_NODE_TYPES,
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
+import { type FunctionNode, isFunction } from './functions.ts';
 
 /**
  * The kinds of unit the walk opens and closes; a metric names the kinds it measures.
@@ -23,10 +24,6 @@ export type UnitKind =
   | 'class'
   | 'file';
 
-type FunctionNode =
-  | TSESTree.ArrowFunctionExpression
-  | TSESTree.FunctionDeclaration
-  | TSESTree.FunctionExpression;
 type ClassNode = TSESTree.ClassDeclaration | TSESTree.ClassExpression;
 
 interface UnitAt<TKind extends UnitKind, TNode extends TSESTree.Node> {
@@ -96,14 +93,6 @@ function classAt(
     node.type === AST_NODE_TYPES.ClassExpression
     ? [{ kind: 'class', node, parent }]
     : [];
-}
-
-function isFunction(node: TSESTree.Node): node is FunctionNode {
-  return (
-    node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    node.type === AST_NODE_TYPES.FunctionDeclaration ||
-    node.type === AST_NODE_TYPES.FunctionExpression
-  );
 }
 
 /**

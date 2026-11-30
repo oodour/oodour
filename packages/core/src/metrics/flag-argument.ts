@@ -4,14 +4,10 @@ import {
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
 import type { Type } from 'typescript';
+import { type FunctionNode, isCallArgument, isFunction } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
 import { propertyName } from '../property-name.ts';
 import { isTyped, scopesOf, type Source } from '../source.ts';
-
-type FunctionNode =
-  | TSESTree.ArrowFunctionExpression
-  | TSESTree.FunctionDeclaration
-  | TSESTree.FunctionExpression;
 
 /** A parameter the function branches on that can only hold a few constants. */
 export interface FlagArgument {
@@ -85,7 +81,7 @@ export const flagArgument = defineMetric({
 function checkParameters(fn: FunctionNode, state: State, source: Source): void {
   const ownReturns = state.returns.pop() ?? [];
 
-  if (isCallbackArgument(fn) || isFactory(ownReturns)) {
+  if (isCallArgument(fn) || isFactory(ownReturns)) {
     return;
   }
 
@@ -131,11 +127,6 @@ function branchedOnBinding(
   return binding;
 }
 
-const isFunction = (node: TSESTree.Node): node is FunctionNode =>
-  node.type === T.ArrowFunctionExpression ||
-  node.type === T.FunctionDeclaration ||
-  node.type === T.FunctionExpression;
-
 /** By the checker, when type information is there: a union of literals, which `boolean` is to the checker. */
 function hasFlagType(binding: TSESTree.Identifier, source: Source): boolean {
   if (!isTyped(source)) {
@@ -172,15 +163,6 @@ function isFactory(returns: readonly TSESTree.ReturnStatement[]): boolean {
   return (
     returns.length > 0 &&
     returns.every(({ argument }) => argument?.type === T.NewExpression)
-  );
-}
-
-/** A function handed straight to a call or `new`, whose parameters the callee decides. */
-function isCallbackArgument(fn: FunctionNode): boolean {
-  return (
-    (fn.parent.type === T.CallExpression ||
-      fn.parent.type === T.NewExpression) &&
-    fn.parent.arguments.some((argument) => argument === fn)
   );
 }
 
