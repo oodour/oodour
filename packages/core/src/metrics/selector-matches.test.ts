@@ -64,6 +64,16 @@ describe('defineSelectorMetric', () => {
     );
   });
 
+  it('searches inside type annotations, as ESLint walks them', () => {
+    assert.deepEqual(
+      matches(
+        ['TSTypeReference > Identifier', 'Identifier ~ Identifier'],
+        'let a: Foo; function f(x: Bar, y) {}',
+      ),
+      ['Foo', 'Bar', 'y'],
+    );
+  });
+
   it('matches with ancestry and TypeScript nodes', () => {
     assert.deepEqual(
       matches(

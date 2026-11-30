@@ -31,23 +31,46 @@ export function defineSelectorMetric(
     name,
     needs: 'syntax',
     units: ['file'],
-    open: () => undefined,
-    close: (_state, { node }, source): readonly TSESTree.Node[] | undefined => {
+    open: (_unit, source): Matching => ({
+      ancestry: [],
+      matches: parsed.map(() => []),
+      options: {
+        fallback: (child: unknown): string[] =>
+          isTreeNode(child) ? [...childKeysOf(child, source)] : [],
+      },
+    }),
+    enter(node, { ancestry, matches, options }) {
+      // Stryker disable next-line ConditionalExpression: true for every node of a parsed tree; the check carries the type across
       if (!isEstreeNode(node)) {
-        return undefined;
+        return;
       }
 
-      const childKeys = (child: unknown): string[] =>
-        isTreeNode(child) ? [...childKeysOf(child, source)] : [];
-      const matches = parsed.flatMap((selector) =>
-        esquery
-          .match(node, selector, { fallback: childKeys })
-          .flatMap((match: unknown) => (isTreeNode(match) ? [match] : [])),
-      );
+      parsed.forEach((selector, index) => {
+        if (esquery.matches(node, selector, ancestry, options)) {
+          matches[index]?.push(node);
+        }
+      });
+      ancestry.unshift(node);
+    },
+    leave(_node, { ancestry }) {
+      ancestry.shift();
+    },
+    close: ({ matches }): readonly TSESTree.Node[] | undefined => {
+      const found = matches.flat();
 
-      return matches.length > 0 ? matches : undefined;
+      return found.length > 0 ? found : undefined;
     },
   });
+}
+
+/**
+ * The nodes around the current one, its parent first, as esquery takes them, and each selector's matches so far.
+ * One walk tests every selector at each node, as ESLint does for its listeners.
+ */
+interface Matching {
+  readonly ancestry: EstreeNode[];
+  readonly matches: TSESTree.Node[][];
+  readonly options: { readonly fallback: (child: unknown) => string[] };
 }
 
 // esquery's types describe ESTree nodes and typescript-estree's describe its superset; at run time both are the same
