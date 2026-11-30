@@ -111,6 +111,34 @@ test('in auto mode a Bash path whose backslashes Bash would remove or change ask
   );
 });
 
+test('in auto mode a Monitor call of the trusted command asks, the untrusted one runs, and its backslashes count as in Bash', () => {
+  const backslashed = script.replaceAll('/', '\\');
+
+  assert.deepEqual(
+    [
+      `node ${script} --trusted-repository hotspots -- D:/repo`,
+      `node ${script} hotspots -- D:/repo`,
+      `node ${backslashed} hotspots -- D:/repo`,
+    ].map((command) => trustDecision(call(command, 'auto', 'Monitor'), root)),
+    ['ask', undefined, 'ask'],
+  );
+});
+
+test('a Monitor call that names no oodour.ts, or watches a socket, is left to the permission settings; a Bash one asks', () => {
+  assert.equal(trustDecision(call('gh run watch 123'), root), 'ask');
+  assert.deepEqual(
+    [
+      call('gh run watch 123', 'auto', 'Monitor'),
+      JSON.stringify({
+        permission_mode: 'auto',
+        tool_name: 'Monitor',
+        tool_input: { ws: { url: 'wss://example.com' } },
+      }),
+    ].map((input) => trustDecision(input, root)),
+    [undefined, undefined],
+  );
+});
+
 test("without a plugin folder every call asks, since no script is then the plugin's own", () => {
   assert.equal(
     trustDecision(call('node /scripts/oodour.ts hotspots -- D:/repo'), ''),

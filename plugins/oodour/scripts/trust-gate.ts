@@ -15,12 +15,15 @@ const untrustedForm =
 
 const withSlashes = (path: string): string => path.replaceAll('\\', '/');
 
+// Monitor runs its command in the same shell as Bash.
+const bashShellTools: ReadonlySet<unknown> = new Set(['Bash', 'Monitor']);
+
 // Bash removes a backslash outside quotes, so there the path Node opens is not the one written.
 function writtenScriptPath(command: string, tool: unknown): string | undefined {
   const script = untrustedForm.exec(command)?.groups;
   const bare = script?.['bare'];
 
-  if (tool === 'Bash' && bare?.includes('\\') === true) {
+  if (bashShellTools.has(tool) && bare?.includes('\\') === true) {
     return undefined;
   }
 
@@ -61,11 +64,20 @@ export function trustDecision(
   }
 
   const command = fieldOf(fieldOf(parsed, 'tool_input'), 'command');
+  const tool = fieldOf(parsed, 'tool_name');
+
+  // hooks.json filters Bash and PowerShell calls to those naming oodour.ts; for Monitor the gate filters them itself.
+  if (
+    tool === 'Monitor' &&
+    !(typeof command === 'string' && command.includes('oodour.ts'))
+  ) {
+    return undefined;
+  }
 
   if (
     fieldOf(parsed, 'permission_mode') !== 'auto' ||
     (typeof command === 'string' &&
-      isUntrustedForm(command, pluginRoot, fieldOf(parsed, 'tool_name')))
+      isUntrustedForm(command, pluginRoot, tool))
   ) {
     return undefined;
   }
