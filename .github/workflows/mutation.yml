@@ -53,7 +53,7 @@ jobs:
             mutate: tools/evals/eval-[cg]*.ts,!tools/evals/*.test.ts
           - target: tooling-evals-rest
             config: stryker.config.ts
-            mutate: tools/evals/*.ts,!tools/evals/eval-b*.ts,!tools/evals/eval-[cg]*.ts,!tools/evals/*.test.ts
+            mutate: tools/evals/**/*.ts,!tools/evals/eval-b*.ts,!tools/evals/eval-[cg]*.ts,!tools/evals/**/*.test.ts
           # The scripts reach their score on Windows only (see stryker.oodour-scripts.config.ts). As one job they took
           # 44 minutes.
           - target: scripts-a-c
