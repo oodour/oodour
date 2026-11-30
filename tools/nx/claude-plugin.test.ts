@@ -277,16 +277,21 @@ test('an eval case folder that does not exist is left out of the overlap check',
   );
 });
 
-test("a plugin's scripts are type-checked, linted and tested, the tests cached on the scripts, the packages and the Node.js version, after emptying the project's coverage folder", () => {
-  const targets = scriptTargets('plugins/demo/scripts', [
-    'eslint',
-    'typescript',
-  ]);
+test("a plugin's scripts are type-checked and linted", () => {
+  const targets = scriptTargets('plugins/demo/scripts', []);
 
   assert.deepEqual(targets['typecheck'], {
     command: 'tsc -p plugins/demo/scripts/tsconfig.json',
   });
   assert.equal(targets['lint']?.command, 'eslint plugins/demo/scripts');
+});
+
+test("a plugin's scripts are tested, the tests cached on the scripts, the packages and the Node.js version, after emptying the project's coverage folder", () => {
+  const targets = scriptTargets('plugins/demo/scripts', [
+    'eslint',
+    'typescript',
+  ]);
+
   assert.equal(targets['test']?.executor, 'nx:run-commands');
   assert.deepEqual(targets['test'].options, {
     commands: [

@@ -33,6 +33,7 @@
             "typescript-eslint"
           ]
         },
+        { "dependentTasksOutputFiles": "**/*.d.ts", "transitive": true },
         { "runtime": "claude --version" }
       ]
     },
