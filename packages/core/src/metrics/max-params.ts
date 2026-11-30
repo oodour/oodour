@@ -126,29 +126,31 @@ function keysReadBy(
   return [propertyName(parent)];
 }
 
+type WriteTest = (parent: TSESTree.Node, member: TSESTree.Node) => boolean;
+
+const onTheLeft: WriteTest = (parent, member) =>
+  'left' in parent && parent.left === member;
+const unpacked: WriteTest = (parent) =>
+  parent.parent?.type === AST_NODE_TYPES.ObjectPattern;
+const always: WriteTest = () => true;
+
+// For each parent that can write its child, whether it writes this one.
+const writes = new Map<string, WriteTest>([
+  [AST_NODE_TYPES.AssignmentExpression, onTheLeft],
+  [AST_NODE_TYPES.AssignmentPattern, onTheLeft],
+  [AST_NODE_TYPES.ForInStatement, onTheLeft],
+  [AST_NODE_TYPES.ForOfStatement, onTheLeft],
+  [AST_NODE_TYPES.Property, unpacked],
+  [AST_NODE_TYPES.UpdateExpression, always],
+  [AST_NODE_TYPES.ArrayPattern, always],
+  [AST_NODE_TYPES.RestElement, always],
+]);
+
 /** A key the body assigns: the parameter is then state the function keeps, not values it reads. */
 function isWrittenTo(member: TSESTree.MemberExpression): boolean {
   const { parent } = member;
 
-  switch (parent.type) {
-    case AST_NODE_TYPES.AssignmentExpression:
-    case AST_NODE_TYPES.AssignmentPattern:
-    case AST_NODE_TYPES.ForInStatement:
-    case AST_NODE_TYPES.ForOfStatement: {
-      return parent.left === member;
-    }
-    case AST_NODE_TYPES.Property: {
-      return parent.parent.type === AST_NODE_TYPES.ObjectPattern;
-    }
-    case AST_NODE_TYPES.UpdateExpression:
-    case AST_NODE_TYPES.ArrayPattern:
-    case AST_NODE_TYPES.RestElement: {
-      return true;
-    }
-    default: {
-      return false;
-    }
-  }
+  return writes.get(parent.type)?.(parent, member) ?? false;
 }
 
 /** The pattern a declaration or an assignment unpacks the reference into, if any. */

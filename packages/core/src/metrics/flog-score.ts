@@ -5,6 +5,7 @@ import {
 import { childrenOf, isNode } from '../children.ts';
 import { type FunctionNode, isCallArgument, isFunction } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
+import type { Source } from '../source.ts';
 import { isTypeOnly } from '../type-only.ts';
 
 /** Flog's weighted counts of a function: assignments, branches and calls, each weighing more the deeper it sits. */
@@ -48,13 +49,10 @@ export const flogScore = defineMetric({
       return;
     }
 
-    const { a = 0, b = 0, c = 0, parts } = eventOf(node);
-    tally.a += a * multiplier;
-    tally.b += b * multiplier;
-    tally.c += c * multiplier;
+    const event = eventOf(node);
+    count(tally, event, multiplier);
 
-    for (const [child, deeper] of parts ??
-      childrenOf(node, source).map((child): Part => [child, 0])) {
+    for (const [child, deeper] of scoredChildren(node, event, source)) {
       if (isNode(child)) {
         tally.multipliers.set(child, multiplier + deeper);
       }
@@ -70,6 +68,21 @@ interface Tally {
   b: number;
   c: number;
   readonly multipliers: Map<TSESTree.Node, number>;
+}
+
+function count(tally: Tally, event: Event, multiplier: number): void {
+  tally.a += (event.a ?? 0) * multiplier;
+  tally.b += (event.b ?? 0) * multiplier;
+  tally.c += (event.c ?? 0) * multiplier;
+}
+
+/** Each child the event scores and how much deeper it sits; by default every child, at the event's own depth. */
+function scoredChildren(
+  node: TSESTree.Node,
+  { parts }: Event,
+  source: Source,
+): readonly Part[] {
+  return parts ?? childrenOf(node, source).map((child): Part => [child, 0]);
 }
 
 /** A function passed straight to a call or `new`, which is scored into the function around it. */

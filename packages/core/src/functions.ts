@@ -16,13 +16,19 @@ export function isFunction(node: TSESTree.Node): node is FunctionNode {
   );
 }
 
+const calls = new Set<string>([
+  AST_NODE_TYPES.CallExpression,
+  AST_NODE_TYPES.NewExpression,
+]);
+
 /** A node handed straight to a call or `new` as an argument, such as a callback, whose parameters the callee decides. */
 export function isCallArgument(node: TSESTree.Node): boolean {
   const { parent } = node;
 
   return (
-    (parent?.type === AST_NODE_TYPES.CallExpression ||
-      parent?.type === AST_NODE_TYPES.NewExpression) &&
+    parent !== undefined &&
+    calls.has(parent.type) &&
+    'arguments' in parent &&
     parent.arguments.some((argument) => argument === node)
   );
 }

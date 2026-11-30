@@ -43,22 +43,26 @@ export const halsteadVolume = defineMetric({
   reach: 'every',
   open: ({ node }): Counting => ({ node, skipped: [] }),
   enter(node, { node: own, skipped }) {
-    const last = skipped.at(-1);
-    const insideSkipped =
-      last !== undefined &&
-      node.range[0] >= last.range[0] &&
-      node.range[1] <= last.range[1];
-
-    if (
-      !insideSkipped &&
-      ((node !== own && isFunction(node)) || isTypeOnly(node))
-    ) {
+    if (isLeftOut(node, own) && !isWithin(node, skipped.at(-1))) {
       skipped.push(node);
     }
   },
   close: ({ skipped }, { node }, source): HalsteadCounts =>
     countsOf(node.range, skipped, source),
 });
+
+/** A nested function, or syntax that exists only for the type checker. */
+function isLeftOut(node: TSESTree.Node, own: TSESTree.Node): boolean {
+  return (node !== own && isFunction(node)) || isTypeOnly(node);
+}
+
+function isWithin(node: Ranged, outer: Ranged | undefined): boolean {
+  return (
+    outer !== undefined &&
+    node.range[0] >= outer.range[0] &&
+    node.range[1] <= outer.range[1]
+  );
+}
 
 function countsOf(
   range: Range,
