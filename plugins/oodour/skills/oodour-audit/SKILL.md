@@ -146,8 +146,10 @@ history, not from a guess at features.
   and the first small step. For a hot spot whose logic no test reaches, that first step is characterisation tests
   (`${CLAUDE_PLUGIN_ROOT}/references/javascript-and-typescript.md`, Characterisation tests), before any cure. Group
   findings that share one cure. Leave formatting, lint and naming nits out unless a name hides a concept. Where the cure
-  changes a signature or type used across the package, point to the green steps in
-  `${CLAUDE_PLUGIN_ROOT}/references/changing-in-steps.md`.
+  changes a signature or type used across the package, state the green steps that
+  `${CLAUDE_PLUGIN_ROOT}/references/changing-in-steps.md` gives.
+- The reader has the code, not this plugin: state each cure, step and reason in the report itself, and name no file of
+  the plugin (no reference, skill or script name).
 - Say where churn stands in for likely change.
 - Say what is healthy and should be left alone, and why.
 - Recommend an order of work. Code is opened up for a specific change only once that change has been requested. Without

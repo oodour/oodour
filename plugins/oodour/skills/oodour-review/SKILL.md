@@ -103,8 +103,10 @@ Judge each candidate finding with `${CLAUDE_PLUGIN_ROOT}/references/judging-desi
 - When the change raised no cost, say it is sound, say why, and stop.
 - For each finding: file and lines, the smell's name, the cure, and the first small step toward it. Where a sketch
   helps, sketch that first step in TypeScript (one new object, one table entry), not the finished design. Where the cure
-  changes a signature many callers use, give the green steps from
-  `${CLAUDE_PLUGIN_ROOT}/references/changing-in-steps.md`.
+  changes a signature many callers use, state the green steps that
+  `${CLAUDE_PLUGIN_ROOT}/references/changing-in-steps.md` gives.
+- The reader has the code, not this plugin: state each cure, step and reason in the report itself, and name no file of
+  the plugin (no reference, skill or script name).
 - Say plainly what the change did well and what is fine as it is, with the properties that make it fine.
 - Leave formatting, lint and naming nits out unless a name hides a concept.
 - Change no code unless the developer asks; then make the smallest step, run the tests, and stop.

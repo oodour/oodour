@@ -127,7 +127,8 @@ restructuring, name each test that checks how rather than what, and say what it 
 ## Explain
 
 Answer from the leaf that covers the idea, tied to the developer's code where there is code. When no leaf covers the
-idea, say so and answer in general terms.
+idea, say so and answer in general terms. The developer has the code, not this plugin: state the idea in the answer
+itself, and name no file of the plugin.
 
 ## JavaScript and TypeScript
 
