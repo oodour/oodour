@@ -111,4 +111,8 @@ The presets also run this rule on test files.
 ## When not to use it
 
 A class generated from a schema or an interface definition, or one that only lists many simple fields, can be long
-without mixing jobs. Leave generated files out of the rule.
+without mixing jobs. Leave generated files out of the rule with a config object after the preset:
+
+```ts
+{ files: ['src/generated/**'], rules: { '@oodour/max-class-lines': 'off' } },
+```

@@ -107,4 +107,8 @@ The presets also run this rule on test files.
 ## When not to use it
 
 Generated code, and a function that is one large table of literal data, can have a high volume without being hard to
-follow. Leave such files out of the rule.
+follow. Leave such files out of the rule with a config object after the preset:
+
+```ts
+{ files: ['src/generated/**'], rules: { '@oodour/halstead-volume': 'off' } },
+```

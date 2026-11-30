@@ -1,7 +1,7 @@
 # @oodour/fallow-config
 
-Two [Fallow](https://github.com/fallow-rs/fallow) config presets for `oodour`. They set the few Fallow limits that
-make `fallow health` point at the places the `oodour-audit` skill looks at first: complex functions inside often-changed
+Two [Fallow](https://github.com/fallow-rs/fallow) config presets for OOdour. They set the few Fallow limits that
+make `fallow health` point at the places the OOdour plugin's audit reads first: complex functions inside often-changed
 files, files that change together without importing each other, and, in the strict preset, files too long to read.
 They fail the run (severity `error`, not `warn`) on a function over the complexity limits, and the strict preset also
 on a source file over the length limit. Checks that judge production code only (CRAP, duplication, file length) leave
@@ -37,42 +37,39 @@ value than the preset, set the same key in your own file.
 
 ## What you must set yourself
 
-The preset cannot know where your program starts, and without that every number Fallow reports is wrong. On
-lz-gardener, an unconfigured run found 3 entry points, called 58 of 62 files unused, and scored the project 43 (D);
-with the entries below set, it found 1 unused file and scored 87.6.
+The preset cannot know where your program starts, and without that every number Fallow reports is wrong.
 
 - `entry`: the files that run in production: CLIs, servers, the module a package exports.
 - `supportEntry`: tests, tooling and scripts that run outside production. List test utility modules too (for example
   `test-*.ts`) when their names do not match a test pattern. With `production: true`, Fallow then leaves all of them
-  out, so the importer count (fan-in) of a module counts production importers only, as `oodour-audit` counts them.
+  out, so the importer count (fan-in) of a module counts production importers only, as the OOdour plugin's audit
+  counts them.
   Without `production: true`, tests and their utilities count as importers.
 - `dynamicallyLoaded`: files loaded by a computed path or URL (for example a worker or a child process started from a
   `new URL(...)`), which Fallow cannot see as imports and would report as unused.
 
-The lz-gardener example, where the four CLIs are the production entry points:
+For a package with a command-line tool and a library entry point, whose tests start a worker script by URL:
 
 ```json
 {
   "extends": "npm:@oodour/fallow-config",
-  "entry": [
-    "plugins/lz-gardening/skills/lz-garden/scripts/census.ts",
-    "plugins/lz-gardening/skills/lz-garden/scripts/diffs.ts",
-    "plugins/lz-gardening/skills/lz-garden/scripts/site.ts",
-    "plugins/lz-gardening/skills/lz-garden/scripts/weeds.ts"
-  ],
-  "supportEntry": ["**/*.test.ts", "tools/**/*.ts", "plugins/lz-gardening/skills/lz-garden/scripts/test-*.ts"],
-  "dynamicallyLoaded": ["plugins/lz-gardening/skills/lz-garden/scripts/test-git-starts.ts"],
+  "entry": ["src/cli.ts", "src/index.ts"],
+  "supportEntry": ["**/*.test.ts", "tools/**/*.ts", "src/test-*.ts"],
+  "dynamicallyLoaded": ["src/worker.ts"],
   "production": true
 }
 ```
 
-With this config, `fallow health --since 1y` gave the importer counts the lz-gardener audit counted by hand for the
-five most-imported modules (12, 10, 8, 4 and 3), and `fallow dead-code` run without `production` no longer reported
-the dynamically loaded file as unused.
+How much this matters, measured on lz-gardener, a repository of 62 files with four command-line tools: an unconfigured
+run found 3 entry points, called 58 of the 62 files unused, and scored the project 43 (D). With its four tools as
+`entry`, its tests, tooling and test utilities as `supportEntry` and one script a test starts by URL as
+`dynamicallyLoaded`, the same run found 1 unused file and scored 87.6. `fallow health --since 1y` then gave the importer
+counts that an audit of that repository counted by hand for its five most-imported modules (12, 10, 8, 4 and 3), and
+`fallow dead-code` run without `production` no longer reported the script as unused.
 
 Two settings are command-line flags only, with no config key:
 
-- `--since`: the history window for hot spots. `oodour-audit` counts churn over the last year, so run
+- `--since`: the history window for hot spots. The OOdour plugin's audit counts churn over the last year, so run
   `fallow health --since 1y` to match it; Fallow's own default window is 6 months.
 - `--coverage`: Istanbul or V8 coverage data. Without it Fallow estimates coverage, and on lz-gardener it estimated none
   for all 66 functions it flagged, although every module there has tests. With no coverage the CRAP score is just
@@ -91,12 +88,12 @@ Run Fallow twice, for two jobs:
   the coverage from the whole suite.
 - **The hot-spot list**, when you look for what to refactor first:
   `fallow health --hotspots --since 1y --report-only`. It lists files that are both complex and often changed over the
-  year `oodour-audit` counts, and never fails the run.
+  year the OOdour plugin's audit counts, and never fails the run.
 
 
 ## The recommended preset
 
-The table lists every key `fallowrc.json` sets, the `oodour` guidance it serves, and the reason for its value. The test
+The table lists every key `fallowrc.json` sets, the OOdour guidance it serves, and the reason for its value. The test
 suite checks that this table and `fallowrc.json` hold the same keys and values.
 
 <!-- preset-values:start -->
@@ -107,9 +104,9 @@ suite checks that this table and `fallowrc.json` hold the same keys and values.
 | `rules.complexity-cyclomatic` | `"error"` | The cyclomatic limit below. | Fallow's default is already `error`; stating it keeps the gate failing if that default changes. A function over the limit fails the run. |
 | `rules.complexity-cognitive` | `"error"` | The cognitive limit below. | Stated for the same reason. |
 | `rules.complexity-crap` | `"error"` | Complex functions that no test covers. | Stays at `error`. CRAP is cyclomatic² × (1 − coverage)³ + cyclomatic, so with the cyclomatic limit at 4 a function within that limit scores at most 20, below Fallow's CRAP limit of 30. CRAP therefore fails no function the cyclomatic limit passes; it marks which flagged functions tests leave uncovered. Read that only from a run with `--coverage`. The `overrides` row below turns it off in test files. |
-| `health.maxCyclomatic` | `4` | The `oodour-audit` hot-spot step: cyclomatic complexity is the least number of tests that covers a function's paths, and the complex functions inside hot spots are where the audit reads first. The same limit as the `complexity` rule of `eslint-plugin`. | The JavaScript companion code of *99 Bottles of OOP* never goes above 4 at any chapter's end; its factory method, a three-way choice with a default, sits at 4 (measured with ESLint and Fallow 3.43.2). Fallow and ESLint count the same on 97% of 25,034 functions in four repositories, and where they differ ESLint is higher (it also counts default values and every `?.`), so one number serves both and the two flagged sets overlap most (90.5%). At 4, Fallow flags 8.0 to 8.8% of source functions in lz-node-test, stryker-playwright-runner and lz-gardener, and 2.4% in ts-morph. Fallow's default of 20 flags under 0.2%. Each flag asks for a fix or a stated exception. A legacy repository adopts the preset through a Fallow baseline, not a raised limit. |
+| `health.maxCyclomatic` | `4` | The hot-spot step of the OOdour plugin's audit: cyclomatic complexity is the least number of tests that covers a function's paths, and the complex functions inside hot spots are where the audit reads first. The same limit as the `complexity` rule of `eslint-plugin`. | The JavaScript companion code of *99 Bottles of OOP* never goes above 4 at any chapter's end; its factory method, a three-way choice with a default, sits at 4 (measured with ESLint and Fallow 3.43.2). Fallow and ESLint count the same on 97% of 25,034 functions in four repositories, and where they differ ESLint is higher (it also counts default values and every `?.`), so one number serves both and the two flagged sets overlap most (90.5%). At 4, Fallow flags 8.0 to 8.8% of source functions in lz-node-test, stryker-playwright-runner and lz-gardener, and 2.4% in ts-morph. Fallow's default of 20 flags under 0.2%. Each flag asks for a fix or a stated exception. A legacy repository adopts the preset through a Fallow baseline, not a raised limit. |
 | `health.maxCognitive` | `4` | Cognitive complexity, the second reading of how hard a function is to follow: nesting and runs of boolean operators weigh more than a flat branch. The same limit as the `cognitive-complexity` rule of `eslint-plugin`, and the same number as the cyclomatic limit. | The same companion code never goes above 2. Fallow and sonarjs count the same on 82% of functions; Fallow is almost always the higher, because it also counts runs of `\|\|` and `??`, and at 4 the flagged sets overlap 82.0%. At 4, Fallow flags 4.3 to 5.7% of source functions in lz-node-test, stryker-playwright-runner and lz-gardener, and 1.8% in ts-morph; nearly all of them are over the cyclomatic limit too, so the cognitive limit adds few reports of its own (1 or 2 functions per repository, 37 in ts-morph). |
-| `health.changeCoupling.minDegree` | `0.4` | `references/smells.md`, Shotgun Surgery: files that change together with no import between them, so one change needs edits in each. | Change coupling is advisory: no rule exists for it, so it never fails the run. Measured on pairs with at least 5 shared commits, 0.25 sits below the median degree in lz-node-test (0.34) and stryker-playwright-runner (0.32) and lists most pairs, mostly a file and its own test. 0.4 keeps the strongest third: 32 of 102 pairs in stryker-playwright-runner, 5 of 18 in lz-node-test, 4 in ts-morph (all source files, among them the two runtime adapters that change together), and 10 in lz-gardener, none of them two source files. tldraw still gets 143, mostly release lockstep and sibling tools. Fallow has no setting that leaves out only the pairs of a source file and its test; see "Test files" below. |
+| `health.changeCoupling.minDegree` | `0.4` | Shotgun Surgery: files that change together with no import between them, so one change needs edits in each. | Change coupling is advisory: no rule exists for it, so it never fails the run. Measured on pairs with at least 5 shared commits, 0.25 sits below the median degree in lz-node-test (0.34) and stryker-playwright-runner (0.32) and lists most pairs, mostly a file and its own test. 0.4 keeps the strongest third: 32 of 102 pairs in stryker-playwright-runner, 5 of 18 in lz-node-test, 4 in ts-morph (all source files, among them the two runtime adapters that change together), and 10 in lz-gardener, none of them two source files. tldraw still gets 143, mostly release lockstep and sibling tools. Fallow has no setting that leaves out only the pairs of a source file and its test; see "Test files" below. |
 | `duplicates.ignore` | `["**/*.test.*","**/*.spec.*","**/__tests__/**","**/test/**","**/tests/**","**/spec/**","**/e2e/**"]` | Duplication in production code only: removing duplication pays much less in tests, where each test reads best on its own. | Fallow's own duplication ignores already skip `*.test.*`, `*.spec.*`, `__tests__` and `__mocks__`; this list adds the test folders. Fallow adds `duplicates.ignore` to its own ignores (`ignoreDefaults` stays `true`). |
 | `overrides` | `[{"files":["**/*.test.*","**/*.spec.*","**/__tests__/**","**/test/**","**/tests/**","**/spec/**","**/e2e/**"],"rules":{"complexity-crap":"off"}}]` | CRAP for production code only. | CRAP asks for tests of risky code, a question that has no answer for a test file. An `off` rule drops a report only when every limit it exceeds is off, so a test function over the cyclomatic or cognitive limit is still reported. |
 
@@ -126,12 +123,12 @@ checks against `strict.json` the same way:
 | --- | --- | --- | --- |
 | `extends` | `"./fallowrc.json"` | Everything in the recommended preset. | The strict preset adds to the recommended one and changes none of its values. |
 | `rules.complexity-file-lines` | `"error"` | The file-length limit below. | Fallow turns the file-length check off until `maxFileLines` is set; with the limit set, an error fails the run like the other complexity rules. |
-| `health.maxFileLines` | `250` | `references/smells.md`, Size limits: a module that holds several jobs is long, and a person who approves code must be able to read it, whoever wrote it. | A file longer than 250 physical lines is flagged. Measured with Fallow 3.43.2 on source files: 250 flags 5.6% of lz-node-test, 4.0% of ts-morph, 14.5% of stryker-playwright-runner and 16.0% of tldraw, and 30% of lz-gardener, where the long script modules are the ones that do several jobs. At 150 to 200 the share rises to 18 to 48% and the extra files are mostly single-purpose; at 300 only one multi-job file in the four established repositories drops out. |
+| `health.maxFileLines` | `250` | The size limits: a module that holds several jobs is long, and a person who approves code must be able to read it, whoever wrote it. | A file longer than 250 physical lines is flagged. Measured with Fallow 3.43.2 on source files: 250 flags 5.6% of lz-node-test, 4.0% of ts-morph, 14.5% of stryker-playwright-runner and 16.0% of tldraw, and 30% of lz-gardener, where the long script modules are the ones that do several jobs. At 150 to 200 the share rises to 18 to 48% and the extra files are mostly single-purpose; at 300 only one multi-job file in the four established repositories drops out. |
 | `health.thresholdOverrides` | `[{"files":["**/*.test.*","**/*.spec.*","**/__tests__/**","**/test/**","**/tests/**","**/spec/**","**/e2e/**"],"maxFileLines":0}]` | The file-length limit above, for production code only. | Test files run long for ordinary reasons: 11 to 64% of them exceed 250 lines in the same repositories. `0` turns the file-length check off for matching files; Fallow requires an override that sets `maxFileLines` to leave `functions` empty, and the cyclomatic and cognitive limits still apply to test files. |
 
 <!-- strict-preset-values:end -->
 
-The size limit `oodour` follows (`references/smells.md`, Size limits) is per class, not per file, and `eslint-plugin`
+The size limit OOdour follows is per class, not per file, and `eslint-plugin`
 checks it with its `max-class-lines` rule, at 110 lines of code in its strict presets only. A file can hold several
 small classes and module functions that each stay within their limits, so file length is a looser backstop. It catches
 a module that has taken on several jobs, and only the strict preset sets it.
@@ -180,16 +177,15 @@ once, turn one tool's complexity limits off:
   function on its own; a lower value would fail functions within the cyclomatic limit for missing coverage alone.
 - Generated code: the preset cannot list it. Set `health.ignore` in your own config for generated files (ts-morph's
   generated type guards were 27 of its 61 functions over the limit) and for vendored or fixture trees.
-- `health.maxUnitSize`: `oodour`'s class and method length limits and its parameter limit (the Size limits entry of
-  `references/smells.md`) stay in ESLint. Fallow cannot hold them: it has no parameter limit, and it lists functions
+- `health.maxUnitSize`: OOdour's class and method length limits and its parameter limit stay in ESLint. Fallow cannot hold them: it has no parameter limit, and it lists functions
   over `maxUnitSize` only when at least 3% of all functions are over 60 lines, a list that never fails a run. Only the
   file-length limit, which counts a whole file, is set here, in the strict preset.
 - `health.changeCoupling.maxFilesPerCommit`, `minRevisions` and `minSharedRevisions` (30, 5, 5): on lz-gardener at
   degree 0.25, lowering the two revision counts to 3 found 5 pairs instead of 3, and both added pairs were test
   utility modules.
 - `duplicates`, apart from `ignore`: the default run found one 6-line clone and the `semantic` mode three more, two of
-  them in test utilities; none matched an audit finding. `oodour` treats duplication as a fact to judge, not a defect
-  to remove (`references/duplication-and-abstraction.md`), and Fallow's default `threshold` of 0 never fails a run on
+  them in test utilities; none matched an audit finding. OOdour treats duplication as a fact to judge, not a defect
+  to remove, and Fallow's default `threshold` of 0 never fails a run on
   the duplication percentage.
 - Further `health.thresholdOverrides` and `overrides`: exceptions beyond the test-file ones belong to the repository
   that has them.
@@ -208,6 +204,6 @@ once, turn one tool's complexity limits off:
 
 The complexity limits match `eslint-plugin`'s, so both tools hold a function to the same numbers, and there is no
 measured second set of complexity limits to back a lenient preset. The presets differ in one check instead, the
-file-length limit. It is strict only because the limit `oodour` takes from its sources is per class, not per file. The
+file-length limit. It is strict only because the limit OOdour takes from its sources is per class, not per file. The
 recommended preset sets no length limit; pair it with ESLint's strict preset for the class limit. The strict preset adds
 the 250-line backstop, which holds in four of the five repositories measured.

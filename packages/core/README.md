@@ -69,14 +69,87 @@ does.
 
 ## Hot spots
 
-`rankHotSpots` sorts measured files into the quadrants of complexity against change frequency and ranks them, the list
-`oodour hotspots` prints. You supply each file's commit count, its production and test dependents, its most complex
-function, and the concrete classes it exports and names.
+`rankHotSpots` sorts files by how often they change against how complex they are, and ranks them: the list
+`oodour hotspots` prints. You supply one entry per file and the most rows to keep:
+
+```ts
+import { rankHotSpots } from '@oodour/core';
+
+const { thresholds, rows } = rankHotSpots(
+  [
+    {
+      file: 'src/orders.ts',
+      commits: 14,
+      dependents: { production: 6, test: 3 },
+      largest: { name: "Method 'total'", line: 40, complexity: 9 },
+      exportsConcreteClass: true,
+      concreteClassesNamed: ['Invoice'],
+    },
+    // ...one entry for every other file
+  ],
+  20,
+);
+
+for (const { quadrant, file } of rows) {
+  console.log(`${quadrant}: ${file}`);
+}
+```
+
+`largest` is the file's most complex function, or `undefined` for a file with none. `concreteClassesNamed` lists the
+concrete classes the file names; the ranking carries it through to each row. The thresholds come from the files
+themselves: a file changes often at the 75th percentile of commits or above (2 at least), and is complex at the 75th
+percentile of its most complex function or above (5 at least). Each file lands in one quadrant:
+
+- `changed and complex`: changes often and is complex.
+- `depended on`: enough production files depend on it (a tenth of the files, 2 at least), and it changes often or
+  exports a concrete class.
+- `complex, seldom changed`: complex, but changes seldom.
+- `simple`: the rest.
+
+`rows` holds every file of the first two quadrants, then the others by commits and complexity until it has the number
+of rows you asked for.
 
 ## Your own metric
 
-`defineMetric` makes a metric that runs in the same walk as the built-in ones, and `defineSelectorMetric` makes one
-from esquery selectors.
+`defineMetric` makes a metric that runs in the same walk as the built-in ones. `open` starts a state for each unit,
+`enter` sees each node of the unit (a nested function's nodes go to the nested function), and `close` turns the state
+into the unit's value:
+
+```ts
+import { defineMetric, measure, parseSource, unitName } from '@oodour/core';
+
+const nodeCount = defineMetric({
+  name: 'node-count',
+  needs: 'syntax',
+  units: ['function'],
+  open: () => ({ nodes: 0 }),
+  enter: (_node, state) => {
+    state.nodes += 1;
+  },
+  close: (state) => state.nodes,
+});
+
+const source = parseSource('function total(a, b) { return a + b; }', 'total.js');
+
+if ('parseError' in source) {
+  throw new Error(source.parseError);
+}
+
+for (const { unit, value } of measure(source, [nodeCount]).of(nodeCount)) {
+  console.log(`${unitName(unit)}: ${String(value)} nodes`);
+}
+```
+
+`defineSelectorMetric` makes a metric from esquery selectors, the selector syntax ESLint rules use. Its value for each
+file is the list of nodes the selectors match, and a file with no match has no measurement:
+
+```ts
+import { defineSelectorMetric } from '@oodour/core';
+
+const nestedTernaries = defineSelectorMetric('nested-ternaries', [
+  'ConditionalExpression ConditionalExpression',
+]);
+```
 
 ## License
 
