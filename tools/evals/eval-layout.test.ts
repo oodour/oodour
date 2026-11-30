@@ -7,9 +7,11 @@ import {
   configOf,
   gradedRuns,
   isAssertion,
-  isRecord,
   iterationOf,
+  metadataFile,
+  readEvalMetadata,
   readIteration,
+  writeEvalMetadata,
 } from './eval-layout.ts';
 
 function iterationWith(description: unknown): string {
@@ -81,13 +83,6 @@ test('readIteration refuses a file without configs, models, whole runs or cases,
   });
 });
 
-test('isRecord takes a plain object, not null, an array or a string', () => {
-  assert.deepEqual(
-    [{}, null, [], 'a'].map((value) => isRecord(value)),
-    [true, false, false, false],
-  );
-});
-
 const check = { tool: 'Skill', inputMatch: null, min: 1, max: null };
 
 test('isAssertion takes a named grader text with its arm and a tool_used check or null', () => {
@@ -127,6 +122,48 @@ test('isAssertion refuses a grader without its name, text or arm', () => {
       'a',
     ].map((value) => isAssertion(value)),
     [false, false, false, false],
+  );
+});
+
+const metadata = {
+  eval_id: 1,
+  eval_name: 'demeter-chain',
+  prompt: 'Review this.',
+  allowed_tools: ['Read'],
+  max_turns: null,
+  assertions: [{ name: 'c1', text: 'a', withOnly: false, toolUsed: null }],
+};
+
+function readsMetadata(value: unknown): boolean {
+  const evalDir = mkdtempSync(join(tmpdir(), 'eval-layout-'));
+  writeFileSync(metadataFile(evalDir), JSON.stringify(value));
+
+  try {
+    readEvalMetadata(evalDir);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test('readEvalMetadata gives back what writeEvalMetadata wrote, and refuses a file without any one field', () => {
+  const evalDir = join(mkdtempSync(join(tmpdir(), 'eval-layout-')), 'eval-x');
+  writeEvalMetadata(evalDir, { ...metadata, max_turns: 6 });
+
+  assert.deepEqual(readEvalMetadata(evalDir), { ...metadata, max_turns: 6 });
+  assert.deepEqual(
+    [
+      metadata,
+      { ...metadata, eval_id: '1' },
+      { ...metadata, eval_name: 1 },
+      { ...metadata, prompt: null },
+      { ...metadata, allowed_tools: [1] },
+      { ...metadata, max_turns: '6' },
+      { ...metadata, assertions: [{ name: 'c1' }] },
+      [],
+    ].map(readsMetadata),
+    [true, false, false, false, false, false, false, false],
   );
 });
 

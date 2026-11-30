@@ -2,21 +2,13 @@
 //
 //   <iteration>/iteration.json                      configs (name -> {plugin}), models, runs, cases
 //   <iteration>/eval-<case>-<model>/eval_metadata.json, prompt.md
-//   <iteration>/eval-<case>-<model>/<config>/run-<k>/outputs/result.json, grading.json, timing.json
+//   <iteration>/eval-<case>-<model>/<config>/run-<k>/outputs/result.json, calls.jsonl, final.md
+//   <iteration>/eval-<case>-<model>/<config>/run-<k>/grading.json, timing.json, llm-grades[-2|-3].json
 //
 // Repository-only; nothing here ships with the plugin.
-import { globSync, readFileSync } from 'node:fs';
+import { globSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-
-export function isRecord(
-  value: unknown,
-): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-export function readJson(path: string): unknown {
-  return JSON.parse(readFileSync(path, 'utf8'));
-}
+import { isRecord, readJson } from './json-values.ts';
 
 // The file's JSON object, or an empty one when the file holds some other JSON value.
 function readRecord(path: string): Readonly<Record<string, unknown>> {
@@ -133,12 +125,27 @@ export interface ToolUsedCheck {
   readonly max: number | null;
 }
 
-// One grader of a case: a `tool_used` grader carries its check, an `llm` grader has none and goes to the judges.
-export interface Assertion {
+interface Grader {
   readonly name: string;
   readonly text: string;
   readonly withOnly: boolean;
-  readonly toolUsed: ToolUsedCheck | null;
+}
+
+// An `llm` grader: it has no check and goes to the judges.
+export interface JudgedAssertion extends Grader {
+  readonly toolUsed: null;
+}
+
+// A `tool_used` grader, graded from the session's calls.
+export interface CheckedAssertion extends Grader {
+  readonly toolUsed: ToolUsedCheck;
+}
+
+// One grader of a case.
+export type Assertion = JudgedAssertion | CheckedAssertion;
+
+export function isJudged(assertion: Assertion): assertion is JudgedAssertion {
+  return assertion.toolUsed === null;
 }
 
 function isToolUsedCheck(value: unknown): value is ToolUsedCheck {
@@ -159,6 +166,78 @@ export function isAssertion(value: unknown): value is Assertion {
     typeof value['withOnly'] === 'boolean' &&
     (value['toolUsed'] === null || isToolUsedCheck(value['toolUsed']))
   );
+}
+
+// A case as eval-run.ts setup writes it into each of its eval folders, for the grader, the judges and the benchmark.
+export interface EvalMetadata {
+  readonly eval_id: number;
+  readonly eval_name: string;
+  readonly prompt: string;
+  readonly allowed_tools: readonly string[];
+  readonly max_turns: number | null;
+  readonly assertions: readonly Assertion[];
+}
+
+export function metadataFile(evalDir: string): string {
+  return `${evalDir}/eval_metadata.json`;
+}
+
+export function writeEvalMetadata(
+  evalDir: string,
+  metadata: EvalMetadata,
+): void {
+  mkdirSync(evalDir, { recursive: true });
+  writeFileSync(
+    metadataFile(evalDir),
+    `${JSON.stringify(metadata, null, 2)}\n`,
+  );
+}
+
+function isListOf<T>(
+  value: unknown,
+  guard: (item: unknown) => item is T,
+): value is readonly T[] {
+  return Array.isArray(value) && value.every(guard);
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function isCaseIdentity(value: Readonly<Record<string, unknown>>): boolean {
+  return (
+    typeof value['eval_id'] === 'number' &&
+    isString(value['eval_name']) &&
+    isString(value['prompt'])
+  );
+}
+
+function isCaseRules(value: Readonly<Record<string, unknown>>): boolean {
+  const maxTurns = value['max_turns'];
+
+  return (
+    isListOf(value['allowed_tools'], isString) &&
+    (maxTurns === null || typeof maxTurns === 'number') &&
+    isListOf(value['assertions'], isAssertion)
+  );
+}
+
+function isEvalMetadata(value: unknown): value is EvalMetadata {
+  return isRecord(value) && isCaseIdentity(value) && isCaseRules(value);
+}
+
+// The eval folder's case metadata; it refuses a file that setup did not write in full.
+export function readEvalMetadata(evalDir: string): EvalMetadata {
+  const file = metadataFile(evalDir);
+  const metadata = readJson(file);
+
+  if (!isEvalMetadata(metadata)) {
+    throw new Error(
+      `${file} is not the case metadata eval-run.ts setup writes; run setup again`,
+    );
+  }
+
+  return metadata;
 }
 
 export function evalFolder(
@@ -183,6 +262,44 @@ export function runFolder(
   return `${evalDir}/${config}/run-${String(run)}`;
 }
 
+// What the session left: the run-slim `--out` file, and the final report and calls the grader writes beside it.
+export function outputsFolder(runDir: string): string {
+  return `${runDir}/outputs`;
+}
+
+export function resultFile(runDir: string): string {
+  return `${outputsFolder(runDir)}/result.json`;
+}
+
+export function finalFile(runDir: string): string {
+  return `${outputsFolder(runDir)}/final.md`;
+}
+
+export function callsFile(runDir: string): string {
+  return `${outputsFolder(runDir)}/calls.jsonl`;
+}
+
+const gradingName = 'grading.json';
+
+export function gradingFile(runDir: string): string {
+  return `${runDir}/${gradingName}`;
+}
+
+export function timingFile(runDir: string): string {
+  return `${runDir}/timing.json`;
+}
+
+// The verdict files of the first, second and third judge of a run; a judge writes the first name in its own folder.
+export const judgeFiles = [
+  'llm-grades.json',
+  'llm-grades-2.json',
+  'llm-grades-3.json',
+] as const;
+
+export function verdictFile(folder: string): string {
+  return `${folder}/${judgeFiles[0]}`;
+}
+
 // A run folder's eval folder, two levels up.
 export function evalFolderOf(runDir: string): string {
   return resolve(runDir, '..', '..');
@@ -205,7 +322,7 @@ export interface GradedRunFolder {
 
 // Every run folder of the iteration that holds a grading.json, in path order.
 export function gradedRuns(iterationDir: string): GradedRunFolder[] {
-  return globSync(join('eval-*', '*', 'run-*', 'grading.json'), {
+  return globSync(join('eval-*', '*', 'run-*', gradingName), {
     cwd: iterationDir,
   })
     .sort()

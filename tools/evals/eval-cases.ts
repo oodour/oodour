@@ -4,7 +4,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse } from 'yaml';
-import { isRecord, type Assertion, type ToolUsedCheck } from './eval-layout.ts';
+import { type Assertion, type ToolUsedCheck } from './eval-layout.ts';
+import { isRecord } from './json-values.ts';
 
 export interface EvalCase {
   readonly name: string;

@@ -3,8 +3,8 @@
 // with-only `skill-fired` and `leaf-read` graders), and Pass@k and Pass^k, which the tool does not report.
 // Usage: node tools/eval-summary.ts <result.json>...
 
-import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { isRecord, readJson } from './evals/json-values.ts';
 
 export interface ArmSummary {
   readonly runs: number;
@@ -73,10 +73,6 @@ export function passHatK(n: number, c: number, k: number): number {
   checkK(n, k);
 
   return drawnFrom(c, n, k);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function expect(condition: boolean, field: string): asserts condition {
@@ -346,8 +342,6 @@ if (
   basename(process.argv[1]) === 'eval-summary.ts'
 ) {
   for (const file of process.argv.slice(2)) {
-    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-
-    console.log(`${formatReport(summarise(parsed))}\n`);
+    console.log(`${formatReport(summarise(readJson(file)))}\n`);
   }
 }

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { blind, blindText, main, unblind } from './eval-blind.ts';
-import { isRecord } from './eval-layout.ts';
+import { isRecord } from './json-values.ts';
 
 test('blindText replaces each plugin path, however a call spelled it, and the configuration names', () => {
   const text = [
@@ -54,6 +54,10 @@ const judgedText = 'Judged.';
 // A with-only tool_used grader and one judged grader.
 const demeterChainMetadata = {
   eval_id: 1,
+  eval_name: 'demeter-chain',
+  prompt: 'Review this.',
+  allowed_tools: ['Read', 'Skill'],
+  max_turns: 6,
   assertions: [
     {
       name: 'skill-fired',

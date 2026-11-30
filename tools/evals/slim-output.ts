@@ -1,6 +1,6 @@
 // The `--out` file of the slim `claude -p` runner: `{cwd, status, ms, stdout}`, with the session's JSON output in
 // `stdout`. Repository-only; nothing here ships with the plugin.
-import { isRecord } from './eval-layout.ts';
+import { isRecord } from './json-values.ts';
 
 export interface SlimOutput {
   readonly cwd: string | null;

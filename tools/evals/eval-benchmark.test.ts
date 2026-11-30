@@ -16,7 +16,12 @@ import {
   type Stats,
 } from './eval-benchmark.ts';
 import { grading, type GradedExpectation, type Grading } from './eval-grade.ts';
-import { isRecord, type Assertion } from './eval-layout.ts';
+import {
+  writeEvalMetadata,
+  type Assertion,
+  type EvalMetadata,
+} from './eval-layout.ts';
+import { isRecord } from './json-values.ts';
 import type { ToolCall } from './eval-transcript.ts';
 
 const skillFired: Assertion = {
@@ -406,6 +411,15 @@ test('summaryMarkdown prints the plugin-eval summary table once per model, in na
   );
 });
 
+const demeterChainMetadata: EvalMetadata = {
+  eval_id: 1,
+  eval_name: 'demeter-chain',
+  prompt: 'Review this.',
+  allowed_tools: ['Read'],
+  max_turns: null,
+  assertions: [],
+};
+
 // An iteration of demeter-chain on Opus, with a plugin arm and a no-plugin arm, holding the graded runs above.
 function gradedIteration(
   described: Readonly<Record<string, unknown>> = {},
@@ -425,11 +439,7 @@ function gradedIteration(
     }),
   );
   const evalDir = join(iteration, 'eval-demeter-chain-opus');
-  mkdirSync(evalDir, { recursive: true });
-  writeFileSync(
-    join(evalDir, 'eval_metadata.json'),
-    JSON.stringify({ eval_id: 1, eval_name: 'demeter-chain' }),
-  );
+  writeEvalMetadata(evalDir, demeterChainMetadata);
   runs.forEach((run) => {
     writeRunFolder(evalDir, run);
   });
@@ -527,7 +537,7 @@ test('writeBenchmark refuses an iteration without two configurations, and a run 
       [threeConfigs, /must name two configs; it names 3$/],
       [
         brokenIteration('eval_metadata.json', '{"eval_id":1}'),
-        /eval_metadata\.json has no eval_id or eval_name$/,
+        /eval_metadata\.json is not the case metadata eval-run\.ts setup writes; run setup again$/,
       ],
       [
         brokenIteration(runFile('grading.json'), '{}'),

@@ -8,16 +8,22 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
+  callsFile,
   configOf,
   evalFolderOf,
-  isAssertion,
-  isRecord,
+  finalFile,
+  gradingFile,
+  isJudged,
   iterationOf,
+  judgeFiles,
+  readEvalMetadata,
   readIteration,
-  readJson,
+  resultFile,
+  timingFile,
   type Assertion,
   type ToolUsedCheck,
 } from './eval-layout.ts';
+import { isRecord, readJson } from './json-values.ts';
 import {
   sessionTranscripts,
   toolCalls,
@@ -170,14 +176,19 @@ function verdict(
   judges: readonly (readonly Expectation[])[],
   sessionError: string | null,
 ): GradedExpectation | 'split' | undefined {
-  const { name, text, withOnly, toolUsed } = assertion;
+  const { name, text, withOnly } = assertion;
 
   if (sessionError !== null) {
     return { name, text, withOnly, passed: false, evidence: sessionError };
   }
 
-  if (toolUsed !== null) {
-    return { name, text, withOnly, ...toolUsedVerdict(calls, toolUsed) };
+  if (!isJudged(assertion)) {
+    return {
+      name,
+      text,
+      withOnly,
+      ...toolUsedVerdict(calls, assertion.toolUsed),
+    };
   }
 
   const judged = judgedVerdict(text, judges);
@@ -379,13 +390,6 @@ export function parseTiming(value: unknown, file: string): Timing {
   return value;
 }
 
-// The verdict files of the first, second and third judge of a run.
-export const judgeFiles = [
-  'llm-grades.json',
-  'llm-grades-2.json',
-  'llm-grades-3.json',
-] as const;
-
 function sessionError(output: SlimOutput): string | null {
   if (limitStopped(output)) {
     return 'The usage limit stopped the session: rerun it once the limit resets.';
@@ -407,19 +411,19 @@ export function gradeRunDir(runDir: string, projects: string): void {
 
   writeRunOutputs(runDir, output, calls);
   writeJson(
-    join(runDir, 'grading.json'),
+    gradingFile(runDir),
     grading(calls, assertions, judges, sessionError(output)),
   );
 }
 
 function runOutput(runDir: string): SlimOutput {
-  const resultFile = join(runDir, 'outputs', 'result.json');
+  const file = resultFile(runDir);
 
-  if (!existsSync(resultFile)) {
-    throw new Error(`${resultFile} is missing; run the case first`);
+  if (!existsSync(file)) {
+    throw new Error(`${file} is missing; run the case first`);
   }
 
-  return slimOutput(readJson(resultFile));
+  return slimOutput(readJson(file));
 }
 
 // The final report, the calls the judges read and the timing.
@@ -428,9 +432,9 @@ function writeRunOutputs(
   output: SlimOutput,
   calls: readonly ToolCall[],
 ): void {
-  writeFileSync(join(runDir, 'outputs', 'final.md'), `${finalText(output)}\n`);
-  writeFileSync(join(runDir, 'outputs', 'calls.jsonl'), callsJsonl(calls));
-  writeJson(join(runDir, 'timing.json'), timing(output));
+  writeFileSync(finalFile(runDir), `${finalText(output)}\n`);
+  writeFileSync(callsFile(runDir), callsJsonl(calls));
+  writeJson(timingFile(runDir), timing(output));
 }
 
 function writeJson(file: string, value: unknown): void {
@@ -462,13 +466,9 @@ function runAssertions(runDir: string): Assertion[] {
     );
   }
 
-  const metadata = readJson(join(evalFolderOf(runDir), 'eval_metadata.json'));
-
-  return listed(
-    isRecord(metadata) ? metadata['assertions'] : undefined,
-    isAssertion,
-    'eval_metadata.json assertions',
-  ).filter(({ withOnly }) => !withOnly || configs[config] !== null);
+  return readEvalMetadata(evalFolderOf(runDir)).assertions.filter(
+    ({ withOnly }) => !withOnly || configs[config] !== null,
+  );
 }
 
 // The tool calls of the session and its subagents, read from their transcripts.

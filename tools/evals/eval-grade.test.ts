@@ -22,7 +22,8 @@ import {
   timing,
   toolUsedVerdict,
 } from './eval-grade.ts';
-import { isRecord, type Assertion } from './eval-layout.ts';
+import { resultFile, type Assertion } from './eval-layout.ts';
+import { isRecord } from './json-values.ts';
 import type { ToolCall } from './eval-transcript.ts';
 import { slimOutput } from './slim-output.ts';
 
@@ -330,7 +331,14 @@ function writeIteration(
 ): void {
   writeFileSync(
     `${evalDir}/eval_metadata.json`,
-    JSON.stringify({ eval_id: 1, assertions: [hotspots, judged] }),
+    JSON.stringify({
+      eval_id: 1,
+      eval_name: 'real-audit-measured',
+      prompt: 'Audit this.',
+      allowed_tools: ['Bash'],
+      max_turns: null,
+      assertions: [hotspots, judged],
+    }),
   );
   writeFileSync(
     `${iteration}/iteration.json`,
@@ -576,7 +584,7 @@ test('gradeRunDir refuses a run without its output file, a configuration iterati
       gradeRunDir(missing.runDir, missing.projects);
     },
     {
-      message: `${join(missing.runDir, 'outputs', 'result.json')} is missing; run the case first`,
+      message: `${resultFile(missing.runDir)} is missing; run the case first`,
     },
   );
   assert.throws(
@@ -587,15 +595,9 @@ test('gradeRunDir refuses a run without its output file, a configuration iterati
       message: `${unnamed.runDir}: iteration.json names no configuration other_plugin`,
     },
   );
-  assert.throws(
-    () => {
-      gradeRunDir(badGraders.runDir, badGraders.projects);
-    },
-    {
-      message:
-        'eval_metadata.json assertions is not a list of the expected records',
-    },
-  );
+  assert.throws(() => {
+    gradeRunDir(badGraders.runDir, badGraders.projects);
+  }, /eval_metadata\.json is not the case metadata eval-run\.ts setup writes; run setup again$/);
 });
 
 test('the command grades each run folder it names against the transcripts in ~/.claude/projects', () => {

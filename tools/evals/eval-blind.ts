@@ -17,16 +17,22 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { sep } from 'node:path';
-import { judgeFiles } from './eval-grade.ts';
+import { basename, sep } from 'node:path';
 import {
+  callsFile,
   evalFolder,
   evalFolderOf,
-  isRecord,
+  finalFile,
+  isJudged,
+  judgeFiles,
+  metadataFile,
   modelOf,
+  readEvalMetadata,
   readIteration,
-  readJson,
+  resultFile,
+  verdictFile,
 } from './eval-layout.ts';
+import { isRecord, readJson } from './json-values.ts';
 import { slimOutput } from './slim-output.ts';
 
 function escaped(text: string): string {
@@ -139,9 +145,7 @@ function modelRuns(evalDir: string): string[] {
 }
 
 function assertGraded(runs: readonly string[], evalCase: string): void {
-  const ungraded = runs.filter(
-    (runDir) => !existsSync(`${runDir}/outputs/calls.jsonl`),
-  );
+  const ungraded = runs.filter((runDir) => !existsSync(callsFile(runDir)));
 
   if (runs.length === 0 || ungraded.length > 0) {
     throw new Error(
@@ -158,19 +162,16 @@ function writeBlindRun(
   evalCase: string,
   hide: (text: string) => string,
 ): void {
-  const { cwd } = slimOutput(readJson(`${runDir}/outputs/result.json`));
+  const { cwd } = slimOutput(readJson(resultFile(runDir)));
   const model = modelOf(runDir, evalCase);
   mkdirSync(target, { recursive: true });
-  ['calls.jsonl', 'final.md'].forEach((file) => {
+  [callsFile(runDir), finalFile(runDir)].forEach((file) => {
     writeFileSync(
-      `${target}/${file}`,
-      hide(readFileSync(`${runDir}/outputs/${file}`, 'utf8')),
+      `${target}/${basename(file)}`,
+      hide(readFileSync(file, 'utf8')),
     );
   });
-  copyFileSync(
-    `${evalFolderOf(runDir)}/eval_metadata.json`,
-    `${target}/eval_metadata.json`,
-  );
+  copyFileSync(metadataFile(evalFolderOf(runDir)), metadataFile(target));
   writeFileSync(
     `${target}/run.json`,
     `${JSON.stringify({ model, workingCopy: cwd }, null, 2)}\n`,
@@ -188,24 +189,14 @@ function texts(value: unknown): string[] {
     .sort();
 }
 
-// A judge's verdict file holds one verdict per judged assertion (an `llm` grader, which has no `toolUsed` check), with
-// its exact text.
+// A judge's verdict file holds one verdict per judged assertion, with its exact text.
 function judgedInFull(letterFolder: string): boolean {
-  const metadata = readJson(`${letterFolder}/eval_metadata.json`);
-  // Stryker disable ArrayDeclaration: the replacement holds only a string, which the record filter below drops
-  const assertions: unknown[] =
-    isRecord(metadata) && Array.isArray(metadata['assertions'])
-      ? metadata['assertions']
-      : [];
-  // Stryker restore ArrayDeclaration
   const judged = texts(
-    assertions.filter(
-      (assertion) => isRecord(assertion) && assertion['toolUsed'] === null,
-    ),
+    readEvalMetadata(letterFolder).assertions.filter(isJudged),
   );
 
   return (
-    JSON.stringify(texts(readJson(`${letterFolder}/llm-grades.json`))) ===
+    JSON.stringify(texts(readJson(verdictFile(letterFolder)))) ===
     JSON.stringify(judged)
   );
 }
@@ -231,7 +222,7 @@ function assertJudged(
   runs: readonly (readonly [string, string])[],
 ): void {
   const missing = runs.filter(
-    ([name]) => !existsSync(`${folder}/${name}/llm-grades.json`),
+    ([name]) => !existsSync(verdictFile(`${folder}/${name}`)),
   );
 
   if (missing.length > 0) {
@@ -257,15 +248,12 @@ export function unblind(
   const folder = judgeName(iterationDir, evalCase, judge);
   const runs = readKey(folder);
   // Stryker disable next-line StringLiteral: judgeName has checked that the judge is 1, 2 or 3, so the file name is always there
-  const verdictFile = judgeFiles[judge - 1] ?? '';
+  const judgeFile = judgeFiles[judge - 1] ?? '';
 
   assertJudged(folder, runs);
 
   runs.forEach(([name, runDir]) => {
-    copyFileSync(
-      `${folder}/${name}/llm-grades.json`,
-      `${runDir}/${verdictFile}`,
-    );
+    copyFileSync(verdictFile(`${folder}/${name}`), `${runDir}/${judgeFile}`);
   });
 }
 

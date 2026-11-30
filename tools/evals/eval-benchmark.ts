@@ -20,12 +20,14 @@ import {
 import {
   evalFolderOf,
   gradedRuns,
-  isRecord,
+  gradingFile,
   modelOf,
+  readEvalMetadata,
   readIteration,
-  readJson,
+  timingFile,
   type GradedRunFolder,
 } from './eval-layout.ts';
+import { readJson } from './json-values.ts';
 
 export interface Stats {
   readonly mean: number;
@@ -336,22 +338,6 @@ function caseSummary(name: string, ofCase: readonly GradedRun[]): CaseSummary {
   };
 }
 
-function evalMetadata(evalFolder: string): {
-  readonly evalId: number;
-  readonly caseName: string;
-} {
-  const file = join(evalFolder, 'eval_metadata.json');
-  const metadata = readJson(file);
-  const id = isRecord(metadata) ? metadata['eval_id'] : undefined;
-  const name = isRecord(metadata) ? metadata['eval_name'] : undefined;
-
-  if (typeof id !== 'number' || typeof name !== 'string') {
-    throw new Error(`${file} has no eval_id or eval_name`);
-  }
-
-  return { evalId: id, caseName: name };
-}
-
 function twoConfigs(
   configs: Readonly<Record<string, unknown>>,
   iteration: string,
@@ -374,7 +360,11 @@ function readGradedRun({
   run,
   runDir,
 }: GradedRunFolder): GradedRun {
-  const { evalId, caseName } = evalMetadata(evalFolderOf(runDir));
+  const { eval_id: evalId, eval_name: caseName } = readEvalMetadata(
+    evalFolderOf(runDir),
+  );
+  const gradingPath = gradingFile(runDir);
+  const timingPath = timingFile(runDir);
 
   return {
     evalName,
@@ -383,14 +373,8 @@ function readGradedRun({
     model: modelOf(runDir, caseName),
     config,
     runNumber: run,
-    grading: parseGrading(
-      readJson(join(runDir, 'grading.json')),
-      join(runDir, 'grading.json'),
-    ),
-    timing: parseTiming(
-      readJson(join(runDir, 'timing.json')),
-      join(runDir, 'timing.json'),
-    ),
+    grading: parseGrading(readJson(gradingPath), gradingPath),
+    timing: parseTiming(readJson(timingPath), timingPath),
   };
 }
 

@@ -28,12 +28,14 @@ import { readCase, type EvalCase } from './eval-cases.ts';
 import {
   absolute,
   evalFolder,
-  isRecord,
+  outputsFolder,
   readIteration,
-  readJson,
+  resultFile,
   runFolder,
+  writeEvalMetadata,
   type Iteration,
 } from './eval-layout.ts';
+import { isRecord, readJson } from './json-values.ts';
 import { limitStopped, slimOutput } from './slim-output.ts';
 
 export interface PlannedRun {
@@ -154,7 +156,7 @@ export function slimArgs(
 
   return [
     ...['--cwd', run.workCopy, '--prompt-file', promptFile(iterationDir, run)],
-    ...['--out', `${run.runDir}/outputs/result.json`],
+    ...['--out', resultFile(run.runDir)],
     ...(run.plugin === null ? [] : ['--plugin-dir', run.plugin]),
     ...['--model', run.model, '--timeout-min', String(evalCase.timeoutMinutes)],
     ...['--rules', 'none', '--offline'],
@@ -197,19 +199,14 @@ function writeEvalFolder(
   folder: string,
   evalCase: EvalCase & { readonly id: number },
 ): void {
-  const metadata = {
+  writeEvalMetadata(folder, {
     eval_id: evalCase.id,
     eval_name: evalCase.name,
     prompt: evalCase.prompt,
     allowed_tools: evalCase.allowedTools,
     max_turns: evalCase.maxTurns,
     assertions: evalCase.assertions,
-  };
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(
-    `${folder}/eval_metadata.json`,
-    `${JSON.stringify(metadata, null, 2)}\n`,
-  );
+  });
   writeFileSync(`${folder}/prompt.md`, `${evalCase.prompt}\n`);
 }
 
@@ -246,10 +243,10 @@ function caseNamed<T extends Pick<EvalCase, 'name'>>(
 
 // The runs `run` starts: those without a result. A run that started and left none, or has no working copy, refuses.
 export function pendingRuns(plan: readonly PlannedRun[]): PlannedRun[] {
-  const pending = plan.filter(
-    (run) => !existsSync(`${run.runDir}/outputs/result.json`),
+  const pending = plan.filter((run) => !existsSync(resultFile(run.runDir)));
+  const started = pending.filter((run) =>
+    existsSync(outputsFolder(run.runDir)),
   );
-  const started = pending.filter((run) => existsSync(`${run.runDir}/outputs`));
   const unscaffolded = pending.filter((run) => !existsSync(run.workCopy));
 
   if (started.length > 0) {

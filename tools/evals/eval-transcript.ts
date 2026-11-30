@@ -2,7 +2,7 @@
 // grader. Repository-only; nothing here ships with the plugin.
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { isRecord, readJson } from './eval-layout.ts';
+import { isRecord, readJson } from './json-values.ts';
 
 export interface ToolCall {
   readonly agent: string;
