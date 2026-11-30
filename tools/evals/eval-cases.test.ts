@@ -161,7 +161,7 @@ test('a case without case.yaml or timeout_seconds has no scaffold and the 15-min
   assert.deepEqual([read.scaffold, read.timeoutMinutes], [null, 15]);
 });
 
-test('every case in evals/ parses', () => {
+test('in the real eval cases, every case parses', () => {
   const suites = ['evals/oodour', 'evals/oodour-real'];
   const folders = suites.flatMap((suite) =>
     readdirCases(suite).map((name) => join(suite, name)),
