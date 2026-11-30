@@ -160,6 +160,67 @@ const notRules: Readonly<Record<string, unknown>> = {
   'a null schema': { create, meta: { schema: null } },
 };
 
+const reportsEveryProgram: WrappedRule = {
+  id: 'some/reporter',
+  module: {
+    meta: { schema: [{ type: 'number' }] },
+    create: (context: {
+      report: (descriptor: { node: unknown; messageId: string }) => void;
+    }) => ({
+      Program: (node: unknown) => {
+        context.report({ node, messageId: 'tooBig' });
+      },
+    }),
+  },
+};
+
+function lintWithEspree(
+  code: string,
+  extra: { readonly needsTypeScriptParserOn?: readonly 'ClassDeclaration'[] },
+): readonly Linter.LintMessage[] {
+  const wrapper = wrapRule({
+    name: 'some-limit',
+    upstream: reportsEveryProgram,
+    docs: {
+      description: 'Some limit',
+      concept: 'Some smell',
+      cures: ['Some cure'],
+      requiresTypeChecking: false,
+      remedy: sizeRemedy,
+      tier: 'strict',
+    },
+    message: 'Some message.',
+    defaultOptions: [5],
+    ...extra,
+  });
+
+  if (!isRuleModule(wrapper)) {
+    throw new Error('The wrapper is not a rule module.');
+  }
+
+  return new Linter().verify(code, {
+    plugins: { test: { rules: { 'some-limit': wrapper } } },
+    rules: { 'test/some-limit': 'error' },
+  });
+}
+
+test("a wrapper that needs no typescript-eslint parser runs its rule under ESLint's own parser", () => {
+  assert.deepEqual(
+    lintWithEspree('class A {}', {}).map(({ ruleId }) => ruleId),
+    ['test/some-limit'],
+  );
+});
+
+test("a wrapper that needs typescript-eslint's parser on one node type refuses that node under ESLint's own parser", () => {
+  assert.throws(
+    () =>
+      lintWithEspree('class A {}', {
+        needsTypeScriptParserOn: ['ClassDeclaration'],
+      }),
+    /needs typescript-eslint's parser/,
+  );
+});
+
 Object.entries(notRules).forEach(([what, module]) => {
   test(`a wrapper of what loaded as ${what} counts its rule as not loaded`, () => {
     const upstream = { id: 'absent/some-limit', module };
