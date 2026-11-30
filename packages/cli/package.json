@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Ranks the files of a JavaScript or TypeScript project by churn, complexity and dependents, to show where an object-oriented design audit should start, and prints every OOdour metric of its files as JSON.",
+  "license": "MIT",
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
   "repository": {
     "type": "git",

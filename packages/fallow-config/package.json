@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Fallow limits that point a health run at the places OOdour's audit looks first.",
+  "license": "MIT",
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
   "repository": {
     "type": "git",

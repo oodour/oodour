@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Code metrics for object-oriented design in JavaScript and TypeScript, measured in one walk of a typescript-estree tree.",
+  "license": "MIT",
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
   "repository": {
     "type": "git",

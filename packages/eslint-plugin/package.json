@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "ESLint rules and presets for object-oriented design in JavaScript and TypeScript.",
+  "license": "MIT",
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
   "repository": {
     "type": "git",
