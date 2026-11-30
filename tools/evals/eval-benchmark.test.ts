@@ -558,6 +558,10 @@ test('writeBenchmark refuses an iteration while runs wait for their judges, nami
     join('with_plugin', 'run-1', 'grading.json'),
     unjudged,
   );
+
+  assert.throws(() => {
+    writeBenchmark(waiting, 'oodour', '2026-11-30T00:00:00Z');
+  }, /needs_review entries: eval-demeter-chain-opus\/with_plugin\/run-1$/);
   writeFileSync(
     join(
       waiting,
