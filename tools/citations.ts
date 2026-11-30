@@ -108,8 +108,7 @@ function filesIn(path: string): string[] {
     return [path];
   }
 
-  // Stryker disable next-line MethodExpression: the CI runner lists a folder's names already sorted, so no test there can tell; the folder test catches it on Windows
-  return readdirSync(path, { withFileTypes: true })
+  const found = readdirSync(path, { withFileTypes: true })
     .filter((entry) => !notShipped.has(entry.name))
     .flatMap((entry) => {
       const entryPath = join(path, entry.name);
@@ -121,8 +120,10 @@ function filesIn(path: string): string[] {
       return checked.test(entry.name) && !isTest.test(entry.name)
         ? [entryPath]
         : [];
-    })
-    .sort();
+    });
+
+  // Stryker disable next-line MethodExpression: the CI runner lists a folder's names already sorted, so no test there can tell; Windows lists them ignoring case, and the mixed-case test catches it there
+  return found.sort();
 }
 
 // The distributed plugin names a practice and cites no source: no chapter number, title, stand-in such as "the book",

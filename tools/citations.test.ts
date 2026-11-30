@@ -309,6 +309,19 @@ test('a folder is checked through its Markdown and TypeScript files at any depth
   ]);
 });
 
+test("a folder's files are checked in code-point order, capitals first, whatever order the file system lists them in", () => {
+  const dir = tree({ 'a.md': 'Ch.1\n', 'b.md': 'Ch.2\n', 'Z.md': 'Ch.3\n' });
+  const lines: string[] = [];
+
+  main([dir], (line) => lines.push(line));
+
+  assert.deepEqual(lines.slice(0, 3), [
+    `${join(dir, 'Z.md')}:1:1: Ch.3`,
+    `${join(dir, 'a.md')}:1:1: Ch.1`,
+    `${join(dir, 'b.md')}:1:1: Ch.2`,
+  ]);
+});
+
 test('the command passes when no file cites a chapter', () => {
   const lines: string[] = [];
 
