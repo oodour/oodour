@@ -31,17 +31,31 @@ export function presetMessages(
   name: string,
   code: string,
   filename: string,
-  typeScriptParserFiles: readonly string[] = ['**/*.ts'],
 ): readonly string[] {
-  const config = defineConfig(
+  return messagesOf(name, code, presetConfig(preset, '**/*.ts'), filename);
+}
+
+/** Like `presetMessages`, but JavaScript files go through typescript-eslint's parser too, not TypeScript files. */
+export function presetMessagesParsingJsAsTypeScript(
+  preset: 'recommended' | 'strict',
+  name: string,
+  code: string,
+  filename: string,
+): readonly string[] {
+  return messagesOf(name, code, presetConfig(preset, '**/*.js'), filename);
+}
+
+function presetConfig(
+  preset: 'recommended' | 'strict',
+  typeScriptParserFiles: string,
+): Config {
+  return defineConfig(
     {
-      files: [...typeScriptParserFiles],
+      files: [typeScriptParserFiles],
       languageOptions: { parser: tseslint.parser },
     },
     plugin.configs[preset],
   );
-
-  return messagesOf(name, code, config, filename);
 }
 
 function messagesOf(

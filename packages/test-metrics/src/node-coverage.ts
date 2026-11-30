@@ -32,35 +32,53 @@ export function measuredFromNodeCoverage(
   sites: readonly FunctionSite[],
   coverage: NodeFileCoverage,
 ): MeasuredFunction[] {
-  const joined = sites.flatMap((site) => {
-    const entries = entriesFor(site, sites, coverage.functions);
+  return new NodeCoverageJoin(file, sites, coverage).measured();
+}
 
-    return entries.length > 0
-      ? [{ site, called: entries.some(({ count }) => count > 0) }]
-      : [];
-  });
-  const calledSites = new Set(
-    joined.filter(({ called }) => called).map(({ site }) => site),
-  );
-  // `node:test` drops the lines a `node:coverage ignore` comment covers, but keeps the blocks on them by their first
-  // line alone, and counts a block as ignored only when all its lines are. With no end line to go by, a block counts as
-  // ignored when its first two lines are left out: an ignored one-line block still counts, and a longer block ignored
-  // in its first two lines alone does not.
-  const listedLines = new Set(coverage.lines.map(({ line }) => line));
-  const untakenBlocks = coverage.branches.filter(
-    ({ line, count }) =>
-      count === 0 && (listedLines.has(line) || listedLines.has(line + 1)),
-  );
+/** A site the coverage lists a function for, and whether a test called it. */
+interface JoinedSite {
+  readonly site: FunctionSite;
+  readonly called: boolean;
+}
 
-  return joined.flatMap(({ site, called }) => {
+/** The sites of one file joined to its `node:test` coverage. */
+class NodeCoverageJoin {
+  readonly #file: string;
+  readonly #sites: readonly FunctionSite[];
+  readonly #coverage: NodeFileCoverage;
+  readonly #joined: readonly JoinedSite[];
+  readonly #calledSites: ReadonlySet<FunctionSite>;
+  readonly #untakenBlocks: readonly Counted[];
+
+  constructor(
+    file: string,
+    sites: readonly FunctionSite[],
+    coverage: NodeFileCoverage,
+  ) {
+    this.#file = file;
+    this.#sites = sites;
+    this.#coverage = coverage;
+    this.#joined = joinedSites(sites, coverage);
+    this.#calledSites = new Set(
+      this.#joined.filter(({ called }) => called).map(({ site }) => site),
+    );
+    this.#untakenBlocks = untakenBlocksOf(coverage);
+  }
+
+  measured(): MeasuredFunction[] {
+    return this.#joined.flatMap((joined) => this.#measuredSite(joined));
+  }
+
+  #measuredSite(joined: JoinedSite): MeasuredFunction[] {
+    const { site, called } = joined;
     const { name, complexity, start, publicMethod } = site;
 
-    if (!coverage.lines.some(({ line }) => isOnLines(line, site))) {
+    if (!this.#coverage.lines.some(({ line }) => isOnLines(line, site))) {
       return [];
     }
 
     const measured = {
-      file,
+      file: this.#file,
       line: start.line,
       name,
       complexity,
@@ -73,25 +91,66 @@ export function measuredFromNodeCoverage(
       return [{ ...measured, coverage: 0, untestedBranches: 0 }];
     }
 
-    const nested = nestedIn(site, sites);
-    const own = coverage.lines.filter(({ line }) =>
+    return [{ ...measured, ...this.#calledCoverage(site) }];
+  }
+
+  #calledCoverage(site: FunctionSite): {
+    readonly coverage: number;
+    readonly untestedBranches: number;
+  } {
+    const nested = nestedIn(site, this.#sites);
+    const own = this.#coverage.lines.filter(({ line }) =>
       ownsLine(site, nested, line),
     );
-    // With its first line left out of the coverage, a function whose other lines are all a function inside it has no
-    // line of its own, so a call covers it.
-    const share =
-      own.length > 0
-        ? own.filter(({ count }) => count > 0).length / own.length
-        : 1;
     // V8 lists no blocks for a function that never ran, so an untaken block on its lines belongs to the called function
     // around it.
-    const calledNested = nested.filter((inner) => calledSites.has(inner));
-    const untestedBranches = untakenBlocks.filter(({ line }) =>
-      ownsLine(site, calledNested, line),
-    ).length;
+    const calledNested = nested.filter((inner) => this.#calledSites.has(inner));
 
-    return [{ ...measured, coverage: share, untestedBranches }];
+    return {
+      coverage: ranShare(own),
+      untestedBranches: this.#untakenBlocks.filter(({ line }) =>
+        ownsLine(site, calledNested, line),
+      ).length,
+    };
+  }
+}
+
+function joinedSites(
+  sites: readonly FunctionSite[],
+  coverage: NodeFileCoverage,
+): JoinedSite[] {
+  return sites.flatMap((site) => {
+    const entries = entriesFor(site, sites, coverage.functions);
+
+    return entries.length > 0
+      ? [{ site, called: entries.some(({ count }) => count > 0) }]
+      : [];
   });
+}
+
+/**
+ * The blocks no test took that count. `node:test` drops the lines a `node:coverage ignore` comment covers, but keeps
+ * the blocks on them by their first line alone, and counts a block as ignored only when all its lines are. With no end
+ * line to go by, a block counts as ignored when its first two lines are left out: an ignored one-line block still
+ * counts, and a longer block ignored in its first two lines alone does not.
+ */
+function untakenBlocksOf(coverage: NodeFileCoverage): Counted[] {
+  const listedLines = new Set(coverage.lines.map(({ line }) => line));
+
+  return coverage.branches.filter(
+    ({ line, count }) =>
+      count === 0 && (listedLines.has(line) || listedLines.has(line + 1)),
+  );
+}
+
+/**
+ * The share of the function's own lines that ran. With its first line left out of the coverage, a function whose other
+ * lines are all a function inside it has no line of its own, so a call covers it.
+ */
+function ranShare(own: readonly Counted[]): number {
+  return own.length > 0
+    ? own.filter(({ count }) => count > 0).length / own.length
+    : 1;
 }
 
 /**

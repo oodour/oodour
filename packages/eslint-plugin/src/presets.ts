@@ -68,91 +68,104 @@ export interface RegisteredPlugin {
 
 /** Derives every preset from the rule registry; there is no list of rule names here. */
 export function buildConfigs(plugin: RegisteredPlugin): OopConfigs {
-  const plugins: OopConfig = {
-    name: 'oodour/plugins',
-    plugins: {
-      [pluginNamespace]: plugin,
-      '@typescript-eslint': tseslintPlugin,
-      '@eslint-community/eslint-comments': eslintCommentsPlugin,
-    },
-  };
-  const allEntries = [...ownRuleEntries(plugin), ...cueEntries()];
-  // A rule that needs an optional plugin goes in that plugin's companion config, since turning on a rule of an
-  // unregistered plugin throws, and a wrapper of a missing rule throws too.
-  const entries = allEntries.filter((entry) => entry.companion === undefined);
-  const companion = (source: Companion): OopConfig[] => [
-    {
-      name: `oodour/${source}`,
-      plugins: { [pluginNamespace]: plugin },
-      rules: rulesOf(
-        allEntries.filter((entry) => entry.companion === source),
-        // Stryker disable next-line BooleanLiteral: no rule in a companion config sets strict options
-        false,
-      ),
-    },
-  ];
-  const layers = (
-    name: string,
-    keep: (entry: PresetEntry) => boolean,
-    strict: boolean,
-  ): OopConfig[] => [
-    {
-      name,
-      rules: rulesOf(
-        entries.filter((entry) => keep(entry) && !entry.skipsTestFiles),
-        strict,
-      ),
-    },
-    {
-      name: `${name}/outside-test-files`,
-      ignores: testFileGlobs,
-      rules: rulesOf(
-        entries.filter((entry) => keep(entry) && entry.skipsTestFiles),
-        strict,
-      ),
-    },
-  ];
+  const presets = new PresetBuilder(plugin);
   const untyped = (entry: PresetEntry): boolean => !entry.typed;
   const recommendedTier = (entry: PresetEntry): boolean =>
     entry.tier === 'recommended';
-  const conflicts = turnedOff('oodour/conflicts', 'conflict');
-  const duplicates = turnedOff('oodour/duplicates', 'duplicateOf');
-  const preset = (
-    name: string,
-    keep: (entry: PresetEntry) => boolean,
-    strict = false,
-  ): OopConfig[] => [
-    plugins,
-    ...layers(name, keep, strict),
-    duplicates,
-    conflicts,
-  ];
-  const recommendedTypeChecked = preset(
+  const recommendedTypeChecked = presets.preset(
     'oodour/recommended-type-checked',
     recommendedTier,
+    rulesOf,
   );
-  const strictTypeChecked = preset(
+  const strictTypeChecked = presets.preset(
     'oodour/strict-type-checked',
     () => true,
-    true,
+    strictRulesOf,
   );
 
   return {
-    recommended: preset(
+    recommended: presets.preset(
       'oodour/recommended',
       (entry) =>
         recommendedTier(entry) && untyped(entry) && !entry.defaultsNeedTypes,
+      rulesOf,
     ),
     'recommended-type-checked': recommendedTypeChecked,
-    strict: preset('oodour/strict', untyped, true),
+    strict: presets.preset('oodour/strict', untyped, strictRulesOf),
     'strict-type-checked': strictTypeChecked,
     recommendedTypeChecked,
     strictTypeChecked,
-    conflicts: [conflicts],
-    unicorn: companion('unicorn'),
-    sonarjs: companion('sonarjs'),
-    functional: companion('functional'),
+    conflicts: [presets.conflicts],
+    unicorn: presets.companion('unicorn'),
+    sonarjs: presets.companion('sonarjs'),
+    functional: presets.companion('functional'),
   };
+}
+
+/** How a preset turns its entries into rule settings: the regular settings, or the strict ones. */
+type RulesOf = (
+  entries: readonly PresetEntry[],
+) => NonNullable<OopConfig['rules']>;
+
+/** The configs one plugin's rule registry and the existing-rule catalog make up. */
+class PresetBuilder {
+  readonly conflicts = turnedOff('oodour/conflicts', 'conflict');
+  readonly #plugin: RegisteredPlugin;
+  readonly #plugins: OopConfig;
+  readonly #duplicates = turnedOff('oodour/duplicates', 'duplicateOf');
+  readonly #allEntries: readonly PresetEntry[];
+
+  constructor(plugin: RegisteredPlugin) {
+    this.#plugin = plugin;
+    this.#plugins = {
+      name: 'oodour/plugins',
+      plugins: {
+        [pluginNamespace]: plugin,
+        '@typescript-eslint': tseslintPlugin,
+        '@eslint-community/eslint-comments': eslintCommentsPlugin,
+      },
+    };
+    this.#allEntries = [...ownRuleEntries(plugin), ...cueEntries()];
+  }
+
+  // A rule that needs an optional plugin goes in that plugin's companion config, since turning on a rule of an
+  // unregistered plugin throws, and a wrapper of a missing rule throws too.
+  companion(source: Companion): OopConfig[] {
+    return [
+      {
+        name: `oodour/${source}`,
+        plugins: { [pluginNamespace]: this.#plugin },
+        rules: rulesOf(
+          this.#allEntries.filter((entry) => entry.companion === source),
+        ),
+      },
+    ];
+  }
+
+  preset(
+    name: string,
+    keep: (entry: PresetEntry) => boolean,
+    rulesFor: RulesOf,
+  ): OopConfig[] {
+    const entries = this.#allEntries.filter(
+      (entry) => entry.companion === undefined && keep(entry),
+    );
+
+    return [
+      this.#plugins,
+      {
+        name,
+        rules: rulesFor(entries.filter((entry) => !entry.skipsTestFiles)),
+      },
+      {
+        name: `${name}/outside-test-files`,
+        ignores: testFileGlobs,
+        rules: rulesFor(entries.filter((entry) => entry.skipsTestFiles)),
+      },
+      this.#duplicates,
+      this.conflicts,
+    ];
+  }
 }
 
 /** A config that turns off every catalog rule whose stance has `key`. */
@@ -167,17 +180,16 @@ function turnedOff(name: string, key: 'conflict' | 'duplicateOf'): OopConfig {
   };
 }
 
-function rulesOf(
-  entries: readonly PresetEntry[],
-  strict: boolean,
-): NonNullable<OopConfig['rules']> {
-  return Object.fromEntries(
+const rulesOf: RulesOf = (entries) =>
+  Object.fromEntries(entries.map(({ id, setting }) => [id, setting]));
+
+const strictRulesOf: RulesOf = (entries) =>
+  Object.fromEntries(
     entries.map(({ id, setting, strictSetting }) => [
       id,
-      strict ? (strictSetting ?? setting) : setting,
+      strictSetting ?? setting,
     ]),
   );
-}
 
 /** A rule a preset turns on: one of this plugin's own, or a cue from the catalog. */
 interface PresetEntry {

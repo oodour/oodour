@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { FunctionSite } from './functions.ts';
+import type { FunctionSite, Position } from './functions.ts';
 import { measuredFromNodeCoverage } from './node-coverage.ts';
 
 const settle: FunctionSite = {
@@ -9,6 +9,49 @@ const settle: FunctionSite = {
   start: { line: 1, column: 7 },
   bodyStart: { line: 1, column: 37 },
   end: { line: 4, column: 1 },
+  publicMethod: false,
+};
+
+const at = (line: number, column: number): Position => ({ line, column });
+
+/** `settle` moved to start and end where the given positions are. */
+const settleFrom = (start: Position, end: Position): FunctionSite => ({
+  ...settle,
+  start,
+  end,
+});
+
+/** One line entry for each count, numbered from line 1. */
+const lineCounts = (counts: readonly number[]) =>
+  counts.map((count, index) => ({ line: index + 1, count }));
+
+/** `export const signs = (xs) => xs.map((x) => (x > 0 ? 1 : -1));` */
+const signs: FunctionSite = {
+  name: 'Arrow function',
+  complexity: 1,
+  start: at(1, 21),
+  bodyStart: at(1, 29),
+  end: at(1, 62),
+  publicMethod: false,
+};
+
+/** The arrow function `signs` passes to `map`, on the same line. */
+const signsCallback: FunctionSite = {
+  ...signs,
+  complexity: 2,
+  start: at(1, 37),
+  bodyStart: at(1, 44),
+  end: at(1, 61),
+};
+
+/** `settle` over six lines, with an arrow function `pick` on lines 2 to 4. */
+const outerOverPick = settleFrom(at(1, 7), at(6, 1));
+const pick: FunctionSite = {
+  name: 'Arrow function',
+  complexity: 1,
+  start: at(2, 15),
+  bodyStart: at(2, 21),
+  end: at(4, 3),
   publicMethod: false,
 };
 
@@ -234,83 +277,46 @@ test('a function no test called is uncovered, though its first line ran when the
 });
 
 test('the lines of a nested function count for the nested function only', () => {
-  const outer: FunctionSite = { ...settle, end: { line: 6, column: 1 } };
-  const inner: FunctionSite = {
-    name: 'Arrow function',
-    complexity: 1,
-    start: { line: 2, column: 15 },
-    bodyStart: { line: 2, column: 21 },
-    end: { line: 4, column: 3 },
-    publicMethod: false,
-  };
   const coverage = {
     functions: [
       { name: 'settle', line: 1, count: 1 },
       { name: 'pick', line: 2, count: 0 },
     ],
-    lines: [1, 0, 0, 0, 1, 1].map((count, index) => ({
-      line: index + 1,
-      count,
-    })),
+    lines: lineCounts([1, 0, 0, 0, 1, 1]),
     branches: [],
   };
 
   assert.deepEqual(
-    measuredFromNodeCoverage('src/order.ts', [outer, inner], coverage).map(
-      ({ coverage: share }) => share,
-    ),
+    measuredFromNodeCoverage(
+      'src/order.ts',
+      [outerOverPick, pick],
+      coverage,
+    ).map(({ coverage: share }) => share),
     [1, 0],
   );
 });
 
 test('a block no test ran inside a nested function is untested for the nested function only', () => {
-  const outer: FunctionSite = { ...settle, end: { line: 6, column: 1 } };
-  const inner: FunctionSite = {
-    name: 'Arrow function',
-    complexity: 2,
-    start: { line: 2, column: 15 },
-    bodyStart: { line: 2, column: 21 },
-    end: { line: 4, column: 3 },
-    publicMethod: false,
-  };
   const coverage = {
     functions: [
       { name: 'settle', line: 1, count: 1 },
       { name: 'pick', line: 2, count: 1 },
     ],
-    lines: [1, 1, 0, 1, 1, 1].map((count, index) => ({
-      line: index + 1,
-      count,
-    })),
+    lines: lineCounts([1, 1, 0, 1, 1, 1]),
     branches: [{ line: 3, count: 0 }],
   };
 
   assert.deepEqual(
-    measuredFromNodeCoverage('src/order.ts', [outer, inner], coverage).map(
-      ({ untestedBranches }) => untestedBranches,
-    ),
+    measuredFromNodeCoverage(
+      'src/order.ts',
+      [outerOverPick, { ...pick, complexity: 2 }],
+      coverage,
+    ).map(({ untestedBranches }) => untestedBranches),
     [0, 1],
   );
 });
 
 test('functions that start on one line join the entries of that line in source order', () => {
-  // export const signs = (xs) => xs.map((x) => (x > 0 ? 1 : -1));
-  const signs: FunctionSite = {
-    name: 'Arrow function',
-    complexity: 1,
-    start: { line: 1, column: 21 },
-    bodyStart: { line: 1, column: 29 },
-    end: { line: 1, column: 62 },
-    publicMethod: false,
-  };
-  const callback: FunctionSite = {
-    name: 'Arrow function',
-    complexity: 2,
-    start: { line: 1, column: 37 },
-    bodyStart: { line: 1, column: 44 },
-    end: { line: 1, column: 61 },
-    publicMethod: false,
-  };
   const coverage = {
     functions: [
       { name: 'signs', line: 1, count: 1 },
@@ -321,9 +327,11 @@ test('functions that start on one line join the entries of that line in source o
   };
 
   assert.deepEqual(
-    measuredFromNodeCoverage('src/order.ts', [callback, signs], coverage).map(
-      ({ coverage: share }) => share,
-    ),
+    measuredFromNodeCoverage(
+      'src/order.ts',
+      [signsCallback, signs],
+      coverage,
+    ).map(({ coverage: share }) => share),
     [0, 1],
   );
 });
@@ -364,29 +372,23 @@ test('a callback that starts on the first line of the function around it keeps i
   //   if (x > 0) { return 1; }
   //   return -1;
   // });
-  const signs: FunctionSite = {
-    ...settle,
-    start: { line: 1, column: 21 },
-    end: { line: 4, column: 2 },
-  };
-  const callback: FunctionSite = {
-    ...settle,
-    start: { line: 1, column: 37 },
-    end: { line: 4, column: 1 },
-  };
+  const multiLineSigns = settleFrom(at(1, 21), at(4, 2));
+  const callback = settleFrom(at(1, 37), at(4, 1));
   const coverage = {
     functions: [
       { name: 'signs', line: 1, count: 1 },
       { name: '', line: 1, count: 1 },
     ],
-    lines: [1, 1, 0, 1].map((count, index) => ({ line: index + 1, count })),
+    lines: lineCounts([1, 1, 0, 1]),
     branches: [{ line: 3, count: 0 }],
   };
 
   assert.deepEqual(
-    measuredFromNodeCoverage('src/order.ts', [signs, callback], coverage).map(
-      ({ coverage: share, untestedBranches }) => [share, untestedBranches],
-    ),
+    measuredFromNodeCoverage(
+      'src/order.ts',
+      [multiLineSigns, callback],
+      coverage,
+    ).map(({ coverage: share, untestedBranches }) => [share, untestedBranches]),
     [
       [1, 0],
       [0.75, 1],
@@ -398,29 +400,23 @@ test('an untaken block on the line a callback starts on, when it is also the fir
   // export const pick = (xs, a) => (a ? [] : xs.map((x) => {
   //   return x;
   // }));
-  const pick: FunctionSite = {
-    ...settle,
-    start: { line: 1, column: 20 },
-    end: { line: 3, column: 3 },
-  };
-  const callback: FunctionSite = {
-    ...settle,
-    start: { line: 1, column: 48 },
-    end: { line: 3, column: 1 },
-  };
+  const pickOrMap = settleFrom(at(1, 20), at(3, 3));
+  const callback = settleFrom(at(1, 48), at(3, 1));
   const coverage = {
     functions: [
       { name: 'pick', line: 1, count: 1 },
       { name: '', line: 1, count: 1 },
     ],
-    lines: [1, 1, 1].map((count, index) => ({ line: index + 1, count })),
+    lines: lineCounts([1, 1, 1]),
     branches: [{ line: 1, count: 0 }],
   };
 
   assert.deepEqual(
-    measuredFromNodeCoverage('src/order.ts', [pick, callback], coverage).map(
-      ({ untestedBranches }) => untestedBranches,
-    ),
+    measuredFromNodeCoverage(
+      'src/order.ts',
+      [pickOrMap, callback],
+      coverage,
+    ).map(({ untestedBranches }) => untestedBranches),
     [1, 1],
   );
 });
@@ -430,22 +426,14 @@ test('a block on the lines of a callback no test called counts for the function 
   //   xs.length > 0 ? xs.map((x) => {
   //     return x * 2;
   //   }) : [];
-  const doubled: FunctionSite = {
-    ...settle,
-    start: { line: 1, column: 23 },
-    end: { line: 4, column: 9 },
-  };
-  const callback: FunctionSite = {
-    ...settle,
-    start: { line: 2, column: 25 },
-    end: { line: 4, column: 3 },
-  };
+  const doubled = settleFrom(at(1, 23), at(4, 9));
+  const callback = settleFrom(at(2, 25), at(4, 3));
   const coverage = {
     functions: [
       { name: 'doubled', line: 1, count: 1 },
       { name: '', line: 2, count: 0 },
     ],
-    lines: [1, 1, 0, 1].map((count, index) => ({ line: index + 1, count })),
+    lines: lineCounts([1, 1, 0, 1]),
     branches: [{ line: 2, count: 0 }],
   };
 
@@ -465,39 +453,21 @@ test('a block on the lines of a callback no test called counts for the function 
 });
 
 test('functions that start on one line join its entries in source order, whatever starts on other lines', () => {
-  const signs: FunctionSite = {
-    name: 'Arrow function',
-    complexity: 1,
-    start: { line: 1, column: 21 },
-    bodyStart: { line: 1, column: 29 },
-    end: { line: 1, column: 62 },
-    publicMethod: false,
-  };
-  const callback: FunctionSite = {
-    ...signs,
-    complexity: 2,
-    start: { line: 1, column: 37 },
-    end: { line: 1, column: 61 },
-  };
-  const later: FunctionSite = {
-    ...settle,
-    start: { line: 3, column: 1 },
-    end: { line: 3, column: 20 },
-  };
+  const later = settleFrom(at(3, 1), at(3, 20));
   const coverage = {
     functions: [
       { name: 'signs', line: 1, count: 1 },
       { name: '', line: 1, count: 0 },
       { name: 'later', line: 3, count: 1 },
     ],
-    lines: [1, 1, 1].map((count, index) => ({ line: index + 1, count })),
+    lines: lineCounts([1, 1, 1]),
     branches: [],
   };
 
   assert.deepEqual(
     measuredFromNodeCoverage(
       'src/order.ts',
-      [callback, signs, later],
+      [signsCallback, signs, later],
       coverage,
     ).map(({ called }) => called),
     [false, true, true],

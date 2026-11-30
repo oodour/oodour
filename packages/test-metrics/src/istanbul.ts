@@ -33,60 +33,117 @@ export function measuredFromIstanbul(
   sites: readonly FunctionSite[],
   coverage: IstanbulFileCoverage,
 ): MeasuredFunction[] {
-  const statements = Object.entries(coverage.statementMap).map(
-    ([id, range]) => {
-      // Stryker disable next-line LzJsNumericLiteral: Istanbul lists a count for every statement it maps, so the fallback is never read
-      const count = coverage.s[id] ?? 0;
+  const join = new IstanbulJoin(file, sites, coverage);
 
-      return { range, ran: count > 0 };
-    },
-  );
-  const branches = Object.entries(coverage.branchMap).map(([id, { loc }]) => ({
+  return sites.flatMap((site) => join.measured(site));
+}
+
+/** A statement's stretch of source, and whether it ran. */
+interface CoveredStatement {
+  readonly range: Range;
+  readonly ran: boolean;
+}
+
+/** A branch's position, and how many of its paths no test took. */
+interface CoveredBranch {
+  readonly range: Range;
+  readonly untaken: number;
+}
+
+/** The sites of one file joined to its Istanbul coverage. */
+class IstanbulJoin {
+  readonly #file: string;
+  readonly #sites: readonly FunctionSite[];
+  readonly #coverage: IstanbulFileCoverage;
+  readonly #statements: readonly CoveredStatement[];
+  readonly #branches: readonly CoveredBranch[];
+
+  constructor(
+    file: string,
+    sites: readonly FunctionSite[],
+    coverage: IstanbulFileCoverage,
+  ) {
+    this.#file = file;
+    this.#sites = sites;
+    this.#coverage = coverage;
+    this.#statements = statementsOf(coverage);
+    this.#branches = branchesOf(coverage);
+  }
+
+  /** The site's measurement, or nothing when the coverage lists no function that starts where its body does. */
+  measured(site: FunctionSite): MeasuredFunction[] {
+    const id = functionIdAt(this.#coverage, site.bodyStart);
+
+    if (id === undefined) {
+      return [];
+    }
+
+    const { name, complexity, start, publicMethod } = site;
+    const isOwn = ownTest(site, this.#sites);
+    // Stryker disable next-line LzJsNumericLiteral: Istanbul lists a count for every function it maps, so the fallback is never read
+    const called = (this.#coverage.f[id] ?? 0) > 0;
+
+    return [
+      {
+        file: this.#file,
+        line: start.line,
+        name,
+        complexity,
+        coverage: ranShare(this.#statements.filter(isOwn), called),
+        called,
+        publicMethod,
+        untestedBranches: this.#branches
+          .filter(isOwn)
+          .reduce((sum, { untaken }) => sum + untaken, 0),
+      },
+    ];
+  }
+}
+
+function statementsOf(coverage: IstanbulFileCoverage): CoveredStatement[] {
+  return Object.entries(coverage.statementMap).map(([id, range]) => {
+    // Stryker disable next-line LzJsNumericLiteral: Istanbul lists a count for every statement it maps, so the fallback is never read
+    const count = coverage.s[id] ?? 0;
+
+    return { range, ran: count > 0 };
+  });
+}
+
+function branchesOf(coverage: IstanbulFileCoverage): CoveredBranch[] {
+  return Object.entries(coverage.branchMap).map(([id, { loc }]) => ({
     range: { start: loc.start, end: loc.start },
     // Stryker disable next-line ArrayDeclaration: the mutant's one entry is a string, which the zero filter drops as it drops none
     untaken: (coverage.b[id] ?? []).filter((count) => count === 0).length,
   }));
+}
 
-  return sites.flatMap((site) => {
-    const { name, complexity, start, bodyStart, publicMethod } = site;
-    const listed = Object.entries(coverage.fnMap).find(([, { loc }]) =>
-      samePosition(loc.start, bodyStart),
-    );
+/** The ID of the function Istanbul lists as starting where the site's body does. */
+function functionIdAt(
+  coverage: IstanbulFileCoverage,
+  bodyStart: Position,
+): string | undefined {
+  return Object.entries(coverage.fnMap).find(([, { loc }]) =>
+    samePosition(loc.start, bodyStart),
+  )?.[0];
+}
 
-    if (listed === undefined) {
-      return [];
-    }
+/** Whether something lies in the site's body but in no function nested in it: it is the site's own. */
+function ownTest(
+  site: FunctionSite,
+  sites: readonly FunctionSite[],
+): (covered: { readonly range: Range }) => boolean {
+  const nested = nestedIn(site, sites).map(bodyOf);
 
-    const [id] = listed;
-    const nested = nestedIn(site, sites).map(bodyOf);
-    const isOwn = ({ range }: { readonly range: Range }) =>
-      within(range, bodyOf(site)) &&
-      !nested.some((inner) => within(range, inner));
-    const own = statements.filter(isOwn);
-    const untestedBranches = branches
-      .filter(isOwn)
-      .reduce((sum, { untaken }) => sum + untaken, 0);
-    // Stryker disable next-line LzJsNumericLiteral: Istanbul lists a count for every function it maps, so the fallback is never read
-    const calls = coverage.f[id] ?? 0;
-    const called = calls > 0;
-    const share =
-      own.length > 0
-        ? own.filter(({ ran }) => ran).length / own.length
-        : Number(called);
+  return ({ range }) =>
+    within(range, bodyOf(site)) &&
+    !nested.some((inner) => within(range, inner));
+}
 
-    return [
-      {
-        file,
-        line: start.line,
-        name,
-        complexity,
-        coverage: share,
-        called,
-        publicMethod,
-        untestedBranches,
-      },
-    ];
-  });
+/** The share of the statements that ran; a function with no statement of its own counts as run when it was called. */
+function ranShare(own: readonly CoveredStatement[], called: boolean): number {
+  return own.length > 0
+    ? own.filter(({ ran }) => ran).length / own.length
+    : Number(called);
 }
 
 /**
@@ -127,28 +184,33 @@ function hasToJSON(value: unknown): value is { toJSON: () => unknown } {
 function isFileCoverage(value: unknown): value is IstanbulFileCoverage {
   return (
     isRecord(value) &&
-    isRecordOf(
-      value['fnMap'],
-      (entry) =>
-        isRecord(entry) &&
-        typeof entry['name'] === 'string' &&
-        isRange(entry['loc']),
-    ) &&
+    isRecordOf(value['fnMap'], isFunctionEntry) &&
     isRecordOf(value['f'], isCount) &&
     isRecordOf(value['statementMap'], isRange) &&
     isRecordOf(value['s'], isCount) &&
-    isRecordOf(
-      value['branchMap'],
-      (entry) =>
-        isRecord(entry) &&
-        isRecord(entry['loc']) &&
-        isPosition(entry['loc']['start']),
-    ) &&
-    isRecordOf(
-      value['b'],
-      (counts) => Array.isArray(counts) && counts.every(isCount),
-    )
+    isRecordOf(value['branchMap'], isBranchEntry) &&
+    isRecordOf(value['b'], isCounts)
   );
+}
+
+function isFunctionEntry(entry: unknown): boolean {
+  return (
+    isRecord(entry) &&
+    typeof entry['name'] === 'string' &&
+    isRange(entry['loc'])
+  );
+}
+
+function isBranchEntry(entry: unknown): boolean {
+  return (
+    isRecord(entry) &&
+    isRecord(entry['loc']) &&
+    isPosition(entry['loc']['start'])
+  );
+}
+
+function isCounts(counts: unknown): boolean {
+  return Array.isArray(counts) && counts.every(isCount);
 }
 
 function isRange(value: unknown): value is Range {

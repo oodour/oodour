@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { join, parse } from 'node:path';
-import { functionsIn } from './functions.ts';
+import { functionsIn, type FunctionSite } from './functions.ts';
 
 test('a file outside the folder the run started in is counted too, as a coverage run of a monorepo package reaches it', () => {
   const outside = join(parse(process.cwd()).root, 'elsewhere', 'settle.ts');
@@ -70,62 +70,64 @@ test('a source ESLint cannot parse stops the count with the file and the parse e
   );
 });
 
-test("each function's complexity is the count ESLint's complexity rule gives, with where it starts, its body starts and it ends", () => {
-  const source = [
-    'export function settle(order: Order) {',
-    '  if (order.paid) { return 0; }',
-    '  return order.total;',
-    '}',
-    'export const double = (n: number) => n * 2;',
-    'class Cart {',
-    '  total = this.items.length > 0 ? 1 : 0;',
-    '  static { if (globalThis.ready) { } }',
-    '  get size() { return 1; }',
-    '}',
-  ].join('\n');
+const cartSource = [
+  'export function settle(order: Order) {',
+  '  if (order.paid) { return 0; }',
+  '  return order.total;',
+  '}',
+  'export const double = (n: number) => n * 2;',
+  'class Cart {',
+  '  total = this.items.length > 0 ? 1 : 0;',
+  '  static { if (globalThis.ready) { } }',
+  '  get size() { return 1; }',
+  '}',
+].join('\n');
 
-  assert.deepEqual(functionsIn('cart.ts', source), [
-    {
-      name: "Function 'settle'",
-      complexity: 2,
-      start: { line: 1, column: 7 },
-      bodyStart: { line: 1, column: 37 },
-      end: { line: 4, column: 1 },
-      publicMethod: false,
-    },
-    {
-      name: "Arrow function 'double'",
-      complexity: 1,
-      start: { line: 5, column: 22 },
-      bodyStart: { line: 5, column: 37 },
-      end: { line: 5, column: 42 },
-      publicMethod: false,
-    },
-    {
-      name: 'Class field initializer',
-      complexity: 2,
-      start: { line: 7, column: 10 },
-      bodyStart: { line: 7, column: 10 },
-      end: { line: 7, column: 39 },
-      publicMethod: false,
-    },
-    {
-      name: 'Class static block',
-      complexity: 2,
-      start: { line: 8, column: 2 },
-      bodyStart: { line: 8, column: 2 },
-      end: { line: 8, column: 38 },
-      publicMethod: false,
-    },
-    {
-      name: "Getter 'size'",
-      complexity: 1,
-      start: { line: 9, column: 10 },
-      bodyStart: { line: 9, column: 13 },
-      end: { line: 9, column: 26 },
-      publicMethod: true,
-    },
-  ]);
+const cartSites: readonly FunctionSite[] = [
+  {
+    name: "Function 'settle'",
+    complexity: 2,
+    start: { line: 1, column: 7 },
+    bodyStart: { line: 1, column: 37 },
+    end: { line: 4, column: 1 },
+    publicMethod: false,
+  },
+  {
+    name: "Arrow function 'double'",
+    complexity: 1,
+    start: { line: 5, column: 22 },
+    bodyStart: { line: 5, column: 37 },
+    end: { line: 5, column: 42 },
+    publicMethod: false,
+  },
+  {
+    name: 'Class field initializer',
+    complexity: 2,
+    start: { line: 7, column: 10 },
+    bodyStart: { line: 7, column: 10 },
+    end: { line: 7, column: 39 },
+    publicMethod: false,
+  },
+  {
+    name: 'Class static block',
+    complexity: 2,
+    start: { line: 8, column: 2 },
+    bodyStart: { line: 8, column: 2 },
+    end: { line: 8, column: 38 },
+    publicMethod: false,
+  },
+  {
+    name: "Getter 'size'",
+    complexity: 1,
+    start: { line: 9, column: 10 },
+    bodyStart: { line: 9, column: 13 },
+    end: { line: 9, column: 26 },
+    publicMethod: true,
+  },
+];
+
+test("each function's complexity is the count ESLint's complexity rule gives, with where it starts, its body starts and it ends", () => {
+  assert.deepEqual(functionsIn('cart.ts', cartSource), cartSites);
 });
 
 test('a public method or accessor of a class is marked as one; private, protected and constructors are not', () => {

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { presetMessages } from '../testing/rule-messages.ts';
+import {
+  presetMessages,
+  presetMessagesParsingJsAsTypeScript,
+} from '../testing/rule-messages.ts';
 import { testRule } from '../testing/rule-testers.ts';
 import { classMethodsUseThis } from './class-methods-use-this.ts';
 
@@ -38,12 +41,11 @@ test("the rule fails on a file ESLint's own parser read, naming the parser it ne
 });
 
 test("the strict preset reports in a JavaScript file that typescript-eslint's parser reads", () => {
-  const messages = presetMessages(
+  const messages = presetMessagesParsingJsAsTypeScript(
     'strict',
     'class-methods-use-this',
     'class NoDiscount { rate() { return 0; } }',
     'discount.js',
-    ['**/*.js'],
   );
 
   assert.equal(messages.length, 1);

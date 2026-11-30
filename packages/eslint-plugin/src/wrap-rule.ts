@@ -69,29 +69,41 @@ function loadedRule(
   ruleName: string,
   load: (id: string) => unknown,
 ): unknown {
-  let plugin: unknown;
+  const plugin = loadedPlugin(packageName, load);
 
+  return hasRules(plugin) ? ownRule(plugin.rules, ruleName) : undefined;
+}
+
+/** The plugin package as loaded, or `undefined` when it is not installed. */
+function loadedPlugin(
+  packageName: string,
+  load: (id: string) => unknown,
+): unknown {
   try {
-    plugin = load(packageName);
+    return load(packageName);
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 'MODULE_NOT_FOUND'
-    ) {
+    if (isModuleNotFound(error)) {
       return undefined;
     }
 
     throw error;
   }
+}
 
-  if (typeof plugin !== 'object' || plugin === null || !('rules' in plugin)) {
-    return undefined;
-  }
+function isModuleNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'MODULE_NOT_FOUND'
+  );
+}
 
-  const { rules }: { rules: unknown } = plugin;
+function hasRules(value: unknown): value is { readonly rules: unknown } {
+  return typeof value === 'object' && value !== null && 'rules' in value;
+}
 
+function ownRule(rules: unknown, ruleName: string): unknown {
   return typeof rules === 'object' &&
     rules !== null &&
     Object.hasOwn(rules, ruleName)
@@ -201,10 +213,16 @@ function isUpstreamRule(value: unknown): value is UpstreamRule {
     'create' in value &&
     typeof value.create === 'function' &&
     'meta' in value &&
-    typeof value.meta === 'object' &&
-    value.meta !== null &&
-    'schema' in value.meta &&
-    typeof value.meta.schema === 'object' &&
-    value.meta.schema !== null
+    hasSchema(value.meta)
+  );
+}
+
+function hasSchema(meta: unknown): boolean {
+  return (
+    typeof meta === 'object' &&
+    meta !== null &&
+    'schema' in meta &&
+    typeof meta.schema === 'object' &&
+    meta.schema !== null
   );
 }

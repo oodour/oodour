@@ -136,44 +136,17 @@ describe('fallowrc.json and strict.json', () => {
   });
 
   it('reports duplicated code in source files only', (t) => {
-    const body = [
-      'export function slug(input: string): string {',
-      '  const trimmed = input.trim();',
-      '  const lowered = trimmed.toLowerCase();',
-      "  const compact = lowered.replaceAll(' ', '-');",
-      "  const again = compact.replaceAll('_', '-');",
-      "  const more = again.replaceAll('.', '-');",
-      '  return more + trimmed + lowered;',
-      '}',
-      '',
-    ].join('\n');
     const files = Object.fromEntries(
       [
         'a.ts',
         'b.ts',
         ...testFilePaths,
         ...testFilePaths.map((path) => `other/${path}`),
-      ].map((path) => [path, body]),
+      ].map((path) => [path, slugSource]),
     );
     const root = scratchProject(t, 'duplicates-', files);
-    const run = spawnSync(
-      `${fallow} dupes --root "${root}" --config "${join(root, consumerConfig(root, 'fallowrc.json', files))}" --no-cache --format json --quiet`,
-      { cwd: root, encoding: 'utf8', env: fallowEnv, shell: true },
-    );
-    const report: unknown = JSON.parse(run.stdout);
-    assert.ok(
-      isRecord(report) && Array.isArray(report['clone_groups']),
-      `no clone groups in: ${run.stdout}${run.stderr}`,
-    );
 
-    const instances = report['clone_groups']
-      .filter(isRecord)
-      .flatMap((group) =>
-        Array.isArray(group['instances'])
-          ? group['instances'].filter(isRecord)
-          : [],
-      )
-      .map((instance) => instance['file']);
+    const instances = duplicateInstanceFiles(root, files);
 
     assert.deepEqual(instances, ['a.ts', 'b.ts']);
   });
@@ -207,6 +180,43 @@ describe('fallowrc.json and strict.json', () => {
     assert.deepEqual(stated, presets.map(presetValues));
   });
 });
+
+const slugSource = [
+  'export function slug(input: string): string {',
+  '  const trimmed = input.trim();',
+  '  const lowered = trimmed.toLowerCase();',
+  "  const compact = lowered.replaceAll(' ', '-');",
+  "  const again = compact.replaceAll('_', '-');",
+  "  const more = again.replaceAll('.', '-');",
+  '  return more + trimmed + lowered;',
+  '}',
+  '',
+].join('\n');
+
+/** The files of every clone instance that Fallow's `dupes` finds in the scratch project, with the consumer config. */
+function duplicateInstanceFiles(
+  root: string,
+  files: Readonly<Record<string, string>>,
+): unknown[] {
+  const run = spawnSync(
+    `${fallow} dupes --root "${root}" --config "${join(root, consumerConfig(root, 'fallowrc.json', files))}" --no-cache --format json --quiet`,
+    { cwd: root, encoding: 'utf8', env: fallowEnv, shell: true },
+  );
+  const report: unknown = JSON.parse(run.stdout);
+  assert.ok(
+    isRecord(report) && Array.isArray(report['clone_groups']),
+    `no clone groups in: ${run.stdout}${run.stderr}`,
+  );
+
+  return report['clone_groups']
+    .filter(isRecord)
+    .flatMap((group) =>
+      Array.isArray(group['instances'])
+        ? group['instances'].filter(isRecord)
+        : [],
+    )
+    .map((instance) => instance['file']);
+}
 
 function scratchProject(
   t: { after: (fn: () => void) => void },

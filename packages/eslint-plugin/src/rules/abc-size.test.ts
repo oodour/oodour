@@ -31,18 +31,22 @@ test('abc-size reports with a message that names the smell, the counts and the c
 /** A case reported at limit 0, so its message shows the counts of the one function in `body`. */
 const scored = (
   body: string,
-  [a, b, c]: readonly [number, number, number],
+  counts: readonly [number, number, number],
   size: string,
-) => ({
-  code: `function f(p, q) { ${body} }`,
-  options: [{ max: 0 }] satisfies [{ max: number }],
-  errors: [
-    {
-      messageId: 'found' as const,
-      data: { name: "function 'f'", size, a, b, c, max: 0 },
-    },
-  ],
-});
+) => {
+  const [a, b, c] = counts;
+
+  return {
+    code: `function f(p, q) { ${body} }`,
+    options: [{ max: 0 }] satisfies [{ max: number }],
+    errors: [
+      {
+        messageId: 'found' as const,
+        data: { name: "function 'f'", size, a, b, c, max: 0 },
+      },
+    ],
+  };
+};
 
 const calls = (count: number): string =>
   `function f() { ${'g();'.repeat(count)} }`;

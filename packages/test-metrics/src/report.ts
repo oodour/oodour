@@ -21,13 +21,14 @@ export interface TestMetricsOptions {
 /** The report lines for the measured functions, and whether the run fails. */
 export function testMetricsReport(
   functions: readonly MeasuredFunction[],
-  {
+  options: TestMetricsOptions = {},
+): TestMetricsReport {
+  const {
     limit = 30,
     crap = true,
     uncalledPublicMethods = true,
     untestedBranches: branches = true,
-  }: TestMetricsOptions = {},
-): TestMetricsReport {
+  } = options;
   const reports = functions.map((measured) => {
     const { publicMethod, called, untestedBranches } = measured;
     const score = crapScore(measured);

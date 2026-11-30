@@ -23,44 +23,46 @@ const testRun = [
 /** Where `classify` starts and ends in the fixture's `src/order.ts`. */
 const classifyLines = { first: 13, last: 23 };
 
+/** The totals of the fixture when no test called `classify`, its one listed function. */
+const uncalledTotals = {
+  totalLineCount: 0,
+  totalBranchCount: 0,
+  totalFunctionCount: 1,
+  coveredLineCount: 0,
+  coveredBranchCount: 0,
+  coveredFunctionCount: 0,
+  coveredLinePercent: 0,
+  coveredBranchPercent: 0,
+  coveredFunctionPercent: 0,
+};
+
+/** One line entry for each line of `classify`, none of which ran. */
+function uncalledClassifyLines(): { line: number; count: number }[] {
+  return Array.from(
+    { length: classifyLines.last - classifyLines.first + 1 },
+    (_, index) => ({ line: classifyLines.first + index, count: 0 }),
+  );
+}
+
 /** The coverage of the fixture when no test called `classify`, its one listed function. */
 function uncalledClassify(): TestEvent {
-  const path = join(fixture, 'src', 'order.ts');
-  const totals = {
-    totalLineCount: 0,
-    totalBranchCount: 0,
-    totalFunctionCount: 1,
-    coveredLineCount: 0,
-    coveredBranchCount: 0,
-    coveredFunctionCount: 0,
-    coveredLinePercent: 0,
-    coveredBranchPercent: 0,
-    coveredFunctionPercent: 0,
-  };
-
   return {
     type: 'test:coverage',
     data: {
       nesting: 0,
       summary: {
         workingDirectory: fixture,
-        totals,
+        totals: uncalledTotals,
         thresholds: { line: 0, branch: 0, function: 0 },
         files: [
           {
-            path,
-            ...totals,
+            path: join(fixture, 'src', 'order.ts'),
+            ...uncalledTotals,
             functions: [
               { name: 'classify', line: classifyLines.first, count: 0 },
             ],
             branches: [],
-            lines: Array.from(
-              { length: classifyLines.last - classifyLines.first + 1 },
-              (_, index) => ({
-                line: classifyLines.first + index,
-                count: 0,
-              }),
-            ),
+            lines: uncalledClassifyLines(),
           },
         ],
       },

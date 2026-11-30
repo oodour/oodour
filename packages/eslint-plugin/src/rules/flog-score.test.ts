@@ -32,19 +32,23 @@ test('flog-score reports with a message that names the smell, the weighted count
 const scored = (
   name: string,
   body: string,
-  [a, b, c]: readonly [string, string, string],
+  counts: readonly [string, string, string],
   score: string,
-) => ({
-  name,
-  code: `function f(p, q) { ${body} }`,
-  options: [{ max: 0 }] satisfies [{ max: number }],
-  errors: [
-    {
-      messageId: 'found' as const,
-      data: { name: "function 'f'", score, a, b, c, max: 0 },
-    },
-  ],
-});
+) => {
+  const [a, b, c] = counts;
+
+  return {
+    name,
+    code: `function f(p, q) { ${body} }`,
+    options: [{ max: 0 }] satisfies [{ max: number }],
+    errors: [
+      {
+        messageId: 'found' as const,
+        data: { name: "function 'f'", score, a, b, c, max: 0 },
+      },
+    ],
+  };
+};
 
 testRule(flogScore, {
   valid: [`function f() { ${'g();'.repeat(25)} }`],
