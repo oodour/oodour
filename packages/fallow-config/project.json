@@ -13,10 +13,16 @@
       "inputs": ["default", "eslintConfig", { "externalDependencies": ["@types/node", "ajv"] }]
     },
     "test": {
-      "command": "node --test \"packages/fallow-config/src/**/*.test.ts\"",
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('dist/coverage/v8/fallow-config', { recursive: true, force: true })\"",
+          "node --test \"packages/fallow-config/src/**/*.test.ts\""
+        ],
+        "parallel": false
+      },
       "cache": true,
-      "inputs": ["default", { "externalDependencies": ["ajv"] }, { "runtime": "node --version" }],
-      "outputs": []
+      "inputs": ["default", { "externalDependencies": ["ajv"] }, { "runtime": "node --version" }]
     },
     "pack": {
       "executor": "nx:run-commands",

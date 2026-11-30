@@ -30,6 +30,7 @@
     "eslint-plugin-functional": "10.0.1",
     "eslint-plugin-sonarjs": "4.2.2",
     "eslint-plugin-unicorn": "80.0.0",
+    "fallow": "3.43.2",
     "ignore": "7.0.14",
     "jiti": "2.6.1",
     "nx": "24.0.6",

@@ -175,14 +175,21 @@ export function scriptTargets(
     typecheck: { command: `tsc -p ${scripts}/tsconfig.json` },
     lint: { command: `eslint ${scripts}` },
     test: {
-      command: `node --test "${scripts}/*.test.ts"`,
+      executor: 'nx:run-commands',
+      options: {
+        // The tests' V8 coverage goes to the folder nx.json's test defaults name; Node.js adds files to it, never clears it.
+        commands: [
+          `node -e "require('node:fs').rmSync('dist/coverage/v8/{projectName}', { recursive: true, force: true })"`,
+          `node --test "${scripts}/*.test.ts"`,
+        ],
+        parallel: false,
+      },
       cache: true,
       inputs: [
         ...files,
         { externalDependencies: [...dependencies] },
         { runtime: 'node --version' },
       ],
-      outputs: [],
     },
   };
 }

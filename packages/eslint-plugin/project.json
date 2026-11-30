@@ -31,7 +31,14 @@
       "inputs": ["default", "^default", "eslintConfig", "ruleDependencies", { "externalDependencies": ["@types/node"] }]
     },
     "test": {
-      "command": "node --conditions=@oodour/source --test \"packages/eslint-plugin/src/**/*.test.ts\"",
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('dist/coverage/v8/eslint-plugin', { recursive: true, force: true })\"",
+          "node --conditions=@oodour/source --test \"packages/eslint-plugin/src/**/*.test.ts\""
+        ],
+        "parallel": false
+      },
       "cache": true,
       "inputs": [
         "default",
@@ -39,8 +46,7 @@
         "{workspaceRoot}/plugins/oodour/references/*.md",
         "ruleDependencies",
         { "runtime": "node --version" }
-      ],
-      "outputs": []
+      ]
     },
     "build": {
       "executor": "nx:run-commands",

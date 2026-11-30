@@ -15,6 +15,12 @@
       "outputs": [],
       "inputs": ["default", "eslintConfig"]
     },
+    "test": {
+      "options": {
+        "env": { "NODE_V8_COVERAGE": "dist/coverage/v8/{projectName}" }
+      },
+      "outputs": ["{workspaceRoot}/dist/coverage/v8/{projectName}"]
+    },
     "typecheck": {
       "cache": true,
       "inputs": ["default", { "externalDependencies": ["typescript", "@types/node"] }],

@@ -244,7 +244,7 @@ test('an eval case folder that does not exist is left out of the overlap check',
   );
 });
 
-test("a plugin's scripts are type-checked, linted and tested, the tests cached on the scripts, the packages and the Node.js version", () => {
+test("a plugin's scripts are type-checked, linted and tested, the tests cached on the scripts, the packages and the Node.js version, after emptying the project's coverage folder", () => {
   const targets = scriptTargets('plugins/demo/scripts', [
     'eslint',
     'typescript',
@@ -259,17 +259,20 @@ test("a plugin's scripts are type-checked, linted and tested, the tests cached o
     command: 'tsc -p plugins/demo/scripts/tsconfig.json',
   });
   assert.equal(targets['lint']?.command, 'eslint plugins/demo/scripts');
-  assert.equal(
-    targets['test']?.command,
-    'node --test "plugins/demo/scripts/*.test.ts"',
-  );
+  assert.deepEqual(targets['test']?.options, {
+    commands: [
+      `node -e "require('node:fs').rmSync('dist/coverage/v8/{projectName}', { recursive: true, force: true })"`,
+      'node --test "plugins/demo/scripts/*.test.ts"',
+    ],
+    parallel: false,
+  });
   assert.equal(targets['test'].cache, true);
   assert.deepEqual(targets['test'].inputs, [
     ...files,
     { externalDependencies: ['eslint', 'typescript'] },
     { runtime: 'node --version' },
   ]);
-  assert.deepEqual(targets['test'].outputs, []);
+  assert.equal(targets['test'].outputs, undefined);
 });
 
 async function targetsOf(files: Readonly<Record<string, string>>) {

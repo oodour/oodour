@@ -28,10 +28,16 @@
       "inputs": ["default", "^default", "eslintConfig", "cliDependencies"]
     },
     "test": {
-      "command": "node --conditions=@oodour/source --test \"packages/cli/src/*.test.ts\"",
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('dist/coverage/v8/cli', { recursive: true, force: true })\"",
+          "node --conditions=@oodour/source --test \"packages/cli/src/*.test.ts\""
+        ],
+        "parallel": false
+      },
       "cache": true,
-      "inputs": ["default", "^default", "cliDependencies", { "runtime": "node --version" }],
-      "outputs": []
+      "inputs": ["default", "^default", "cliDependencies", { "runtime": "node --version" }]
     },
     "build": {
       "executor": "nx:run-commands",

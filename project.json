@@ -50,12 +50,39 @@
       ]
     },
     "test": {
-      "command": "node --test \"*.test.ts\" \".claude/hooks/*.test.ts\" \"tools/*.test.ts\" \"tools/evals/*.test.ts\" \"tools/nx/*.test.ts\" \".claude/mods/oracle-scrub/.node-test/*.test.ts\" \".claude/mods/oracle-guard/.node-test/*.test.ts\"",
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('dist/coverage/v8/tooling', { recursive: true, force: true })\"",
+          "node --test \"*.test.ts\" \".claude/hooks/*.test.ts\" \"tools/*.test.ts\" \"tools/evals/*.test.ts\" \"tools/nx/*.test.ts\" \".claude/mods/oracle-scrub/.node-test/*.test.ts\" \".claude/mods/oracle-guard/.node-test/*.test.ts\""
+        ],
+        "parallel": false
+      },
       "configurations": {
         "ci": {
-          "env": { "NODE_OPTIONS": "--test-skip-pattern=\"the real store\"" }
+          "env": {
+            "NODE_OPTIONS": "--test-skip-pattern=\"the real store\"",
+            "NODE_V8_COVERAGE": "dist/coverage/v8/tooling"
+          }
         }
       },
+      "cache": false
+    },
+    "health": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node tools/flatten-coverage.ts dist/coverage/v8 dist/coverage/all",
+          "fallow health --coverage dist/coverage/all --baseline .fallow/health-baseline.json --baseline-mode identity"
+        ],
+        "parallel": false
+      },
+      "dependsOn": [
+        {
+          "projects": ["core", "cli", "eslint-plugin", "fallow-config", "test-metrics", "oodour", "tooling"],
+          "target": "test"
+        }
+      ],
       "cache": false
     },
     "test-mods": {

@@ -28,7 +28,14 @@
       "inputs": ["default", "eslintConfig", "coreDependencies"]
     },
     "test": {
-      "command": "node --test \"packages/core/src/**/*.test.ts\"",
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node -e \"require('node:fs').rmSync('dist/coverage/v8/core', { recursive: true, force: true })\"",
+          "node --test \"packages/core/src/**/*.test.ts\""
+        ],
+        "parallel": false
+      },
       "cache": true,
       "inputs": [
         "default",
@@ -37,8 +44,7 @@
         "coreDependencies",
         { "externalDependencies": ["eslint", "@typescript-eslint/parser"] },
         { "runtime": "node --version" }
-      ],
-      "outputs": []
+      ]
     },
     "build": {
       "executor": "nx:run-commands",
