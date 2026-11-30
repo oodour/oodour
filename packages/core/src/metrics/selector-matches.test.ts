@@ -17,7 +17,43 @@ function matches(
     .map((node) => text.slice(...node.range));
 }
 
+/** `let a;` moved into a node of a type typescript-estree does not know, under the key `inner`, with the given keys. */
+function wrappedMatches(
+  visitorKeys: Readonly<Record<string, readonly string[]>> | undefined,
+): number {
+  const metric = defineSelectorMetric('test-selectors', [
+    'Wrapper > VariableDeclaration',
+  ]);
+  const source = parseSource('let a;', 'file.ts');
+
+  assert.ok(!('parseError' in source));
+
+  const [statement] = source.ast.body;
+  const wrapper = { type: 'Wrapper', inner: statement, parent: source.ast };
+
+  Reflect.set(statement ?? {}, 'parent', wrapper);
+  Reflect.set(source.ast.body, 0, wrapper);
+
+  return measure(
+    visitorKeys === undefined ? source : { ...source, visitorKeys },
+    [metric],
+  )
+    .of(metric)
+    .flatMap(({ value }) => value).length;
+}
+
 describe('defineSelectorMetric', () => {
+  it("searches a node type of the parser's own by the source's visitor keys, else by its own keys", () => {
+    assert.deepEqual(
+      [
+        wrappedMatches({ Wrapper: ['inner'] }),
+        wrappedMatches({ Wrapper: [] }),
+        wrappedMatches(undefined),
+      ],
+      [1, 0, 1],
+    );
+  });
+
   it('finds the nodes each selector matches, selector by selector, a node two of them match twice', () => {
     assert.deepEqual(
       matches(

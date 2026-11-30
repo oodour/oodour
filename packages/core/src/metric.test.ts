@@ -19,6 +19,39 @@ function sourceOf(text: string): Source {
   return source;
 }
 
+/**
+ * The parsed text with its first statement moved into a node of a type typescript-estree does not know, under the
+ * key `inner`, as a custom parser's template node would hold script.
+ */
+function withCustomWrapper(text: string, hidden = false): Source {
+  const source = sourceOf(text);
+  const [statement] = source.ast.body;
+
+  if (statement === undefined) {
+    throw new Error('The text has no statement.');
+  }
+
+  const wrapper = {
+    type: 'Wrapper',
+    inner: statement,
+    parent: source.ast,
+    range: statement.range,
+    loc: statement.loc,
+    ...(hidden
+      ? {
+          _cached: statement,
+          leadingComments: [statement],
+          trailingComments: [statement],
+        }
+      : {}),
+  };
+
+  Reflect.set(statement, 'parent', wrapper);
+  Reflect.set(source.ast.body, 0, wrapper);
+
+  return source;
+}
+
 /** Records, per function, every node it enters and leaves, with the slot each fills. */
 const trace = defineMetric({
   name: 'trace',
@@ -174,6 +207,34 @@ describe('measure', () => {
       [2],
     );
     assert.equal(measured.of(trace).length, 1);
+  });
+
+  it("walks a node type of the parser's own by the visitor keys the source brings, as ESLint does", () => {
+    const source = withCustomWrapper('function f(a) { return a ?? 1; }');
+    const keyed = { ...source, visitorKeys: { Wrapper: ['inner'] } };
+
+    assert.deepEqual(
+      [
+        measure(keyed, [complexity])
+          .of(complexity)
+          .map(({ value }) => value),
+        measure({ ...source, visitorKeys: { Wrapper: [] } }, [complexity]).of(
+          complexity,
+        ).length,
+      ],
+      [[2], 0],
+    );
+  });
+
+  it('walks a node type no visitor keys name by its own keys, but its parent, its comments and those starting with _, as ESLint does', () => {
+    assert.deepEqual(
+      measure(withCustomWrapper('function f(a) { return a ?? 1; }', true), [
+        complexity,
+      ])
+        .of(complexity)
+        .map(({ value }) => value),
+      [2],
+    );
   });
 
   it('refuses to read a metric the walk did not measure', () => {

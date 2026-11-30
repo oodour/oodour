@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/typescript-estree';
-import { visitorKeys } from '@typescript-eslint/visitor-keys';
 import esquery from 'esquery';
+import { childKeysOf } from '../children.ts';
 import { defineMetric, type Metric } from '../metric.ts';
 
 type EstreeNode = Parameters<typeof esquery.match>[0];
@@ -32,18 +32,18 @@ export function defineSelectorMetric(
     needs: 'syntax',
     units: ['file'],
     open: () => undefined,
-    close: (_state, { node }): readonly TSESTree.Node[] | undefined => {
+    close: (_state, { node }, source): readonly TSESTree.Node[] | undefined => {
       if (!isEstreeNode(node)) {
         return undefined;
       }
 
-      // Stryker disable ObjectLiteral: without the keys esquery iterates each node's own keys and reaches the same nodes
+      const childKeys = (child: unknown): string[] =>
+        isTreeNode(child) ? [...childKeysOf(child, source)] : [];
       const matches = parsed.flatMap((selector) =>
         esquery
-          .match(node, selector, { visitorKeys: keys })
+          .match(node, selector, { fallback: childKeys })
           .flatMap((match: unknown) => (isTreeNode(match) ? [match] : [])),
       );
-      // Stryker restore ObjectLiteral
 
       return matches.length > 0 ? matches : undefined;
     },
@@ -51,25 +51,13 @@ export function defineSelectorMetric(
 }
 
 // esquery's types describe ESTree nodes and typescript-estree's describe its superset; at run time both are the same
-// objects, which esquery reads only by their `type` and the visitor keys.
+// objects, which esquery reads only by their `type` and their child keys.
 function isEstreeNode(value: object): value is EstreeNode {
-  // Stryker disable ConditionalExpression: true for every node of a parsed tree, the check only carries the type across; `false` matches nothing, which every test kills
-  return (
-    'type' in value &&
-    typeof value.type === 'string' &&
-    Object.hasOwn(keys, value.type)
-  );
+  // Stryker disable next-line ConditionalExpression: true for every node of a parsed tree, the check only carries the type across; `false` matches nothing, which every test kills
+  return 'type' in value && typeof value.type === 'string';
 }
 
-// Stryker restore ConditionalExpression
 function isTreeNode(value: unknown): value is TSESTree.Node {
-  // Stryker disable next-line ConditionalExpression: true for every match esquery returns; the check carries the type across
+  // Stryker disable next-line ConditionalExpression: true for every node esquery hands over; the check carries the type across
   return typeof value === 'object' && value !== null && isEstreeNode(value);
 }
-
-/** The visitor keys of every node type, without the entries the map's type allows to be missing. */
-const keys = Object.fromEntries(
-  Object.entries(visitorKeys).flatMap(([type, nodeKeys]) =>
-    nodeKeys === undefined ? [] : [[type, nodeKeys] as const],
-  ),
-);

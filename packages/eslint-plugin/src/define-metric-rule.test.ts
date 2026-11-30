@@ -77,6 +77,57 @@ test('two metric rules on one file each report their own metric', () => {
   ]);
 });
 
+/**
+ * typescript-eslint's parser, with the file's first statement moved into a `Wrapper` node, as a template parser holds
+ * script. Its visitor keys name `inner` only; `shadow` holds a function that is not part of the file's code.
+ */
+const wrappingParser = {
+  parseForESLint(
+    code: string,
+    options: Parameters<typeof parser.parseForESLint>[1],
+  ) {
+    const result = parser.parseForESLint(code, options);
+    const [statement] = result.ast.body;
+    const shadow = parser.parseForESLint(
+      'function g(b) { return b ?? 2; }',
+      options,
+    ).ast.body[0];
+    const wrapper = {
+      type: 'Wrapper',
+      inner: statement,
+      shadow,
+      parent: result.ast,
+      range: statement?.range,
+      loc: statement?.loc,
+    };
+
+    Reflect.set(statement ?? {}, 'parent', wrapper);
+    Reflect.set(result.ast.body, 0, wrapper);
+
+    return {
+      ...result,
+      visitorKeys: { ...result.visitorKeys, Wrapper: ['inner'] },
+    };
+  },
+};
+
+test("a metric rule walks a parser's own node types by the parser's visitor keys", () => {
+  const messages = new Linter()
+    .verify('function f(a) { return a ?? 1; }', [
+      {
+        files: ['**'],
+        languageOptions: { parser: wrappingParser },
+        plugins: { m: metricRules },
+        rules: { 'm/paths': 'error' },
+      },
+    ])
+    .map(
+      ({ line, message }) => `${String(line)} ${message.split(' No')[0] ?? ''}`,
+    );
+
+  assert.deepEqual(messages, ['1 2']);
+});
+
 test('two metric rules on one file share one walk', () => {
   const visits: string[] = [];
   const tracing = (label: string): Metric<number> =>

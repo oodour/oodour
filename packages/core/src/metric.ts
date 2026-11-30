@@ -1,5 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/typescript-estree';
-import { visitorKeys } from '@typescript-eslint/visitor-keys';
+import { childKeysOf, isNode } from './children.ts';
 import { isTyped, type Source, type TypedSource } from './source.ts';
 import { type Position, type Unit, type UnitKind, unitsAt } from './units.ts';
 
@@ -220,7 +220,7 @@ export function measure(
   const thisWalk = {};
   const runs = metrics.map((metric) => metric[start](source, thisWalk));
 
-  walk(source.ast, { parent: undefined, key: undefined }, runs);
+  walk(source.ast, { parent: undefined, key: undefined }, runs, source);
 
   return {
     of<TValue, TKind extends UnitKind>(metric: Metric<TValue, TKind>) {
@@ -241,6 +241,7 @@ function walk(
   node: TSESTree.Node,
   at: Position,
   runs: readonly Run<unknown, UnitKind>[],
+  source: Source,
 ): void {
   const units = unitsAt(node, at);
 
@@ -254,7 +255,7 @@ function walk(
     run.enter(node, at);
   }
 
-  walkChildren(node, runs);
+  walkChildren(node, runs, source);
 
   for (const run of runs) {
     run.leave(node, at);
@@ -270,20 +271,15 @@ function walk(
 function walkChildren(
   node: TSESTree.Node,
   runs: readonly Run<unknown, UnitKind>[],
+  source: Source,
 ): void {
-  // Stryker disable next-line ArrayDeclaration: a key no node has yields no children, so a seeded fallback walks nothing
-  for (const key of visitorKeys[node.type] ?? []) {
+  for (const key of childKeysOf(node, source)) {
     const child: unknown = Reflect.get(node, key);
 
     for (const item of Array.isArray(child) ? child : [child]) {
       if (isNode(item)) {
-        walk(item, { parent: node, key }, runs);
+        walk(item, { parent: node, key }, runs, source);
       }
     }
   }
-}
-
-/** A child under a visitor key is a node, `null`, or (in a sparse array pattern) a hole. */
-function isNode(value: unknown): value is TSESTree.Node {
-  return typeof value === 'object' && value !== null && 'type' in value;
 }

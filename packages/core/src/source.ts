@@ -10,6 +10,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
 import type ts from 'typescript';
+import type { VisitorKeys } from './children.ts';
 
 /** One parsed file. Every metric reads from this; none parses again. */
 export interface Source {
@@ -20,6 +21,8 @@ export interface Source {
   readonly ast: TSESTree.Program;
   /** The scope analysis of a caller that already has one, such as ESLint's; `scopesOf` builds it otherwise. */
   readonly scopes?: ScopeManager;
+  /** The parser's visitor keys, such as ESLint's `sourceCode.visitorKeys`, for node types typescript-eslint does not know. */
+  readonly visitorKeys?: VisitorKeys;
 }
 
 /** A source whose caller type-checked the file, such as ESLint's typed linting. Only this kind feeds a metric that needs types. */

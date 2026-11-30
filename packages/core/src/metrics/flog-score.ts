@@ -2,7 +2,7 @@ import {
   AST_NODE_TYPES as T,
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
-import { visitorKeys } from '@typescript-eslint/visitor-keys';
+import { childrenOf, isNode } from '../children.ts';
 import { type FunctionNode, isCallArgument, isFunction } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
 import { isTypeOnly } from '../type-only.ts';
@@ -35,13 +35,13 @@ export const flogScore = defineMetric({
   needs: 'syntax',
   units: ['function'],
   reach: 'every',
-  open: ({ node }): Tally => ({
+  open: ({ node }, source): Tally => ({
     a: 0,
     b: 0,
     c: 0,
-    multipliers: new Map(childrenOf(node).map((child) => [child, 1])),
+    multipliers: new Map(childrenOf(node, source).map((child) => [child, 1])),
   }),
-  enter(node, tally) {
+  enter(node, tally, _at, source) {
     const multiplier = tally.multipliers.get(node);
 
     if (multiplier === undefined) {
@@ -54,7 +54,7 @@ export const flogScore = defineMetric({
     tally.c += c * multiplier;
 
     for (const [child, deeper] of parts ??
-      childrenOf(node).map((child): Part => [child, 0])) {
+      childrenOf(node, source).map((child): Part => [child, 0])) {
       if (isNode(child)) {
         tally.multipliers.set(child, multiplier + deeper);
       }
@@ -70,18 +70,6 @@ interface Tally {
   b: number;
   c: number;
   readonly multipliers: Map<TSESTree.Node, number>;
-}
-
-const isNode = (value: unknown): value is TSESTree.Node =>
-  typeof value === 'object' && value !== null && 'type' in value;
-
-function childrenOf(node: TSESTree.Node): TSESTree.Node[] {
-  // Stryker disable next-line ArrayDeclaration: a key no node has yields no children, so a seeded fallback walks nothing
-  return (visitorKeys[node.type] ?? []).flatMap((key) => {
-    const value: unknown = Reflect.get(node, key);
-
-    return [value].flat().filter(isNode);
-  });
 }
 
 /** A function passed straight to a call or `new`, which is scored into the function around it. */

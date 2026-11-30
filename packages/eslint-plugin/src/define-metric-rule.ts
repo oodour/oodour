@@ -86,6 +86,7 @@ export function defineMetricRule<
             file: context.filename,
             text: sourceCode.text,
             ast: sourceCode.ast,
+            visitorKeys: sourceCode.visitorKeys,
             ...(scopeManager === null ? {} : { scopes: scopeManager }),
           };
 
