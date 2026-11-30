@@ -222,10 +222,15 @@ export function renderHotspots(
   measured: Measured,
   ranked: Ranked,
 ): string {
+  const period =
+    typeof measured.history === 'string'
+      ? 'no commits counted'
+      : `commits since ${since}`;
+
   return [
-    `Hot spots in ${scope}: ${String(measured.files.length)} production files, commits since ${since}.`,
+    `Hot spots in ${scope}: ${String(measured.files.length)} production files, ${period}.`,
     `History: ${historyLine(measured.history)}`,
-    thresholdsLine(ranked.thresholds),
+    thresholdsLine(ranked.thresholds, measured.history),
     ...ignoredLines(measured),
     ...leftOutLines(measured),
     '',
@@ -236,15 +241,18 @@ export function renderHotspots(
   ].join('\n');
 }
 
-function thresholdsLine({
-  commits,
-  complexity,
-  dependents,
-}: Thresholds): string {
+function thresholdsLine(
+  { commits, complexity, dependents }: Thresholds,
+  history: Measured['history'],
+): string {
   const percentile = `the ${String(policy.percentile)}th percentile`;
+  const often =
+    typeof history === 'string'
+      ? ''
+      : `often changed at ${String(commits)} commits or more (${percentile}, at least ${String(policy.leastCommits)}); `;
 
   return (
-    `Thresholds: often changed at ${String(commits)} commits or more (${percentile}, at least ${String(policy.leastCommits)}); ` +
+    `Thresholds: ${often}` +
     `complex at a largest function of ${String(complexity)} or more (${percentile}, at least ${String(policy.leastComplexity)}); ` +
     `many dependents at ${String(dependents)} production files or more ` +
     `(one in ${String(policy.dependentsShare)}, at least ${String(policy.leastDependents)}).`
@@ -268,13 +276,23 @@ function leftOutLines(measured: Measured): string[] {
   ];
 }
 
+// Without counted history no file is known to be seldom changed, only complex.
+const quadrantWithoutHistory: Readonly<Record<Quadrant, string>> = {
+  'changed and complex': 'changed and complex',
+  'depended on': 'depended on',
+  'complex, seldom changed': 'complex',
+  simple: 'simple',
+};
+
 function tableRow(
   row: Ranked['rows'][number],
   history: Measured['history'],
 ): string {
+  const counted = typeof history !== 'string';
+
   return [
     row.file,
-    typeof history === 'string' ? '-' : row.commits,
+    counted ? row.commits : '-',
     `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
     row.largest
       ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
@@ -283,7 +301,7 @@ function tableRow(
     row.concreteClassesNamed.length > 0
       ? row.concreteClassesNamed.join(', ')
       : 'none',
-    row.quadrant,
+    counted ? row.quadrant : quadrantWithoutHistory[row.quadrant],
   ].join(' | ');
 }
 

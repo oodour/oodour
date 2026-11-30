@@ -278,6 +278,37 @@ test('the report states the period, the history, the thresholds and what was lef
   );
 });
 
+test('without counted history the report names no period, no commit threshold and no seldom-changed file', () => {
+  const files = [
+    measures('src/store.ts', {
+      largest: { name: "Method 'get'", line: 2, complexity: 7 },
+    }),
+  ];
+  const measured = {
+    files,
+    history: 'untrusted' as const,
+    reexportsOnly: [],
+    parseErrors: [],
+    skipped: [],
+    ignored: undefined,
+  };
+
+  assert.equal(
+    renderHotspots('src', '12 months ago', measured, rankHotSpots(files, 30)),
+    [
+      'Hot spots in src: 1 production files, no commits counted.',
+      'History: a repository not trusted with --trusted-repository, so no commit counts, and no file counts as often changed.',
+      'Thresholds: complex at a largest function of 7 or more (the 75th percentile, at least 5); ' +
+        'many dependents at 2 production files or more (one in 10, at least 2).',
+      '',
+      '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
+      '| --- | ---: | --- | --- | --- | --- | --- |',
+      "| src/store.ts | - | 0, 0 | Method 'get', line 2: 7 | no | none | complex |",
+      '',
+    ].join('\n'),
+  );
+});
+
 test('the report adds a left-out line only for a list with entries, and names a single entry', () => {
   const aboveTable = (
     lists: Pick<Measured, 'reexportsOnly' | 'parseErrors'>,

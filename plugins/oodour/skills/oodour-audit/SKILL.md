@@ -119,6 +119,8 @@ Then weigh the table:
     that many files depend on is the healthy case, not a finding;
   - complex, seldom changed: usually leave it. Ugly code that nothing depends on, that depends on nothing, and that
     hides behind one message costs nothing until it has to change;
+  - complex: shown in place of complex, seldom changed when no commits were counted. How often it changes is unknown,
+    so judge it by its dependents and its code, and say in the report that history was not read;
   - simple: skip.
 
 ## 3. Judge the hot spots

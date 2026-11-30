@@ -86,7 +86,7 @@ test('a repository not trusted gets no commit counts, and its history line says 
   assert.equal(status, 0);
   assert.match(
     stdout,
-    /^Hot spots in .+: 1 production files, commits since 12 months ago\.\n/,
+    /^Hot spots in .+: 1 production files, no commits counted\.\n/,
   );
   assert.match(
     stdout,
