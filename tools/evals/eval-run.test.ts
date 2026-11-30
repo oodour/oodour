@@ -214,6 +214,30 @@ test('setup refuses a scaffold that writes .claude/settings.json into the workin
   }, /wrote .*\.claude\/settings\.json/);
 });
 
+test('setup keeps a scaffold that writes a .claude folder without settings.json', () => {
+  const root = temp();
+  const plan = planRuns(
+    `${root}/iteration-1`,
+    iteration,
+    ['demeter-chain'],
+    `${root}/work`,
+  );
+
+  setup(
+    `${root}/iteration-1`,
+    [{ ...evalCase, scaffold: 's.sh' }],
+    plan,
+    (_script, cwd) => {
+      mkdirSync(`${cwd}/.claude/skills`, { recursive: true });
+    },
+  );
+
+  assert.equal(
+    plan.every(({ workCopy }) => existsSync(`${workCopy}/.claude/skills`)),
+    true,
+  );
+});
+
 test('pendingRuns gives the runs without a result, and refuses one that started without a result or has no working copy', () => {
   const root = temp();
   const plan = planRuns(

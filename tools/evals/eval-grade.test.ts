@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -520,22 +521,44 @@ test('gradeRunDir writes a placeholder final report for a run that printed no re
 test('gradeRunDir writes each call to calls.jsonl, numbered from 1, with its result cut to 2000 characters', () => {
   const callResult = `a${'x'.repeat(2499)}`;
   const { runDir, projects } = run({ callResult });
+  const second = { type: 'tool_use', id: 'u', name: 'Read', input: {} };
 
+  appendFileSync(
+    `${projects}/D--work-abc/s1.jsonl`,
+    `${JSON.stringify({ type: 'assistant', message: { content: [second] } })}\n`,
+  );
   gradeRunDir(runDir, projects);
 
   assert.equal(
     readFileSync(`${runDir}/outputs/calls.jsonl`, 'utf8'),
-    `${JSON.stringify({
-      index: 1,
-      agent: 'main',
-      name: 'Bash',
-      input: { command: 'node "x/oodour.ts" hotspots -- src' },
-      result: callResult.slice(0, 2000),
-      isError: false,
-      denied: false,
-    })}\n`,
+    callLine(
+      1,
+      'Bash',
+      { command: 'node "x/oodour.ts" hotspots -- src' },
+      callResult.slice(0, 2000),
+    ) + callLine(2, 'Read', {}),
   );
 });
+
+// A line of calls.jsonl for a call of the main agent that was neither an error nor denied.
+function callLine(
+  index: number,
+  name: string,
+  input: object,
+  result = '',
+): string {
+  const line = {
+    index,
+    agent: 'main',
+    name,
+    input,
+    result,
+    isError: false,
+    denied: false,
+  };
+
+  return `${JSON.stringify(line)}\n`;
+}
 
 test('gradeRunDir refuses a run without its output file, a configuration iteration.json does not name, or bad graders', () => {
   const missing = run();

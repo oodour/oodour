@@ -65,6 +65,7 @@ export function sessionTranscripts(
 
   return [
     { agent: 'main', file: join(folder, `${session}.jsonl`) },
+    // Stryker disable next-line MethodExpression: the CI runner lists a folder's names already sorted, so no test there can tell; the order test catches it on Windows
     ...agents.sort().map((name) => {
       const meta: unknown = JSON.parse(
         readFileSync(

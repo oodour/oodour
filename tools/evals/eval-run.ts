@@ -108,7 +108,8 @@ export function pluginSkills(plugin: string): string[] {
   const skills = join(plugin, 'skills');
 
   return existsSync(skills)
-    ? readdirSync(skills)
+    ? // Stryker disable next-line MethodExpression: the CI runner lists a folder's names already sorted, so no test there can tell
+      readdirSync(skills)
         .filter((skill) => existsSync(join(skills, skill, 'SKILL.md')))
         .sort()
         .map((skill) => `${name}:${skill}`)

@@ -207,6 +207,7 @@ function timeoutMinutes(timeoutSeconds: unknown, promptFile: string): number {
 }
 
 function readGraders(graders: string): Assertion[] {
+  // Stryker disable next-line MethodExpression: the CI runner lists a folder's names already sorted, so no test there can tell; the order test catches it on Windows
   return readdirSync(graders)
     .filter((name) => name.endsWith('.md'))
     .sort()
