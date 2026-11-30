@@ -32,7 +32,7 @@ interface Walked {
 interface Ground {
   readonly startAbsolute: (target: string) => Walk | undefined;
   readonly entryAt: (path: string) => Entry;
-  readonly endsAtStepBackFromBase: () => boolean;
+  readonly endsAtStepBackFromBase: boolean;
 }
 
 // What a step decides: carry on walking, or end the walk with this result.
@@ -94,7 +94,7 @@ class Walker {
     this.#trail.pop();
 
     return this.#walked.pop() === undefined &&
-      this.#ground.endsAtStepBackFromBase()
+      this.#ground.endsAtStepBackFromBase
       ? endWith(undefined)
       : carryOn;
   }
@@ -177,7 +177,7 @@ export function placeBelow(root: string): (path: string) => Place | undefined {
       walk(start, {
         startAbsolute: fromRoot,
         entryAt,
-        endsAtStepBackFromBase: () => true,
+        endsAtStepBackFromBase: true,
       });
 
     return walked && (walked.links === 0 ? 'direct' : 'linked');
@@ -227,7 +227,7 @@ function localPathWith(
     walk(start, {
       startAbsolute: fromFilesystemRoot,
       entryAt,
-      endsAtStepBackFromBase: () => false,
+      endsAtStepBackFromBase: false,
     })?.path
   );
 }
