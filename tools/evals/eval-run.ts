@@ -356,8 +356,336 @@ export function runStatus(status: number | null, out: string): RunStatus {
   return status ?? 1;
 }
 
-// Stryker disable all: the heavy lock, the scaffold scripts, the spawned sessions and the command line below start
-// real processes, which no unit test does
+/** What the command needs from outside: sessions, scaffold scripts, the heavy lock, the clock and the console. */
+export interface RunDeps {
+  readonly slimRun: (
+    runSlim: string,
+    args: readonly string[],
+  ) => Promise<RunStatus>;
+  readonly scaffold: (script: string, cwd: string) => void;
+  /** Runs the heavy-lock script with the arguments and gives back its exit code. */
+  readonly heavyLock: (script: string, args: readonly string[]) => number;
+  readonly wait: (milliseconds: number) => Promise<void>;
+  readonly log: (line: string) => void;
+  readonly warn: (line: string) => void;
+  /** The process that holds the slot, so the lock can tell when it ends. */
+  readonly pid: number;
+}
+
+interface Lock {
+  readonly script: string;
+  readonly owner: string;
+}
+
+interface Slot {
+  readonly task: string;
+  readonly minutes: number;
+}
+
+/** Runs work inside a slot of the heavy lock, or straight away when the round takes no lock. */
+interface SlotHolder {
+  hold<T>(slot: Slot, work: () => Promise<T>): Promise<T>;
+}
+
+const noLock: SlotHolder = { hold: (_slot, work) => work() };
+
+function heavyLock(lock: Lock, deps: RunDeps): SlotHolder {
+  const call = (args: readonly string[]): number =>
+    deps.heavyLock(lock.script, args);
+
+  // Waits for the slot, then retries acquiring it every 30 seconds until it is held.
+  const acquire = async (slot: readonly string[]): Promise<void> => {
+    const acquiring = ['acquire', ...slot, '--pid', String(deps.pid)];
+    call(['wait', ...slot]);
+
+    for (let code = call(acquiring); code !== 0; code = call(acquiring)) {
+      if (code === 4) {
+        call(['wait', ...slot]);
+      } else if (code !== 2) {
+        throw new Error(`heavy-lock acquire exited ${String(code)}`);
+      }
+
+      await deps.wait(30_000);
+    }
+  };
+
+  return {
+    async hold({ task, minutes }, work) {
+      await acquire([
+        '--owner',
+        lock.owner,
+        '--task',
+        task,
+        '--minutes',
+        String(minutes),
+      ]);
+
+      try {
+        return await work();
+      } finally {
+        call(['release', '--owner', lock.owner]);
+      }
+    },
+  };
+}
+
+const usage =
+  'usage: eval-run.ts setup|run <iteration dir> | rerun <iteration dir> <run dir>... [--case <glob>] [--concurrency n] [--work-root <dir>] [--run-slim <file>] [--lock <heavy-lock.ts> --lock-owner <name>]';
+
+const commands = ['setup', 'run', 'rerun'] as const;
+
+type Command = (typeof commands)[number];
+
+const isCommand = (value: string | undefined): value is Command =>
+  commands.some((command) => command === value);
+
+interface Options {
+  readonly command: Command;
+  readonly iteration: string;
+  readonly runDirs: readonly string[];
+  readonly caseGlob: string;
+  readonly concurrency: number;
+  readonly workRoot: string;
+  readonly runSlim: string;
+  readonly lock: Lock | null;
+}
+
+const defaultRunSlim = join(
+  homedir(),
+  '.claude',
+  'references',
+  'slim-claude-p',
+  'run-slim.ts',
+);
+
+function parsed(args: readonly string[]) {
+  return parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    options: {
+      case: { type: 'string', default: '*' },
+      concurrency: { type: 'string', default: '2' },
+      'work-root': {
+        type: 'string',
+        default: 'D:/tmp/slim-claude-p/oodour-evals',
+      },
+      'run-slim': { type: 'string', default: defaultRunSlim },
+      lock: { type: 'string' },
+      'lock-owner': { type: 'string' },
+    },
+  });
+}
+
+type Invocation = Pick<Options, 'command' | 'iteration' | 'runDirs'>;
+
+// `rerun` needs run folders and the other commands take none.
+function invocationOf(positionals: readonly string[]): Invocation {
+  const [command, iterationDir, ...runDirs] = positionals;
+
+  if (
+    iterationDir === undefined ||
+    !isCommand(command) ||
+    (command === 'rerun') !== runDirs.length > 0
+  ) {
+    throw new Error(usage);
+  }
+
+  return {
+    command,
+    iteration: absolute(iterationDir),
+    runDirs: runDirs.map(absolute),
+  };
+}
+
+function concurrencyOf(text: string): number {
+  const concurrency = Number(text);
+
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    throw new Error(
+      `--concurrency must be a whole number of at least 1, not ${text}`,
+    );
+  }
+
+  return concurrency;
+}
+
+function lockOf(
+  script: string | undefined,
+  owner: string | undefined,
+): Lock | null {
+  if (script === undefined && owner === undefined) {
+    return null;
+  }
+
+  if (script === undefined || owner === undefined) {
+    throw new Error('--lock and --lock-owner go together');
+  }
+
+  return { script, owner };
+}
+
+function optionsOf(args: readonly string[]): Options {
+  const { values, positionals } = parsed(args);
+
+  return {
+    ...invocationOf(positionals),
+    caseGlob: values.case,
+    concurrency: concurrencyOf(values.concurrency),
+    workRoot: absolute(values['work-root']),
+    runSlim: values['run-slim'],
+    lock: lockOf(values.lock, values['lock-owner']),
+  };
+}
+
+/** One invocation: its options, the iteration it reads, the cases it chose and their runs. */
+interface Round {
+  readonly options: Options;
+  readonly described: Iteration;
+  readonly chosen: readonly (EvalCase & { readonly id: number })[];
+  readonly plan: readonly PlannedRun[];
+}
+
+function roundOf(options: Options): Round {
+  const described = readIteration(options.iteration);
+  const chosen = described.cases
+    .map((folder, index) => ({ ...readCase(folder), id: index + 1 }))
+    .filter(({ name }) => matchesGlob(name, options.caseGlob));
+  const plan = planRuns(
+    options.iteration,
+    described,
+    chosen.map(({ name }) => name),
+    options.workRoot,
+  );
+
+  return { options, described, chosen, plan };
+}
+
+function makeWorkCopies({ options, chosen, plan }: Round, deps: RunDeps): void {
+  for (const workCopy of setup(
+    options.iteration,
+    chosen,
+    plan,
+    deps.scaffold,
+  )) {
+    deps.log(`made ${workCopy}`);
+  }
+}
+
+/** Runs the command line and gives back its exit code; a usage error throws. */
+export async function main(
+  args: readonly string[],
+  deps: RunDeps,
+): Promise<number> {
+  const round = roundOf(optionsOf(args));
+
+  if (round.options.command === 'setup') {
+    makeWorkCopies(round, deps);
+
+    return 0;
+  }
+
+  const failed = await runInParts(round, deps);
+
+  if (failed.length > 0) {
+    deps.warn(`runs that did not exit 0: ${failed.join(', ')}`);
+
+    return 1;
+  }
+
+  return 0;
+}
+
+/** `run`: every run without a result. `rerun`: the named runs, set aside first and given fresh working copies. */
+function runsToStart(
+  { options, chosen, plan }: Round,
+  deps: RunDeps,
+): readonly PlannedRun[] {
+  const unknown = options.runDirs.filter(
+    (runDir) => !plan.some((run) => run.runDir === runDir),
+  );
+
+  if (unknown.length > 0) {
+    throw new Error(
+      `not run folders of ${options.iteration}: ${unknown.join(', ')}`,
+    );
+  }
+
+  if (options.command === 'run') {
+    return pendingRuns(plan);
+  }
+
+  const named = plan.filter(({ runDir }) => options.runDirs.includes(runDir));
+
+  setAside(
+    options.iteration,
+    named.map(({ runDir }) => runDir),
+  );
+  setAside(
+    `${options.workRoot}/${basename(options.iteration)}`,
+    named.map(({ workCopy }) => workCopy),
+  );
+  setup(options.iteration, chosen, named, deps.scaffold);
+
+  return named;
+}
+
+/** The arguments of each run's session: its case, and the skills of its plugin to allow. */
+function sessionArgs({ options, described, chosen }: Round) {
+  const skills = new Map(
+    Object.values(described.configs).flatMap((plugin) =>
+      plugin === null ? [] : [[plugin, pluginSkills(plugin)] as const],
+    ),
+  );
+
+  return (run: PlannedRun): string[] =>
+    slimArgs(
+      options.iteration,
+      run,
+      caseNamed(chosen, run.caseName),
+      run.plugin === null ? [] : (skills.get(run.plugin) ?? []),
+    );
+}
+
+// The session that outlasts the others sets each part's length, with two minutes' margin.
+function partsToRun(
+  { options, chosen }: Round,
+  toRun: readonly PlannedRun[],
+): readonly Part<PlannedRun>[] {
+  const longest = Math.max(
+    15,
+    ...chosen.map((evalCase) => evalCase.timeoutMinutes),
+  );
+
+  return partsOf(toRun, options.concurrency, longest + 2);
+}
+
+/** Runs the sessions in parts of the heavy lock's size, each in its own slot, and gives back those that failed. */
+async function runInParts(round: Round, deps: RunDeps): Promise<string[]> {
+  const { options } = round;
+  const holder = options.lock === null ? noLock : heavyLock(options.lock, deps);
+  const argsOf = sessionArgs(round);
+  const parts = partsToRun(round, runsToStart(round, deps));
+  const taskOf = (index: number, runs: number): string =>
+    `oodour hybrid eval ${options.command} ${basename(options.iteration)}, part ${String(index + 1)} of ${String(parts.length)}: ${String(runs)} slim claude -p runs, ${String(options.concurrency)} at a time`;
+  const failed: string[] = [];
+
+  for (const [index, part] of parts.entries()) {
+    const task = taskOf(index, part.runs.length);
+    const work = (): Promise<string[]> =>
+      runAll(
+        part.runs,
+        options.concurrency,
+        (run) => deps.slimRun(options.runSlim, argsOf(run)),
+        deps.log,
+      );
+
+    failed.push(...(await holder.hold({ task, minutes: part.minutes }, work)));
+  }
+
+  return failed;
+}
+
+// Stryker disable all: the dependencies below start real sessions, scripts and the heavy lock, which no unit test does
 function slimRun(runSlim: string, args: readonly string[]): Promise<RunStatus> {
   const out = args[args.indexOf('--out') + 1] ?? '';
   mkdirSync(dirname(out), { recursive: true });
@@ -380,200 +708,25 @@ function bashScaffold(script: string, cwd: string): void {
   }
 }
 
-interface Lock {
-  readonly script: string;
-  readonly owner: string;
-}
-
-function heavyLock(lock: Lock, args: readonly string[]): number {
-  return (
-    spawnSync(process.execPath, [lock.script, ...args], { stdio: 'inherit' })
-      .status ?? 1
-  );
-}
-
-// Waits for the slot, then retries acquiring it every 30 seconds until it is held.
-async function acquireHeavyLock(
-  lock: Lock,
-  slot: readonly string[],
-): Promise<void> {
-  const acquire = [...slot, '--pid', String(process.pid)];
-  heavyLock(lock, ['wait', ...slot]);
-
-  for (let code = heavyLock(lock, ['acquire', ...acquire]); code !== 0; ) {
-    if (code === 4) {
-      heavyLock(lock, ['wait', ...slot]);
-    } else if (code !== 2) {
-      throw new Error(`heavy-lock acquire exited ${String(code)}`);
-    }
-
-    await new Promise((done) => setTimeout(done, 30_000));
-    code = heavyLock(lock, ['acquire', ...acquire]);
-  }
-}
-
-async function withHeavyLock<T>(
-  lock: Lock | null,
-  task: string,
-  minutes: number,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (lock === null) {
-    return work();
-  }
-
-  await acquireHeavyLock(lock, [
-    '--owner',
-    lock.owner,
-    '--task',
-    task,
-    '--minutes',
-    String(minutes),
-  ]);
-
-  try {
-    return await work();
-  } finally {
-    heavyLock(lock, ['release', '--owner', lock.owner]);
-  }
-}
-
-const usage =
-  'usage: eval-run.ts setup|run <iteration dir> | rerun <iteration dir> <run dir>... [--case <glob>] [--concurrency n] [--work-root <dir>] [--run-slim <file>] [--lock <heavy-lock.ts> --lock-owner <name>]';
+const realDeps: RunDeps = {
+  slimRun,
+  scaffold: bashScaffold,
+  heavyLock: (script, args) =>
+    spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' })
+      .status ?? 1,
+  wait: (milliseconds) =>
+    new Promise((done) => {
+      setTimeout(done, milliseconds);
+    }),
+  log: (line) => {
+    console.log(line);
+  },
+  warn: (line) => {
+    console.error(line);
+  },
+  pid: process.pid,
+};
 
 if (import.meta.main) {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: {
-      case: { type: 'string', default: '*' },
-      concurrency: { type: 'string', default: '2' },
-      'work-root': {
-        type: 'string',
-        default: 'D:/tmp/slim-claude-p/oodour-evals',
-      },
-      'run-slim': {
-        type: 'string',
-        default: join(
-          homedir(),
-          '.claude',
-          'references',
-          'slim-claude-p',
-          'run-slim.ts',
-        ),
-      },
-      lock: { type: 'string' },
-      'lock-owner': { type: 'string' },
-    },
-  });
-  const [command, iterationDir, ...runDirs] = positionals;
-  const concurrency = Number(values.concurrency);
-
-  if (
-    iterationDir === undefined ||
-    !['setup', 'run', 'rerun'].includes(command ?? '') ||
-    (command === 'rerun') !== runDirs.length > 0
-  ) {
-    throw new Error(usage);
-  }
-
-  if (!Number.isInteger(concurrency) || concurrency < 1) {
-    throw new Error(
-      `--concurrency must be a whole number of at least 1, not ${values.concurrency}`,
-    );
-  }
-
-  if ((values.lock === undefined) !== (values['lock-owner'] === undefined)) {
-    throw new Error('--lock and --lock-owner go together');
-  }
-
-  const iteration = absolute(iterationDir);
-  const described = readIteration(iteration);
-  const cases = described.cases.map((folder, index) => ({
-    ...readCase(folder),
-    id: index + 1,
-  }));
-  const chosen = cases.filter(({ name }) => matchesGlob(name, values.case));
-  const plan = planRuns(
-    iteration,
-    described,
-    chosen.map(({ name }) => name),
-    absolute(values['work-root']),
-  );
-
-  if (command === 'setup') {
-    setup(iteration, chosen, plan, bashScaffold).forEach((workCopy) => {
-      console.log(`made ${workCopy}`);
-    });
-  } else {
-    const wanted = runDirs.map(absolute);
-    const unknown = wanted.filter(
-      (runDir) => !plan.some((run) => run.runDir === runDir),
-    );
-
-    if (unknown.length > 0) {
-      throw new Error(`not run folders of ${iteration}: ${unknown.join(', ')}`);
-    }
-
-    const named = plan.filter(({ runDir }) => wanted.includes(runDir));
-
-    if (command === 'rerun') {
-      setAside(
-        iteration,
-        named.map(({ runDir }) => runDir),
-      );
-      setAside(
-        `${absolute(values['work-root'])}/${basename(iteration)}`,
-        named.map(({ workCopy }) => workCopy),
-      );
-      setup(iteration, chosen, named, bashScaffold);
-    }
-
-    const toRun = command === 'run' ? pendingRuns(plan) : named;
-    const skills = new Map(
-      Object.values(described.configs).flatMap((plugin) =>
-        plugin === null ? [] : [[plugin, pluginSkills(plugin)] as const],
-      ),
-    );
-    const argsOf = (run: PlannedRun): string[] =>
-      slimArgs(
-        iteration,
-        run,
-        caseNamed(chosen, run.caseName),
-        run.plugin === null ? [] : (skills.get(run.plugin) ?? []),
-      );
-    const longest = Math.max(
-      15,
-      ...chosen.map((evalCase) => evalCase.timeoutMinutes),
-    );
-    const lock =
-      values.lock === undefined || values['lock-owner'] === undefined
-        ? null
-        : { script: values.lock, owner: values['lock-owner'] };
-    const parts = partsOf(toRun, concurrency, longest + 2);
-    const failed: string[] = [];
-
-    for (const [index, part] of parts.entries()) {
-      failed.push(
-        ...(await withHeavyLock(
-          lock,
-          `oodour hybrid eval ${String(command)} ${basename(iteration)}, part ${String(index + 1)} of ${String(parts.length)}: ${String(part.runs.length)} slim claude -p runs, ${String(concurrency)} at a time`,
-          part.minutes,
-          () =>
-            runAll(
-              part.runs,
-              concurrency,
-              (run) => slimRun(values['run-slim'], argsOf(run)),
-              (line) => {
-                console.log(line);
-              },
-            ),
-        )),
-      );
-    }
-
-    if (failed.length > 0) {
-      console.error(`runs that did not exit 0: ${failed.join(', ')}`);
-      process.exitCode = 1;
-    }
-  }
+  process.exitCode = await main(process.argv.slice(2), realDeps);
 }
