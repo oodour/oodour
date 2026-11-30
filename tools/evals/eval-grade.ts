@@ -485,10 +485,7 @@ function sessionCalls(output: SlimOutput, projects: string): ToolCall[] {
         throw new Error(`no transcript for session ${session} at ${file}`);
       }
 
-      return toolCalls(
-        readFileSync(file, 'utf8').split('\n').filter(Boolean),
-        agent,
-      );
+      return toolCalls(readFileSync(file, 'utf8').split('\n'), agent);
     },
   );
 }

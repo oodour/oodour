@@ -170,15 +170,26 @@ function benchmarkMetadata(
   };
 }
 
-// The most runs any case has in one configuration.
+// The most runs any case has in one configuration, over every model.
 function runsPerConfiguration(runs: readonly GradedRun[]): number {
-  const counts = runs.reduce<ReadonlyMap<string, number>>((found, run) => {
-    const key = `${run.evalName}\0${run.config}`;
+  return mostRuns(runs.map((run) => `${String(run.evalId)}\0${run.config}`));
+}
 
-    return new Map([...found, [key, (found.get(key) ?? 0) + 1]]);
-  }, new Map());
+function mostRuns(caseAndConfigKeys: readonly string[]): number {
+  const counts = caseAndConfigKeys.reduce<ReadonlyMap<string, number>>(
+    (found, key) => new Map([...found, [key, (found.get(key) ?? 0) + 1]]),
+    new Map(),
+  );
 
   return Math.max(0, ...counts.values());
+}
+
+function runCountLine(entries: readonly ReturnType<typeof runEntry>[]): string {
+  const runs = mostRuns(
+    entries.map((entry) => `${String(entry.eval_id)}\0${entry.configuration}`),
+  );
+
+  return `${String(runs)} run${runs === 1 ? '' : 's'} each per configuration`;
 }
 
 function delta(primary: ConfigSummary, baseline: ConfigSummary) {
@@ -442,18 +453,19 @@ export function benchmarkMarkdown(
   result: ReturnType<typeof benchmark>,
 ): string {
   const { metadata } = result;
-  const runs = metadata.runs_per_configuration;
 
   return [
     `# Skill Benchmark: ${metadata.skill_name}`,
     '',
     `**Model**: ${metadata.executor_model}`,
     `**Date**: ${metadata.timestamp}`,
-    `**Evals**: ${metadata.evals_run.join(', ')} (${String(runs)} run${runs === 1 ? '' : 's'} each per configuration)`,
+    `**Evals**: ${metadata.evals_run.join(', ')}`,
     '',
     ...Object.entries(result.run_summary_by_model).flatMap(
       ([model, summary]) => [
         `## Summary: ${model}`,
+        '',
+        runCountLine(result.runs.filter((entry) => entry.model === model)),
         '',
         ...summaryTable(
           result.runs.filter((entry) => entry.model === model),

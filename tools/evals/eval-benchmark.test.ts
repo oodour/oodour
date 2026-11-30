@@ -264,9 +264,11 @@ test('benchmarkMarkdown writes the header, the run count and a row per metric wi
       '',
       '**Model**: opus',
       '**Date**: 2026-11-30T00:00:00Z',
-      '**Evals**: 2, 10 (1 run each per configuration)',
+      '**Evals**: 2, 10',
       '',
       '## Summary: opus',
+      '',
+      '1 run each per configuration',
       '',
       '| Metric | With Plugin | Without Plugin | Delta |',
       '|--------|------------|---------------|-------|',
@@ -299,7 +301,7 @@ test('benchmark summarises each model apart, in name order, while run_summary po
   );
   assert.match(
     benchmarkMarkdown(result),
-    /## Summary: opus\n[^#]*\+0\.25 \|[^#]*## Summary: sonnet\n[^#]*\| Pass Rate \| 50% ± 0% \| 0% ± 0% \| \+0\.50 \|/,
+    /## Summary: opus\n\n2 runs each per configuration\n[^#]*\+0\.25 \|[^#]*## Summary: sonnet\n\n1 run each per configuration\n[^#]*\| Pass Rate \| 50% ± 0% \| 0% ± 0% \| \+0\.50 \|/,
   );
 });
 
@@ -320,7 +322,7 @@ test('benchmark gives each configuration its pass rate, time and tokens and the 
   );
   assert.match(
     benchmarkMarkdown(result),
-    /\(2 runs each per configuration\)[^]*\| Pass Rate \| 75% ± 35% \| 50% ± 71% \| \+0.25 \|/,
+    /\n2 runs each per configuration\n[^]*\| Pass Rate \| 75% ± 35% \| 50% ± 71% \| \+0.25 \|/,
   );
 });
 
@@ -543,22 +545,33 @@ test('writeBenchmark refuses an iteration without two configurations, and a run 
   });
 });
 
-test('writeBenchmark refuses an iteration while a run waits for its judges, naming the run', () => {
+test('writeBenchmark refuses an iteration while runs wait for their judges, naming each run', () => {
   const [first] = runs;
+  const unjudged = JSON.stringify({
+    ...first?.grading,
+    user_notes_summary: {
+      ...first?.grading.user_notes_summary,
+      needs_review: ['not judged: It names the smell.'],
+    },
+  });
   const waiting = brokenIteration(
     join('with_plugin', 'run-1', 'grading.json'),
-    JSON.stringify({
-      ...first?.grading,
-      user_notes_summary: {
-        ...first?.grading.user_notes_summary,
-        needs_review: ['not judged: It names the smell.'],
-      },
-    }),
+    unjudged,
+  );
+  writeFileSync(
+    join(
+      waiting,
+      'eval-demeter-chain-opus',
+      'with_plugin',
+      'run-2',
+      'grading.json',
+    ),
+    unjudged,
   );
 
   assert.throws(() => {
     writeBenchmark(waiting, 'oodour', '2026-11-30T00:00:00Z');
-  }, /needs_review entries: eval-demeter-chain-opus\/with_plugin\/run-1$/);
+  }, /needs_review entries: eval-demeter-chain-opus\/with_plugin\/run-1, eval-demeter-chain-opus\/with_plugin\/run-2$/);
 });
 
 test('main writes the benchmark stamped to the second, and refuses a folder without iteration.json or a missing skill name', () => {

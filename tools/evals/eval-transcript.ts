@@ -30,6 +30,7 @@ function entries(lines: readonly string[]): unknown[] {
       return [entry];
     } catch (error) {
       if (index === lines.length - 1) {
+        // Stryker disable next-line ArrayDeclaration: an entry that is not a record holds no blocks, so `blocks` drops it either way
         return [];
       }
 
