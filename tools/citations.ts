@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
 export interface ChapterCitation {
   line: number;
@@ -98,13 +98,40 @@ function citationsIn(
   );
 }
 
+// What a package ships: its Markdown and TypeScript source, not its tests, dependencies or build output.
+const notShipped: ReadonlySet<string> = new Set(['node_modules', 'dist']);
+const checked = /\.(?:md|ts)$/;
+const isTest = /\.test\.ts$/;
+
+function filesIn(path: string): string[] {
+  if (!statSync(path).isDirectory()) {
+    return [path];
+  }
+
+  return readdirSync(path, { withFileTypes: true })
+    .filter((entry) => !notShipped.has(entry.name))
+    .flatMap((entry) => {
+      const entryPath = join(path, entry.name);
+
+      if (entry.isDirectory()) {
+        return filesIn(entryPath);
+      }
+
+      return checked.test(entry.name) && !isTest.test(entry.name)
+        ? [entryPath]
+        : [];
+    })
+    .sort();
+}
+
 // The distributed plugin names a practice and cites no source: no chapter number, title, stand-in such as "the book",
 // or "her" for an author; ATTRIBUTION.md credits the works once (Lars, 2026-11-15 and 2026-11-19; AGENTS.md, "What
 // you write").
 export function main(
-  files: readonly string[],
+  paths: readonly string[],
   print: (line: string) => void,
 ): number {
+  const files = paths.flatMap(filesIn);
   const attribution = files.find((file) => basename(file) === 'ATTRIBUTION.md');
   const titles =
     attribution === undefined

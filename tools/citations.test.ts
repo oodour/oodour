@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { tempDir } from './temp-dir.ts';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
@@ -21,6 +21,19 @@ function files(contents: Record<string, string>): string[] {
 
     return path;
   });
+}
+
+// A folder holding each file at its relative path.
+function tree(contents: Record<string, string>): string {
+  const dir = tempDir('citations-');
+
+  for (const [path, text] of Object.entries(contents)) {
+    const file = join(dir, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
+
+  return dir;
 }
 
 test('a chapter number is reported with its line and column', () => {
@@ -268,6 +281,28 @@ test('ATTRIBUTION.md is found wherever it stands among the files', () => {
   assert.deepEqual(lines, [
     `${skill}:1:14: Plain Old Objects`,
     '[ERROR] 1 citation(s); name the practice instead and credit the work in ATTRIBUTION.md',
+  ]);
+});
+
+test('a folder is checked through its Markdown and TypeScript files at any depth, leaving out tests and what is not shipped', () => {
+  const dir = tree({
+    'README.md': 'See Ch.1.\n',
+    'src/rules/rule.ts': '// From Ch.2.\n',
+    'src/rules/rule.test.ts': '// From Ch.3.\n',
+    'src/rules/notes.txt': 'Ch.4\n',
+    'node_modules/dep.ts': '// Ch.5\n',
+    'dist/built.ts': '// Ch.6\n',
+  });
+  const lines: string[] = [];
+
+  assert.equal(
+    main([dir], (line) => lines.push(line)),
+    1,
+  );
+  assert.deepEqual(lines, [
+    `${join(dir, 'README.md')}:1:5: Ch.1`,
+    `${join(dir, 'src', 'rules', 'rule.ts')}:1:9: Ch.2`,
+    '[ERROR] 2 citation(s); name the practice instead and credit the work in ATTRIBUTION.md',
   ]);
 });
 

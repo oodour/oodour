@@ -227,7 +227,9 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
 - `npm run check` runs `nx run-many -t typecheck lint test test-mods validate overlap citations docs health`, then
   `nx format:check --all`. `citations` fails when the distributed plugin cites a chapter number, a title that
   `plugins/oodour/ATTRIBUTION.md` lists (two words or more), a stand-in such as "the book", or "her" or "she" (see "What
-  you write"). `docs` runs eslint-doc-generator in check mode on the ESLint package: the rule list in its README and
+  you write"). Each package's own `citations` target holds its README, rule pages and source to the same rule, tests
+  left out (Lars, 2026-11-30, approving Claude's question whether to extend it to the package READMEs, rule pages and
+  package sources: "2: OK"). `docs` runs eslint-doc-generator in check mode on the ESLint package: the rule list in its README and
   the header and options table of each page in `packages/eslint-plugin/docs/rules/` must match the rules' metadata.
   `npm exec -- nx run eslint-plugin:docs:write` rewrites them; each page's text below the header is written by hand.
   `health` (on `tooling`) runs every project's tests with coverage, then `fallow health` with the repository's

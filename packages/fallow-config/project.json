@@ -37,6 +37,12 @@
       "inputs": ["default"],
       "outputs": ["{workspaceRoot}/dist/packages/oodour-fallow-config-*.tgz"]
     },
+    "citations": {
+      "command": "node tools/citations.ts plugins/oodour/ATTRIBUTION.md packages/fallow-config",
+      "cache": true,
+      "inputs": ["default", "{workspaceRoot}/tools/citations.ts", "{workspaceRoot}/plugins/oodour/ATTRIBUTION.md"],
+      "outputs": []
+    },
     "overlap": {
       "command": "node tools/source-overlap.ts --min-words 6 packages/fallow-config/README.md",
       "cache": false

@@ -84,6 +84,12 @@
       "cache": false,
       "parallelism": false
     },
+    "citations": {
+      "command": "node tools/citations.ts plugins/oodour/ATTRIBUTION.md packages/test-metrics",
+      "cache": true,
+      "inputs": ["default", "{workspaceRoot}/tools/citations.ts", "{workspaceRoot}/plugins/oodour/ATTRIBUTION.md"],
+      "outputs": []
+    },
     "overlap": {
       "command": "node tools/source-overlap.ts --min-words 6 packages/test-metrics/README.md",
       "cache": false

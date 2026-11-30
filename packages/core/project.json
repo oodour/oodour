@@ -78,6 +78,12 @@
       "cache": false,
       "parallelism": false
     },
+    "citations": {
+      "command": "node tools/citations.ts plugins/oodour/ATTRIBUTION.md packages/core",
+      "cache": true,
+      "inputs": ["default", "{workspaceRoot}/tools/citations.ts", "{workspaceRoot}/plugins/oodour/ATTRIBUTION.md"],
+      "outputs": []
+    },
     "overlap": {
       "command": "node tools/source-overlap.ts --min-words 6 packages/core/README.md",
       "cache": false
