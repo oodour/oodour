@@ -1,6 +1,7 @@
 import tseslintPlugin from '@typescript-eslint/eslint-plugin';
 import { existingRules } from '../existing-rules.ts';
-import { pluginRule, wrapRule } from '../wrap-rule.ts';
+import { pluginRule } from '../upstream-rule.ts';
+import { wrapRule } from '../wrap-rule.ts';
 
 type Options = [
   {

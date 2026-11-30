@@ -1,7 +1,7 @@
 import { type FlogCounts, flogScore as flogScoreMetric } from '@oodour/core';
 import { ASTUtils } from '@typescript-eslint/utils';
 import { defineMetricRule } from '../define-metric-rule.ts';
-import { sizeRemedy } from '../wrap-rule.ts';
+import { sizeRemedy } from '../remedy.ts';
 
 type Options = [{ readonly max: number }];
 

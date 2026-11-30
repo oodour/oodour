@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Linter } from 'eslint';
 import { isRuleModule } from './testing/installed-rules.ts';
+import { sizeRemedy } from './remedy.ts';
 import {
   optionalPluginRule,
   pluginRule,
-  sizeRemedy,
-  wrapRule,
   type WrappedRule,
-} from './wrap-rule.ts';
+} from './upstream-rule.ts';
+import { wrapRule } from './wrap-rule.ts';
 
 const notInstalled = (id: string): never => {
   throw Object.assign(new Error(`Cannot find module '${id}'`), {

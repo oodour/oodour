@@ -1,6 +1,7 @@
 import { defineSelectorMetric } from '@oodour/core';
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import type { OopRuleModule, Remedy, Tier } from './create-rule.ts';
+import type { OopRuleModule, Tier } from './create-rule.ts';
+import type { Remedy } from './remedy.ts';
 import { defineMetricRule } from './define-metric-rule.ts';
 
 export type SelectorFix = (

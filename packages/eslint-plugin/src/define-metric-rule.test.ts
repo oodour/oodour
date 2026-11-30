@@ -4,7 +4,7 @@ import { abcSize, complexity, defineMetric, type Metric } from '@oodour/core';
 import * as parser from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
 import { defineMetricRule } from './define-metric-rule.ts';
-import { sizeRemedy } from './wrap-rule.ts';
+import { sizeRemedy } from './remedy.ts';
 
 const docs = {
   description: 'Report each unit with its value',

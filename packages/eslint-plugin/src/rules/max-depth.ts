@@ -1,4 +1,6 @@
-import { coreRule, sizeRemedy, wrapRule } from '../wrap-rule.ts';
+import { sizeRemedy } from '../remedy.ts';
+import { coreRule } from '../upstream-rule.ts';
+import { wrapRule } from '../wrap-rule.ts';
 
 export const maxDepth = wrapRule({
   name: 'max-depth',

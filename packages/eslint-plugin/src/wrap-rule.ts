@@ -5,21 +5,12 @@ import type {
   RuleContext,
   RuleListener,
 } from '@typescript-eslint/utils/ts-eslint';
-import { createRequire } from 'node:module';
-import { builtinRules } from 'eslint/use-at-your-own-risk';
 import {
   createRule,
   type OopRuleDocs,
   type OopRuleModule,
-  type Remedy,
 } from './create-rule.ts';
-
-/** The remedy of every size limit: a limit says where to look, and the cure is a split only a person can name. */
-export const sizeRemedy: Remedy = {
-  kind: 'none',
-  because:
-    'which pieces to split out, and their names, are for a person to choose',
-};
+import type { WrappedRule } from './upstream-rule.ts';
 
 /** What a wrapper uses of the rule it wraps, in typescript-eslint's types whichever package the rule comes from. */
 interface UpstreamRule {
@@ -27,89 +18,6 @@ interface UpstreamRule {
   readonly create: (
     context: Readonly<RuleContext<string, unknown[]>>,
   ) => RuleListener;
-}
-
-/** A rule to wrap: its ID, which the error names when it cannot be loaded, and its module as loaded, if it was. */
-export interface WrappedRule {
-  readonly id: string;
-  readonly module: unknown;
-}
-
-/** An ESLint core rule, to hand to `wrapRule`. */
-export function coreRule(name: string): WrappedRule {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- ESLint 10 has no other route to a core rule's module
-  return { id: name, module: builtinRules.get(name) };
-}
-
-/** A rule of a plugin this package depends on, under the prefix its rule IDs take, such as `'unicorn/'`. */
-export function pluginRule(
-  prefix: string,
-  rules: Readonly<Record<string, unknown>>,
-  ruleName: string,
-): WrappedRule {
-  return { id: `${prefix}${ruleName}`, module: rules[ruleName] };
-}
-
-const require = createRequire(import.meta.url);
-
-/** A rule of a plugin package the consumer may not have installed, under the prefix its rule IDs take, such as `'unicorn/'`. */
-export function optionalPluginRule(
-  prefix: string,
-  packageName: string,
-  ruleName: string,
-  load: (id: string) => unknown = require,
-): WrappedRule {
-  return {
-    id: `${prefix}${ruleName}`,
-    module: loadedRule(packageName, ruleName, load),
-  };
-}
-
-function loadedRule(
-  packageName: string,
-  ruleName: string,
-  load: (id: string) => unknown,
-): unknown {
-  const plugin = loadedPlugin(packageName, load);
-
-  return hasRules(plugin) ? ownRule(plugin.rules, ruleName) : undefined;
-}
-
-/** The plugin package as loaded, or `undefined` when it is not installed. */
-function loadedPlugin(
-  packageName: string,
-  load: (id: string) => unknown,
-): unknown {
-  try {
-    return load(packageName);
-  } catch (error) {
-    if (isModuleNotFound(error)) {
-      return undefined;
-    }
-
-    throw error;
-  }
-}
-
-function isModuleNotFound(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === 'MODULE_NOT_FOUND'
-  );
-}
-
-function hasRules(value: unknown): value is { readonly rules: unknown } {
-  return typeof value === 'object' && value !== null && 'rules' in value;
-}
-
-function ownRule(rules: unknown, ruleName: string): unknown {
-  return typeof rules === 'object' &&
-    rules !== null &&
-    Object.hasOwn(rules, ruleName)
-    ? Object.getOwnPropertyDescriptor(rules, ruleName)?.value
-    : undefined;
 }
 
 function hasTypeScriptParserServices(

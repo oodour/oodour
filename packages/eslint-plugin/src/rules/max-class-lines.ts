@@ -1,6 +1,6 @@
 import { type ClassLines, classLines } from '@oodour/core';
 import { defineMetricRule } from '../define-metric-rule.ts';
-import { sizeRemedy } from '../wrap-rule.ts';
+import { sizeRemedy } from '../remedy.ts';
 
 // The option names and meanings of core `max-lines`, at the 110 lines Lars ruled for JavaScript and TypeScript classes.
 const defaults = { max: 110, skipBlankLines: true, skipComments: true };

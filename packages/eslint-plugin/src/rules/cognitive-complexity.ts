@@ -1,5 +1,7 @@
 import { existingRules } from '../existing-rules.ts';
-import { optionalPluginRule, sizeRemedy, wrapRule } from '../wrap-rule.ts';
+import { sizeRemedy } from '../remedy.ts';
+import { optionalPluginRule } from '../upstream-rule.ts';
+import { wrapRule } from '../wrap-rule.ts';
 
 export const cognitiveComplexity = wrapRule({
   name: 'cognitive-complexity',

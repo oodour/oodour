@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { describe, test } from 'node:test';
-import { createRule, type Remedy } from '../create-rule.ts';
+import { createRule } from '../create-rule.ts';
+import type { Remedy } from '../remedy.ts';
 import { join } from 'node:path';
 import {
   cureContractProblem,

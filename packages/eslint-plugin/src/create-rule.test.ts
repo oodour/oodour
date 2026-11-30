@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRule, type Remedy } from './create-rule.ts';
+import { createRule } from './create-rule.ts';
+import type { Remedy } from './remedy.ts';
 
 function ruleWith(remedy: Remedy) {
   return createRule({

@@ -6,15 +6,7 @@ import type {
   RuleMetaDataDocs,
   RuleModule,
 } from '@typescript-eslint/utils/ts-eslint';
-
-/**
- * How a reader gets from a report to changed code, in order of preference. Every kind after `fix` says why nothing
- * earlier in the order is possible.
- */
-export type Remedy =
-  | { readonly kind: 'fix' }
-  | { readonly kind: 'suggestion'; readonly because: string }
-  | { readonly kind: 'none'; readonly because: string };
+import { type Remedy, remedyMeta, remedySentence } from './remedy.ts';
 
 export type Tier = 'recommended' | 'strict';
 
@@ -97,8 +89,7 @@ export function createRule<
   definition: OopRuleDefinition<TOptions, TMessageIds>,
 ): OopRuleModule<TMessageIds, TOptions> {
   const { remedy } = definition.meta.docs;
-  const sentence =
-    remedy.kind === 'none' ? ` No automatic change: ${remedy.because}.` : '';
+  const sentence = remedySentence(remedy);
   const messages: Record<TMessageIds, string> = { ...definition.meta.messages };
   const isMessageId = (key: string): key is TMessageIds =>
     Object.hasOwn(messages, key);
@@ -114,8 +105,7 @@ export function createRule<
     meta: {
       ...definition.meta,
       docs: { ...definition.meta.docs, url: ruleDocUrl(definition.name) },
-      ...(remedy.kind === 'fix' ? { fixable: 'code' } : {}),
-      ...(remedy.kind === 'suggestion' ? { hasSuggestions: true } : {}),
+      ...remedyMeta(remedy),
       messages,
     },
     create: (context: Readonly<RuleContext<TMessageIds, TOptions>>) =>
