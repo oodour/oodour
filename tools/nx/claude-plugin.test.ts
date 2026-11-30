@@ -411,14 +411,14 @@ test('pre-eval-real assembles the plugin with its real-repository cases beside t
   ]);
 });
 
-test('eval-real runs the real-repository suite with its scaffold scripts and Node.js after pre-eval-real, never cached', () => {
+test("eval-real runs the real-repository suite with its scaffold scripts and the plugin's hot-spot command after pre-eval-real, never cached", () => {
   const evalReal = pluginTargets('plugins/demo', 'demo', [], noFolders)[
     'eval-real'
   ];
 
   assert.equal(
     evalReal?.command,
-    'claude plugin eval dist/eval/demo-real --scaffold --allow-tools "Bash(node:*)"',
+    'claude plugin eval dist/eval/demo-real --scaffold --allow-tools "Bash(node *oodour.ts* hotspots -- *)"',
   );
   assert.deepEqual(evalReal.dependsOn, ['pre-eval-real']);
   assert.equal(evalReal.cache, false);
@@ -441,7 +441,7 @@ test('eval-real-cli runs the real-repository suite on a copy that calls the pack
   ]);
   assert.equal(
     targets['eval-real-cli']?.command,
-    'claude plugin eval dist/eval/demo-real-cli --scaffold --allow-tools "Bash(node:*)"',
+    'claude plugin eval dist/eval/demo-real-cli --scaffold --allow-tools "Bash(node *oodour.ts* hotspots -- *)"',
   );
   assert.deepEqual(targets['eval-real-cli'].dependsOn, ['pre-eval-real-cli']);
   assert.equal(targets['eval-real-cli'].cache, false);

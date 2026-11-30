@@ -255,8 +255,8 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   withholds those tools unless the run grants them; a case still gets only the tools its `allowed_tools` lists, and
   audit-own-change is the one that lists them. `nx run oodour:eval-real` does the same for the
   real-repository cases in `evals/oodour-real/`, whose scaffold scripts unpack a pinned commit of a local clone, and
-  passes `--scaffold` so those scripts run, and `--allow-tools "Bash(node:*)"` for real-audit-measured, the one case
-  that lists Bash, so the audit runs the plugin's command. Until the packages are published, `nx run
+  passes `--scaffold` so those scripts run, and `--allow-tools "Bash(node *oodour.ts* hotspots -- *)"` for
+  real-audit-measured, the one case that lists Bash, so the audit runs the plugin's hot-spot command and nothing else. Until the packages are published, `nx run
   oodour:eval-real-cli` runs the same cases on a copy whose `scripts/` holds only the trust gate and a thin `oodour.ts`
   that calls `@oodour/cli`, installed there from the packed tarballs: a plugin loaded from a folder gets no automatic
   install of its dependencies. Every eval round waits for Lars's go-ahead (Lars,

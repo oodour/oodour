@@ -150,6 +150,10 @@ export function scriptTargets(
   };
 }
 
+// The skill's untrusted command is `node "<plugin>/scripts/oodour.ts" hotspots -- <scope>`. The trusted form matches
+// too, but the plugin's trust gate asks before it runs, and an eval run has no one to answer.
+const hotSpotsCommand = 'Bash(node *oodour.ts* hotspots -- *)';
+
 export function pluginTargets(
   root: string,
   name: string,
@@ -170,9 +174,9 @@ export function pluginTargets(
       cache: false,
     },
     // Real-repository cases unpack a pinned commit with a scaffold script, which runs only under --scaffold. A case
-    // that lists Bash may run Node.js, the plugin's own command among it.
+    // that lists Bash may run the plugin's hot-spot command and no other.
     'eval-real': {
-      command: `claude plugin eval ${assembled}-real --scaffold --allow-tools "Bash(node:*)"`,
+      command: `claude plugin eval ${assembled}-real --scaffold --allow-tools "${hotSpotsCommand}"`,
       dependsOn: ['pre-eval-real'],
       cache: false,
     },
@@ -192,7 +196,7 @@ export function pluginTargets(
       cache: false,
     },
     'eval-real-cli': {
-      command: `claude plugin eval ${assembled}-real-cli --scaffold --allow-tools "Bash(node:*)"`,
+      command: `claude plugin eval ${assembled}-real-cli --scaffold --allow-tools "${hotSpotsCommand}"`,
       dependsOn: ['pre-eval-real-cli'],
       cache: false,
     },
