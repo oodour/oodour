@@ -13,7 +13,7 @@ import {
   type FileMeasures,
   type Measured,
   measureScope,
-  rankHotspots,
+  rankHotSpots,
   renderHotspots,
 } from './hotspots.ts';
 
@@ -39,7 +39,7 @@ const largest = (complexity: number) => ({
 });
 
 test('a file at or above the thresholds of commits and complexity is changed and complex', () => {
-  const { rows } = rankHotspots(
+  const { rows } = rankHotSpots(
     [measures('a.ts', { commits: 3, largest: largest(6) })],
     30,
   );
@@ -55,7 +55,7 @@ test('often changed means at least the 75th percentile of commits among files wi
     measures(`${String(index)}.ts`, { commits, largest: largest(9) }),
   );
 
-  const { thresholds, rows } = rankHotspots(files, 30);
+  const { thresholds, rows } = rankHotSpots(files, 30);
 
   assert.equal(thresholds.commits, 3);
   assert.deepEqual(
@@ -75,7 +75,7 @@ test("complex means a largest function at least the 75th percentile of the files
     }),
   );
 
-  const { thresholds, rows } = rankHotspots(files, 30);
+  const { thresholds, rows } = rankHotSpots(files, 30);
 
   assert.equal(thresholds.complexity, 6);
   assert.deepEqual(
@@ -85,7 +85,7 @@ test("complex means a largest function at least the 75th percentile of the files
     ['3.ts', '2.ts'],
   );
   assert.equal(
-    rankHotspots([measures('a.ts', { largest: largest(3) })], 30).thresholds
+    rankHotSpots([measures('a.ts', { largest: largest(3) })], 30).thresholds
       .complexity,
     5,
   );
@@ -96,7 +96,7 @@ test('files with no commits do not lower the threshold of often changed', () => 
     measures(`${String(index)}.ts`, { commits }),
   );
 
-  assert.equal(rankHotspots(files, 30).thresholds.commits, 8);
+  assert.equal(rankHotSpots(files, 30).thresholds.commits, 8);
 });
 
 test('the percentile is the value at the rank counted up from the smallest, whatever order the files come in', () => {
@@ -104,7 +104,7 @@ test('the percentile is the value at the rank counted up from the smallest, what
     measures(`${String(index)}.ts`, { commits: ((index * 13) % 35) + 1 }),
   );
 
-  assert.equal(rankHotspots(files, 30).thresholds.commits, 27);
+  assert.equal(rankHotSpots(files, 30).thresholds.commits, 27);
 });
 
 test('files with the same commits list the more complex first, and a file with no function last', () => {
@@ -114,7 +114,7 @@ test('files with the same commits list the more complex first, and a file with n
   ];
 
   assert.deepEqual(
-    rankHotspots(files, 30).rows.map(({ file }) => file),
+    rankHotSpots(files, 30).rows.map(({ file }) => file),
     ['simple.ts', 'none.ts'],
   );
 });
@@ -126,7 +126,7 @@ test('a complex file that is not often changed is complex, seldom changed', () =
   ];
 
   assert.deepEqual(
-    rankHotspots(files, 30).rows.map(({ file, quadrant }) => [file, quadrant]),
+    rankHotSpots(files, 30).rows.map(({ file, quadrant }) => [file, quadrant]),
     [
       ['changed.ts', 'changed and complex'],
       ['kept.ts', 'complex, seldom changed'],
@@ -148,7 +148,7 @@ test('a file a tenth of the files depend on is depended on when it changes often
     ...others,
   ];
 
-  const { thresholds, rows } = rankHotspots(files, 30);
+  const { thresholds, rows } = rankHotSpots(files, 30);
 
   assert.equal(thresholds.dependents, 2);
   assert.deepEqual(
@@ -173,11 +173,11 @@ test('the rows list the files to audit first by quadrant, then the rest by commi
   ];
 
   assert.deepEqual(
-    rankHotspots(files, 4).rows.map(({ file }) => file),
+    rankHotSpots(files, 4).rows.map(({ file }) => file),
     ['hot.ts', 'store.ts', 'busy.ts', 'kept.ts'],
   );
   assert.deepEqual(
-    rankHotspots(files, 1).rows.map(({ file }) => file),
+    rankHotSpots(files, 1).rows.map(({ file }) => file),
     ['hot.ts', 'store.ts'],
   );
 });
@@ -255,7 +255,7 @@ test('the report states the period, the history, the thresholds and what was lef
   };
 
   assert.equal(
-    renderHotspots('src', '12 months ago', measured, rankHotspots(files, 30)),
+    renderHotspots('src', '12 months ago', measured, rankHotSpots(files, 30)),
     [
       'Hot spots in src: 2 production files, commits since 12 months ago.',
       'History: a shallow clone, so the commit counts are too low; ' +
@@ -284,7 +284,7 @@ test('the report adds a left-out line only for a list with entries, and names a 
       'src',
       '12 months ago',
       { files: [], history: [], skipped: [], ignored: undefined, ...lists },
-      rankHotspots([], 30),
+      rankHotSpots([], 30),
     )
       .split('\n\n')[0]
       ?.split('\n')
@@ -350,7 +350,7 @@ test('outside a repository there is no history and the report shows no commit co
     root,
     '12 months ago',
     measured,
-    rankHotspots(measured.files, 30),
+    rankHotSpots(measured.files, 30),
   );
 
   assert.equal(measured.history, 'no repository');
@@ -391,7 +391,7 @@ test('the report names what the walk did not enter, so the reader leaves it unre
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     /\nLeft out, not entered \(links, folders it may not list, names ending in a dot or a space, other repositories\): linked\.\n/,
   );
@@ -418,7 +418,7 @@ test('a listing that applied ignore files names the folders they left out, also 
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     new RegExp(
       `\\n${ignoredBy}the folders dist, lib/out, and the files they match\\.\\n`,
@@ -441,7 +441,7 @@ test('one ignored folder is named as one folder', (context) => {
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     new RegExp(`\\n${ignoredBy}the folder gen, and the files they match\\.\\n`),
   );
@@ -458,7 +458,7 @@ test('a listing in a repository with no ignore file still says what it does not 
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     new RegExp(`\\n${ignoredBy}the files they match\\.\\n`),
   );
@@ -479,7 +479,7 @@ test('a scope inside an ignored folder says so, since its table is empty', (cont
       scope,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     /\nLeft out, ignored: the whole scope, which lies in a folder the repository's ignore files ignore\.\n/,
   );
@@ -495,7 +495,7 @@ test('a full history is stated as such', (context) => {
       root,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     /\nHistory: the full history of the period\.\n/,
   );
@@ -516,7 +516,7 @@ test('a treeless clone shows no commit counts and says why', (context) => {
     clone,
     '12 months ago',
     measured,
-    rankHotspots(measured.files, 30),
+    rankHotSpots(measured.files, 30),
   );
 
   assert.match(
@@ -539,7 +539,7 @@ test("a partial clone's history says renames are not followed", (context) => {
       clone,
       '12 months ago',
       measured,
-      rankHotspots(measured.files, 30),
+      rankHotSpots(measured.files, 30),
     ),
     /\nHistory: a partial clone, so renames are not followed and a renamed file's older commits count for its old path\.\n/,
   );

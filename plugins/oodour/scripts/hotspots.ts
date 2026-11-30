@@ -228,7 +228,7 @@ export function renderHotspots(
   ].join('\n');
 }
 
-export function rankHotspots(
+export function rankHotSpots(
   files: readonly FileMeasures[],
   limit: number,
 ): Ranked {

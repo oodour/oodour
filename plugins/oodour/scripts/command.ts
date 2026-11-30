@@ -2,7 +2,7 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { localPath } from './below.ts';
-import { measureScope, rankHotspots, renderHotspots } from './hotspots.ts';
+import { measureScope, rankHotSpots, renderHotspots } from './hotspots.ts';
 
 interface HotspotsCommand {
   readonly scope: string;
@@ -98,7 +98,7 @@ export function runCommand(args: readonly string[]): CommandResult {
         scope,
         since,
         measured,
-        rankHotspots(measured.files, limit),
+        rankHotSpots(measured.files, limit),
       ),
       stderr: '',
     };
