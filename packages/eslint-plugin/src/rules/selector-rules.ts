@@ -43,7 +43,7 @@ const selectorRows = [
   {
     name: 'module-let',
     description: 'Report a let in the body of a module',
-    concept: 'Global Data',
+    concept: 'Mutable Data',
     cures: ['Encapsulate Variable'],
     tier: 'strict',
     selectors: [
@@ -51,7 +51,7 @@ const selectorRows = [
       "Program > ExportNamedDeclaration > VariableDeclaration[kind='let']",
     ],
     message:
-      'Stop and look: Global Data, this module keeps state that any function in it may change. Look for the functions that read and write it. Cure: Encapsulate Variable, then move the state into an object that is handed to the code that needs it.',
+      'Stop and look: Mutable Data, this module keeps state that any function in it may reassign. Look for the functions that read and write it. Cure: Encapsulate Variable, then move the state into an object that is handed to the code that needs it.',
     because:
       'the cure moves the state into an object and changes every reader, which needs a person',
   },

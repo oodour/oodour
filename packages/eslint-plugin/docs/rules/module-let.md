@@ -12,7 +12,7 @@ The rule reports a `let` statement placed directly in the body of a module or sc
 block or a class is left alone, and so is a `const`, even one that holds a mutable object. An `export let` is reported
 too.
 
-A module-level variable that any function in the module may reassign is Global Data. Every reader depends on who wrote
+A module-level variable that any function in the module may reassign is Mutable Data. Every reader depends on who wrote
 it last, and the order in which functions run becomes part of the design. Cure: Encapsulate Variable, so the state is
 read and written in one place. A further step this plugin suggests: move that state into an object and hand the object
 to the code that needs it.

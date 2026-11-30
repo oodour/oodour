@@ -146,11 +146,18 @@ Where a smell is known by two names, both are given.
   collaborator can supply an input that is hard to produce. When the inputs stay hard to set up, change the design first
   so they are not: fewer paths (Decompose Conditional, Replace Conditional with Polymorphism), or the collaborator
   passed in. Read the number as a pointer, not a target: a test written to raise it can still check nothing.
-- **Global Data**: state any code can change, a module-level variable, class-level state or a singleton, so when it
-  holds a wrong value nothing points to the code that wrote it. Cure: Encapsulate Variable, every read and write through
-  functions you can find, then narrow its reach until one class or module alone touches the state. Going further, a
-  separate option: pass that object to the code that needs it, rather than have that code reach for it.
-- **Mysterious Name**, **Mutable Data** and **Loops** are smells too. For names, see Naming in
+- **Global Data**: state code anywhere can change, an exported object any importer may modify, class-level state or a
+  singleton, so when it holds a wrong value nothing points to the code that wrote it. Cure: Encapsulate Variable, every
+  read and write through functions you can find, then narrow its reach until one class or module alone touches the
+  state. Going further, a separate option: pass that object to the code that needs it, rather than have that code reach
+  for it.
+- **Mutable Data**: data that changes after it is set, a variable reassigned or a structure modified in place, such as
+  a `let` at the top of a module that the module's functions update. Each reader depends on which write came last, so
+  the order the functions run in becomes part of the design. Cure: Encapsulate Variable, so every write goes through a function you can find; Split Variable
+  when one variable holds values with different meanings; Replace Derived Variable with Query when the value can be
+  worked out from other data. Going further, a separate option: move the state into an object handed to the code that
+  needs it.
+- **Mysterious Name** and **Loops** are smells too. For names, see Naming in
   [duplication-and-abstraction.md](duplication-and-abstraction.md).
 
 Done looks like: each finding names one smell, says what change it makes expensive, and names the cure from the leaf
