@@ -1,4 +1,12 @@
-import { cpSync, existsSync, globSync, readFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  globSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, posix, sep } from 'node:path';
 import type { CreateNodes, TargetConfiguration } from '@nx/devkit';
 
@@ -67,6 +75,36 @@ export function assemble(plugin: string, evals: string, out: string): void {
   });
 }
 
+// The command line the skills pre-approve and the trust gate reads stays; the work moves to the CLI package.
+const thinScript = `import { enableCompileCache } from 'node:module';
+
+enableCompileCache();
+const { runCommand } = await import('@oodour/cli');
+const { status, stdout, stderr } = runCommand(process.argv.slice(2));
+
+process.stdout.write(stdout);
+process.stderr.write(stderr);
+process.exitCode = status;
+`;
+
+/** Turns an assembled copy into the plugin as it will be once the CLI package is published: the CLI is its one dependency. */
+export function useCli(out: string): void {
+  const scripts = join(out, 'scripts');
+
+  for (const file of readdirSync(scripts)) {
+    if (file !== 'trust-gate.ts') {
+      rmSync(join(scripts, file), { recursive: true });
+    }
+  }
+
+  writeFileSync(join(scripts, 'oodour.ts'), thinScript);
+  writeFileSync(
+    join(out, 'package.json'),
+    `${JSON.stringify({ private: true, type: 'module' }, null, 2)}\n`,
+  );
+  rmSync(join(out, 'package-lock.json'), { force: true });
+}
+
 // `claude plugin eval` reads cases only below the plugin root, and the cases stay out of the distributed plugin.
 function assembleTarget(
   root: string,
@@ -131,10 +169,31 @@ export function pluginTargets(
       dependsOn: ['pre-eval'],
       cache: false,
     },
-    // Real-repository cases unpack a pinned commit with a scaffold script, which runs only under --scaffold.
+    // Real-repository cases unpack a pinned commit with a scaffold script, which runs only under --scaffold. A case
+    // that lists Bash may run Node.js, the plugin's own command among it.
     'eval-real': {
-      command: `claude plugin eval ${assembled}-real --scaffold`,
+      command: `claude plugin eval ${assembled}-real --scaffold --allow-tools "Bash(node:*)"`,
       dependsOn: ['pre-eval-real'],
+      cache: false,
+    },
+    // Until the packages are published: the real-repository cases against the plugin as it will call the CLI package,
+    // installed from the packed tarballs. A plugin loaded from a folder gets no automatic install of its dependencies.
+    'pre-eval-real-cli': {
+      executor: 'nx:run-commands',
+      options: {
+        commands: [
+          `node tools/nx/claude-plugin.ts assemble ${root} ${evals}-real ${assembled}-real-cli`,
+          `node tools/nx/claude-plugin.ts use-cli ${assembled}-real-cli`,
+          `npm install --prefix ${assembled}-real-cli --ignore-scripts --no-audit --no-fund ./dist/packages/oodour-core-0.0.0.tgz ./dist/packages/oodour-cli-0.0.0.tgz`,
+        ],
+        parallel: false,
+      },
+      dependsOn: [{ projects: ['core', 'cli'], target: 'pack' }],
+      cache: false,
+    },
+    'eval-real-cli': {
+      command: `claude plugin eval ${assembled}-real-cli --scaffold --allow-tools "Bash(node:*)"`,
+      dependsOn: ['pre-eval-real-cli'],
       cache: false,
     },
     validate: {
@@ -163,20 +222,27 @@ export function pluginTargets(
 }
 
 if (import.meta.main) {
-  const [command, plugin, evals, out, ...rest] = process.argv.slice(2);
+  const [command, ...rest] = process.argv.slice(2);
+  const [plugin, evals, out] = rest;
 
   if (
-    command !== 'assemble' ||
-    plugin === undefined ||
-    evals === undefined ||
-    out === undefined ||
-    rest.length > 0
+    command === 'assemble' &&
+    plugin !== undefined &&
+    evals !== undefined &&
+    out !== undefined &&
+    rest.length === 3
   ) {
+    assemble(plugin, evals, out);
+  } else if (
+    command === 'use-cli' &&
+    plugin !== undefined &&
+    rest.length === 1
+  ) {
+    useCli(plugin);
+  } else {
     console.error(
-      'usage: node tools/nx/claude-plugin.ts assemble <plugin> <evals> <out>',
+      'usage: node tools/nx/claude-plugin.ts assemble <plugin> <evals> <out>\n       node tools/nx/claude-plugin.ts use-cli <assembled plugin>',
     );
     process.exitCode = 2;
-  } else {
-    assemble(plugin, evals, out);
   }
 }

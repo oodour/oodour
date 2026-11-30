@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tempDir } from '../temp-dir.ts';
 import { test } from 'node:test';
@@ -9,6 +15,7 @@ import {
   createNodes,
   pluginTargets,
   scriptTargets,
+  useCli,
 } from './claude-plugin.ts';
 
 function writeTree(
@@ -51,6 +58,41 @@ test('assemble copies the plugin, puts its eval cases under evals/ without past 
   assert.equal(existsSync(join(out, 'stale.md')), false);
 });
 
+test('useCli leaves the trust gate, hands the command to the CLI package and drops the scripts and their pins', () => {
+  const out = tempDir('use-cli-');
+  writeTree(out, {
+    'package.json': '{"dependencies":{"eslint":"10.13.0"}}',
+    'package-lock.json': '{}',
+    'scripts/trust-gate.ts': 'gate',
+    'scripts/command.ts': 'command',
+    'scripts/oodour.ts': 'old',
+    'scripts/tsconfig.json': '{}',
+  });
+
+  useCli(out);
+
+  assert.deepEqual(readdirSync(join(out, 'scripts')).sort(), [
+    'oodour.ts',
+    'trust-gate.ts',
+  ]);
+  assert.equal(
+    readFileSync(join(out, 'scripts/trust-gate.ts'), 'utf8'),
+    'gate',
+  );
+  assert.match(
+    readFileSync(join(out, 'scripts/oodour.ts'), 'utf8'),
+    /await import\('@oodour\/cli'\)/,
+  );
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(out, 'package.json'), 'utf8')),
+    {
+      private: true,
+      type: 'module',
+    },
+  );
+  assert.equal(existsSync(join(out, 'package-lock.json')), false);
+});
+
 const cli = join(import.meta.dirname, 'claude-plugin.ts');
 const noFolders = (): boolean => false;
 
@@ -74,10 +116,24 @@ test('the assemble command assembles the folders it is given', () => {
   );
 });
 
+test('the use-cli command turns the assembled copy it is given over to the CLI package', () => {
+  const workspace = tempDir('use-cli-command-');
+  writeTree(workspace, { 'out/scripts/command.ts': 'command' });
+
+  const run = spawnSync(process.execPath, [cli, 'use-cli', 'out'], {
+    cwd: workspace,
+  });
+
+  assert.equal(run.status, 0);
+  assert.deepEqual(readdirSync(join(workspace, 'out/scripts')), ['oodour.ts']);
+});
+
 test('a missing folder, an extra argument or another command prints the usage and exits 2', () => {
   for (const args of [
     ['assemble', 'plugin'],
     ['assemble', 'plugin', 'evals', 'out', 'extra'],
+    ['use-cli'],
+    ['use-cli', 'out', 'extra'],
     ['build', 'plugin', 'evals', 'out'],
   ]) {
     const run = spawnSync(process.execPath, [cli, ...args], {
@@ -87,7 +143,7 @@ test('a missing folder, an extra argument or another command prints the usage an
     assert.equal(run.status, 2, args.join(' '));
     assert.match(
       run.stderr,
-      /usage: node tools\/nx\/claude-plugin\.ts assemble <plugin> <evals> <out>/,
+      /usage: node tools\/nx\/claude-plugin\.ts assemble <plugin> <evals> <out>\n {7}node tools\/nx\/claude-plugin\.ts use-cli <assembled plugin>/,
     );
   }
 });
@@ -355,15 +411,38 @@ test('pre-eval-real assembles the plugin with its real-repository cases beside t
   ]);
 });
 
-test('eval-real runs the real-repository suite with its scaffold scripts after pre-eval-real, never cached', () => {
+test('eval-real runs the real-repository suite with its scaffold scripts and Node.js after pre-eval-real, never cached', () => {
   const evalReal = pluginTargets('plugins/demo', 'demo', [], noFolders)[
     'eval-real'
   ];
 
   assert.equal(
     evalReal?.command,
-    'claude plugin eval dist/eval/demo-real --scaffold',
+    'claude plugin eval dist/eval/demo-real --scaffold --allow-tools "Bash(node:*)"',
   );
   assert.deepEqual(evalReal.dependsOn, ['pre-eval-real']);
   assert.equal(evalReal.cache, false);
+});
+
+test('eval-real-cli runs the real-repository suite on a copy that calls the packed CLI package, never cached', () => {
+  const targets = pluginTargets('plugins/demo', 'demo', [], noFolders);
+  const options: unknown = targets['pre-eval-real-cli']?.options;
+
+  assert.deepEqual(options, {
+    commands: [
+      'node tools/nx/claude-plugin.ts assemble plugins/demo evals/demo-real dist/eval/demo-real-cli',
+      'node tools/nx/claude-plugin.ts use-cli dist/eval/demo-real-cli',
+      'npm install --prefix dist/eval/demo-real-cli --ignore-scripts --no-audit --no-fund ./dist/packages/oodour-core-0.0.0.tgz ./dist/packages/oodour-cli-0.0.0.tgz',
+    ],
+    parallel: false,
+  });
+  assert.deepEqual(targets['pre-eval-real-cli']?.dependsOn, [
+    { projects: ['core', 'cli'], target: 'pack' },
+  ]);
+  assert.equal(
+    targets['eval-real-cli']?.command,
+    'claude plugin eval dist/eval/demo-real-cli --scaffold --allow-tools "Bash(node:*)"',
+  );
+  assert.deepEqual(targets['eval-real-cli'].dependsOn, ['pre-eval-real-cli']);
+  assert.equal(targets['eval-real-cli'].cache, false);
 });

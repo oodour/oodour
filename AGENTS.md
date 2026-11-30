@@ -255,7 +255,11 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   withholds those tools unless the run grants them; a case still gets only the tools its `allowed_tools` lists, and
   audit-own-change is the one that lists them. `nx run oodour:eval-real` does the same for the
   real-repository cases in `evals/oodour-real/`, whose scaffold scripts unpack a pinned commit of a local clone, and
-  passes `--scaffold` so those scripts run. Every eval round waits for Lars's go-ahead (Lars,
+  passes `--scaffold` so those scripts run, and `--allow-tools "Bash(node:*)"` for real-audit-measured, the one case
+  that lists Bash, so the audit runs the plugin's command. Until the packages are published, `nx run
+  oodour:eval-real-cli` runs the same cases on a copy whose `scripts/` holds only the trust gate and a thin `oodour.ts`
+  that calls `@oodour/cli`, installed there from the packed tarballs: a plugin loaded from a folder gets no automatic
+  install of its dependencies. Every eval round waits for Lars's go-ahead (Lars,
   2026-11-15: "block on me before each round of runs so that I may check remaining token budget in our Claude
   plan"). A round covers Opus at 3 runs a case and Sonnet at 5 (Lars, 2026-11-25: "Our evals should cover Opus at n=3
   and Sonnet at n=5. If skills work in Sonnet, they usually also work in Opus."): `--model claude-opus-5-5 --runs 3`
