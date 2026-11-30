@@ -391,6 +391,29 @@ test('a plugin validates strictly with the Claude Code CLI', () => {
   assert.deepEqual(validate.outputs, []);
 });
 
+test("a plugin's scripts are mutated by the workspace's Stryker configuration named after the plugin, never from cache and never beside another run", () => {
+  const { mutate } = pluginTargets(
+    'plugins/demo',
+    'demo',
+    [],
+    (folder) => folder === 'stryker.demo-scripts.config.ts',
+  );
+
+  assert.deepEqual(mutate, {
+    command:
+      'node --conditions=@oodour/source --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.demo-scripts.config.ts',
+    cache: false,
+    parallelism: false,
+  });
+});
+
+test('a plugin without a Stryker configuration of its own has no mutate target', () => {
+  assert.equal(
+    'mutate' in pluginTargets('plugins/demo', 'demo', [], noFolders),
+    false,
+  );
+});
+
 test('every Markdown file of a plugin is checked against the store at the six-word floor, never from cache', () => {
   const { overlap } = pluginTargets(
     'plugins/demo',

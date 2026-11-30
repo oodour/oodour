@@ -205,8 +205,10 @@ export function pluginTargets(
 ): Record<string, TargetConfiguration> {
   const evals = `evals/${name}`;
   const assembled = `dist/eval/${name}`;
+  const strykerConfig = `stryker.${name}-scripts.config.ts`;
 
   return {
+    ...(exists(strykerConfig) ? { mutate: mutateTarget(strykerConfig) } : {}),
     ...evalTargets(root, evals, assembled),
     'cli-copy': cliCopyTarget(root, evals, assembled),
     validate: {
@@ -216,6 +218,14 @@ export function pluginTargets(
       outputs: [],
     },
     ...sourceTargets(markdown, [evals, `${evals}-real`].filter(exists)),
+  };
+}
+
+function mutateTarget(config: string): TargetConfiguration {
+  return {
+    command: `node --conditions=@oodour/source --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run ${config}`,
+    cache: false,
+    parallelism: false,
   };
 }
 

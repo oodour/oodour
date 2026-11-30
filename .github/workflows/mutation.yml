@@ -43,105 +43,105 @@ jobs:
         include:
           # The eval harness under tools/evals runs in three jobs of its own, about 400 to 500 mutants each.
           - target: tooling
-            config: stryker.config.ts
+            project: tooling
             mutate: .claude/hooks/*.ts,!.claude/hooks/*.test.ts,.claude/mods/oracle-scrub/hooks/scrub.ts,.claude/mods/oracle-guard/hooks/decide.ts,.claude/mods/oracle-guard/hooks/paths.ts,tools/**/*.ts,!tools/**/*.test.ts,!tools/evals/**
           - target: tooling-evals-b
-            config: stryker.config.ts
+            project: tooling
             mutate: tools/evals/eval-b*.ts,!tools/evals/*.test.ts
           - target: tooling-evals-c-g
-            config: stryker.config.ts
+            project: tooling
             mutate: tools/evals/eval-[cg]*.ts,!tools/evals/*.test.ts
           - target: tooling-evals-rest
-            config: stryker.config.ts
+            project: tooling
             mutate: tools/evals/**/*.ts,!tools/evals/eval-b*.ts,!tools/evals/eval-[cg]*.ts,!tools/evals/**/*.test.ts
           # The scripts reach their score on Windows only (see stryker.oodour-scripts.config.ts). As one job they took
           # 44 minutes.
           - target: scripts-a-c
-            config: stryker.oodour-scripts.config.ts
+            project: oodour
             os: windows-latest
             mutate: plugins/oodour/scripts/[a-c]*.ts,!plugins/oodour/scripts/*.test.ts
           - target: scripts-d-f
-            config: stryker.oodour-scripts.config.ts
+            project: oodour
             os: windows-latest
             mutate: plugins/oodour/scripts/[d-f]*.ts,!plugins/oodour/scripts/*.test.ts,!plugins/oodour/scripts/fixtures.ts
           - target: scripts-g
-            config: stryker.oodour-scripts.config.ts
+            project: oodour
             os: windows-latest
             mutate: plugins/oodour/scripts/g*.ts,!plugins/oodour/scripts/*.test.ts
           - target: scripts-h-l
-            config: stryker.oodour-scripts.config.ts
+            project: oodour
             os: windows-latest
             mutate: plugins/oodour/scripts/[h-l]*.ts,!plugins/oodour/scripts/*.test.ts
           - target: scripts-metadata
-            config: stryker.oodour-scripts.config.ts
+            project: oodour
             os: windows-latest
             mutate: plugins/oodour/scripts/metadata.ts
           - target: scripts-metadata-parts
-            config: stryker.oodour-scripts.config.ts
+            project: oodour
             os: windows-latest
             mutate: plugins/oodour/scripts/metadata-*.ts,!plugins/oodour/scripts/*.test.ts
           - target: scripts-rest
-            config: stryker.oodour-scripts.config.ts
+            project: oodour
             os: windows-latest
             mutate: plugins/oodour/scripts/[!a-l]*.ts,!plugins/oodour/scripts/metadata.ts,!plugins/oodour/scripts/metadata-*.ts,!plugins/oodour/scripts/*.test.ts
           # The command-line package started as a copy of the scripts, so it is shared out the same way.
           - target: cli-a-c
-            config: stryker.cli.config.ts
+            project: cli
             os: windows-latest
             mutate: packages/cli/src/[a-c]*.ts,!packages/cli/src/*.test.ts
           - target: cli-d-f
-            config: stryker.cli.config.ts
+            project: cli
             os: windows-latest
             mutate: packages/cli/src/[d-f]*.ts,!packages/cli/src/*.test.ts,!packages/cli/src/fixtures.ts
           - target: cli-g
-            config: stryker.cli.config.ts
+            project: cli
             os: windows-latest
             mutate: packages/cli/src/g*.ts,!packages/cli/src/*.test.ts
           - target: cli-h-l
-            config: stryker.cli.config.ts
+            project: cli
             os: windows-latest
             mutate: packages/cli/src/[h-l]*.ts,!packages/cli/src/*.test.ts
           - target: cli-metadata
-            config: stryker.cli.config.ts
+            project: cli
             os: windows-latest
             mutate: packages/cli/src/metadata.ts
           - target: cli-metadata-parts
-            config: stryker.cli.config.ts
+            project: cli
             os: windows-latest
             mutate: packages/cli/src/metadata-*.ts,!packages/cli/src/*.test.ts
           - target: cli-rest
-            config: stryker.cli.config.ts
+            project: cli
             os: windows-latest
             mutate: packages/cli/src/[!a-l]*.ts,!packages/cli/src/metadata.ts,!packages/cli/src/metadata-*.ts,!packages/cli/src/*.test.ts
           # The core took 19 minutes as one job.
           - target: core-metrics-a-f
-            config: stryker.core.config.ts
+            project: core
             mutate: packages/core/src/metrics/[a-f]*.ts,!packages/core/src/**/*.test.ts
           - target: core-metrics-g-z
-            config: stryker.core.config.ts
+            project: core
             mutate: packages/core/src/metrics/**/*.ts,!packages/core/src/metrics/[a-f]*.ts,!packages/core/src/**/*.test.ts
           - target: core-rest
-            config: stryker.core.config.ts
+            project: core
             mutate: packages/core/src/**/*.ts,!packages/core/src/metrics/**,!packages/core/src/**/*.test.ts
           # The ESLint package took 37 minutes as one job: its mutants run 58 tests each on average, where the other
           # jobs' run 11 to 14.
           - target: eslint-plugin-rules-a-d
-            config: stryker.eslint-plugin.config.ts
+            project: eslint-plugin
             mutate: packages/eslint-plugin/src/rules/[a-d]*.ts,!packages/eslint-plugin/src/**/*.test.ts
           - target: eslint-plugin-rules-e-i
-            config: stryker.eslint-plugin.config.ts
+            project: eslint-plugin
             mutate: packages/eslint-plugin/src/rules/[e-i]*.ts,!packages/eslint-plugin/src/**/*.test.ts
           - target: eslint-plugin-rules-j-m
-            config: stryker.eslint-plugin.config.ts
+            project: eslint-plugin
             mutate: packages/eslint-plugin/src/rules/[j-m]*.ts,!packages/eslint-plugin/src/**/*.test.ts
           - target: eslint-plugin-rules-n-z
-            config: stryker.eslint-plugin.config.ts
+            project: eslint-plugin
             mutate: packages/eslint-plugin/src/rules/**/*.ts,!packages/eslint-plugin/src/rules/[a-m]*.ts,!packages/eslint-plugin/src/**/*.test.ts
           - target: eslint-plugin-rest
-            config: stryker.eslint-plugin.config.ts
+            project: eslint-plugin
             mutate: packages/eslint-plugin/src/**/*.ts,!packages/eslint-plugin/src/rules/**,!packages/eslint-plugin/src/**/*.test.ts
           - target: test-metrics
-            config: stryker.test-metrics.config.ts
+            project: test-metrics
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,12 +166,12 @@ jobs:
       - run: npm ci
         working-directory: oodour
       # The tooling's type check covers eslint.config.ts, which imports the ESLint package's build.
-      - if: matrix.config == 'stryker.config.ts'
+      - if: matrix.project == 'tooling'
         run: npm exec -- nx run eslint-plugin:build
         working-directory: oodour
+      # Nx quotes a forwarded value that holds a glob or a `!`, so the shell passes the patterns to Stryker as they are.
       - run: >-
-          node --conditions=@oodour/source --conditions=@layzee/source
-          node_modules/@stryker-mutator/core/bin/stryker.js run ${{ matrix.config }} --concurrency 4
+          npm exec -- nx run ${{ matrix.project }}:mutate -- --concurrency 4
           ${MUTATE:+--mutate "$MUTATE"}
         working-directory: oodour
         env:
