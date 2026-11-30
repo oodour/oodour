@@ -226,6 +226,24 @@ test("each preset names its rule layers after itself, so ESLint's config inspect
   );
 });
 
+test('each preset sets a rule in one of its two layers, the one outside test files holding only the rules that skip them', () => {
+  const layerIds = (preset: (typeof presetNames)[number]): string[][] =>
+    plugin.configs[preset]
+      .slice(1, 3)
+      .map(({ rules }) => Object.keys(rules ?? {}));
+
+  for (const preset of presetNames) {
+    const [inTestFiles = [], outsideTestFiles = []] = layerIds(preset);
+
+    assert.notEqual(outsideTestFiles.length, 0, preset);
+    assert.deepEqual(
+      outsideTestFiles.filter((id) => inTestFiles.includes(id)),
+      [],
+      preset,
+    );
+  }
+});
+
 test('each preset sets the ABC, Flog and Halstead limits of its tier', async () => {
   const ids = ['abc-size', 'flog-score', 'halstead-volume'].map(
     (name) => `@oodour/${name}`,
