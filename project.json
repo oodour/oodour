@@ -80,7 +80,7 @@
       },
       "dependsOn": [
         {
-          "projects": ["core", "cli", "eslint-plugin", "fallow-config", "test-metrics", "oodour", "tooling"],
+          "projects": ["*"],
           "target": "test"
         }
       ],

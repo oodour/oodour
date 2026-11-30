@@ -179,7 +179,10 @@ export function scriptTargets(
       options: {
         // The tests' V8 coverage goes to the folder nx.json's test defaults name; Node.js adds files to it, never clears it.
         commands: [
-          `node -e "require('node:fs').rmSync('dist/coverage/v8/{projectName}', { recursive: true, force: true })"`,
+          {
+            command: 'node tools/clean-coverage.ts {projectName}',
+            forwardAllArgs: false,
+          },
           `node --test "${scripts}/*.test.ts"`,
         ],
         parallel: false,

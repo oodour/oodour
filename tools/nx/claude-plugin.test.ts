@@ -290,7 +290,10 @@ test("a plugin's scripts are type-checked, linted and tested, the tests cached o
   assert.equal(targets['test']?.executor, 'nx:run-commands');
   assert.deepEqual(targets['test'].options, {
     commands: [
-      `node -e "require('node:fs').rmSync('dist/coverage/v8/{projectName}', { recursive: true, force: true })"`,
+      {
+        command: 'node tools/clean-coverage.ts {projectName}',
+        forwardAllArgs: false,
+      },
       'node --test "plugins/demo/scripts/*.test.ts"',
     ],
     parallel: false,
