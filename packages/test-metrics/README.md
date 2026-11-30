@@ -109,16 +109,17 @@ A function that no test called gets no branch line. Its CRAP score already count
 
 ### Measured on
 
-These numbers come from three TypeScript repositories that test well: 97% of their functions ran in at
+These numbers come from three TypeScript code bases that test well, two of them measured as separate repositories
+before they moved into the muirjs/muir monorepo, whose history holds both commits: 97% of their functions ran in at
 least one test. They were measured at the defaults with the `node:test` reporter on Node.js 24.22.0. Each project's
 own `test` target ran with coverage of that project's source files, test files and fixtures left out. The branch share
 counts the functions a test called, since only those get a branch line.
 
-| Repository                                         | Functions | CRAP lines at 30 | Uncalled public methods | Branch lines |
-| -------------------------------------------------- | --------- | ---------------- | ----------------------- | ------------ |
-| lz-gardener (`6c2401c`, 3 projects)                | 1,055     | 4 (0.4%)         | 0 of 0                  | 69 (6.7%)    |
-| lz-node-test (`aa3bc1b`, 8 projects)               | 823       | 4 (0.5%)         | 4 of 8                  | 31 (3.9%)    |
-| stryker-playwright-runner (`f39d8ac`, 11 projects) | 1,668     | 6 (0.4%)         | 3 of 22                 | 71 (4.4%)    |
+| Repository                                             | Functions | CRAP lines at 30 | Uncalled public methods | Branch lines |
+| ------------------------------------------------------ | --------- | ---------------- | ----------------------- | ------------ |
+| tometo-tub/tometo (`6c2401c`, 3 projects)              | 1,055     | 4 (0.4%)         | 0 of 0                  | 69 (6.7%)    |
+| muirjs/muir, siryn-node-test (`aa3bc1b`, 8 projects)   | 823       | 4 (0.5%)         | 4 of 8                  | 31 (3.9%)    |
+| muirjs/muir, siryn-playwright (`f39d8ac`, 11 projects) | 1,668     | 6 (0.4%)         | 3 of 22                 | 71 (4.4%)    |
 
 ## A called function is not a tested one
 
