@@ -93,7 +93,7 @@ export function useCli(out: string): void {
 
   for (const file of readdirSync(scripts)) {
     if (file !== 'trust-gate.ts') {
-      rmSync(join(scripts, file), { recursive: true });
+      rmSync(join(scripts, file));
     }
   }
 

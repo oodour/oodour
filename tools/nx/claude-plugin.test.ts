@@ -439,6 +439,8 @@ test('eval-real-cli runs the real-repository suite on a copy that calls the pack
   assert.deepEqual(targets['pre-eval-real-cli']?.dependsOn, [
     { projects: ['core', 'cli'], target: 'pack' },
   ]);
+  assert.equal(targets['pre-eval-real-cli'].executor, 'nx:run-commands');
+  assert.equal(targets['pre-eval-real-cli'].cache, false);
   assert.equal(
     targets['eval-real-cli']?.command,
     'claude plugin eval dist/eval/demo-real-cli --scaffold --allow-tools "Bash(node *oodour.ts* hotspots -- *)"',
