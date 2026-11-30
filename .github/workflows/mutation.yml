@@ -165,6 +165,10 @@ jobs:
         working-directory: lz-node-test
       - run: npm ci
         working-directory: oodour
+      # The tooling's type check covers eslint.config.ts, which imports the ESLint package's build.
+      - if: matrix.config == 'stryker.config.ts'
+        run: npm exec -- nx run eslint-plugin:build
+        working-directory: oodour
       - run: >-
           node --conditions=@oodour/source --conditions=@layzee/source
           node_modules/@stryker-mutator/core/bin/stryker.js run ${{ matrix.config }} --concurrency 4
