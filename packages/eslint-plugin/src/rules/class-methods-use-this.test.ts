@@ -19,6 +19,31 @@ test('the strict preset reports a method that uses no state with a message that 
   ]);
 });
 
+test("the rule fails on a file ESLint's own parser read, naming the parser it needs", () => {
+  assert.throws(
+    () =>
+      presetMessages(
+        'strict',
+        'class-methods-use-this',
+        'class NoDiscount { rate() { return 0; } }',
+        'discount.js',
+      ),
+    /@oodour\/class-methods-use-this needs typescript-eslint's parser/,
+  );
+});
+
+test("the strict preset reports in a JavaScript file that typescript-eslint's parser reads", () => {
+  const messages = presetMessages(
+    'strict',
+    'class-methods-use-this',
+    'class NoDiscount { rate() { return 0; } }',
+    'discount.js',
+    ['**/*.js'],
+  );
+
+  assert.equal(messages.length, 1);
+});
+
 testRule(classMethodsUseThis, {
   valid: [
     'interface Discount { rate(): number }\nclass NoDiscount implements Discount { rate() { return 0; } }',

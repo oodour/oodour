@@ -106,6 +106,8 @@ export interface WrappedRuleDefinition<TOptions extends readonly unknown[]> {
   readonly docs: OopRuleDocs & { readonly description: string };
   readonly message: string;
   readonly defaultOptions: TOptions;
+  /** The wrapped rule reads fields only typescript-eslint's parser sets, and crashes on a tree another parser built. */
+  readonly needsTypeScriptParser?: boolean;
 }
 
 /**
@@ -134,6 +136,19 @@ export function wrapRule<TOptions extends readonly unknown[]>(
       if (upstream === undefined) {
         throw new Error(
           `@oodour/${name} wraps ${wraps}, which could not be loaded: install its plugin.`,
+        );
+      }
+
+      if (
+        definition.needsTypeScriptParser === true &&
+        !(
+          context.sourceCode.parserServices !== undefined &&
+          'esTreeNodeToTSNodeMap' in context.sourceCode.parserServices
+        )
+      ) {
+        throw new Error(
+          `@oodour/${name} needs typescript-eslint's parser, which reads JavaScript too: set ` +
+            '`languageOptions.parser` for the files it lints.',
         );
       }
 

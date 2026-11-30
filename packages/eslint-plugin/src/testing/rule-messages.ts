@@ -31,9 +31,13 @@ export function presetMessages(
   name: string,
   code: string,
   filename: string,
+  typeScriptParserFiles: readonly string[] = ['**/*.ts'],
 ): readonly string[] {
   const config = defineConfig(
-    { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser } },
+    {
+      files: [...typeScriptParserFiles],
+      languageOptions: { parser: tseslint.parser },
+    },
     plugin.configs[preset],
   );
 
