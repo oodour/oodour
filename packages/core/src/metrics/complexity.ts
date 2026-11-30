@@ -19,7 +19,7 @@ export const complexity = defineMetric({
 });
 
 /** The node types that always add one path. */
-const alwaysBranching = new Set<string>([
+const alwaysBranching: ReadonlySet<AST_NODE_TYPES> = new Set([
   AST_NODE_TYPES.CatchClause,
   AST_NODE_TYPES.ConditionalExpression,
   AST_NODE_TYPES.LogicalExpression,
@@ -37,7 +37,6 @@ function pathsAdded(node: TSESTree.Node): number {
     return 1;
   }
 
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a count over AST_NODE_TYPES where every other node type adds no path; listing them all would bury the few that do
   switch (node.type) {
     case AST_NODE_TYPES.SwitchCase: {
       return node.test === null ? 0 : 1;

@@ -54,7 +54,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "node -e \"require('node:fs').rmSync('dist/coverage/v8/tooling', { recursive: true, force: true })\"",
+          { "command": "node tools/clean-coverage.ts {projectName}", "forwardAllArgs": false },
           "node --test \"*.test.ts\" \".claude/hooks/*.test.ts\" \"tools/*.test.ts\" \"tools/evals/*.test.ts\" \"tools/nx/*.test.ts\" \".claude/mods/oracle-scrub/.node-test/*.test.ts\" \".claude/mods/oracle-guard/.node-test/*.test.ts\""
         ],
         "parallel": false

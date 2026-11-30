@@ -107,7 +107,7 @@ class NodeCoverageJoin {
     const calledNested = nested.filter((inner) => this.#calledSites.has(inner));
 
     return {
-      coverage: ranShare(own),
+      coverage: lineShare(own),
       untestedBranches: this.#untakenBlocks.filter(({ line }) =>
         ownsLine(site, calledNested, line),
       ).length,
@@ -147,7 +147,7 @@ function untakenBlocksOf(coverage: NodeFileCoverage): Counted[] {
  * The share of the function's own lines that ran. With its first line left out of the coverage, a function whose other
  * lines are all a function inside it has no line of its own, so a call covers it.
  */
-function ranShare(own: readonly Counted[]): number {
+function lineShare(own: readonly Counted[]): number {
   return own.length > 0
     ? own.filter(({ count }) => count > 0).length / own.length
     : 1;

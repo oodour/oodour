@@ -150,7 +150,6 @@ type Member =
   | TSESTree.PropertyDefinition;
 
 function memberOf(parent: TSESTree.Node | undefined): Member | undefined {
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a narrowing over AST_NODE_TYPES where every other parent type is no member; listing them all would bury the three that are
   switch (parent?.type) {
     case AST_NODE_TYPES.MethodDefinition:
     case AST_NODE_TYPES.Property:
@@ -230,10 +229,7 @@ function memberKind(member: Member): string {
 
 /** The member's `#name`, its static name, or else the function's own name. */
 function memberNameWords(member: Member, node: FunctionNode): string[] {
-  if (
-    !member.computed &&
-    member.key.type === AST_NODE_TYPES.PrivateIdentifier
-  ) {
+  if (isPrivate(member)) {
     return [`#${member.key.name}`];
   }
 
@@ -242,14 +238,15 @@ function memberNameWords(member: Member, node: FunctionNode): string[] {
   return name === undefined ? [] : [`'${name}'`];
 }
 
-function isPrivate(member: Member): boolean {
+function isPrivate(
+  member: Member,
+): member is Member & { readonly key: TSESTree.PrivateIdentifier } {
   return (
     !member.computed && member.key.type === AST_NODE_TYPES.PrivateIdentifier
   );
 }
 
 function staticPropertyName({ key, computed }: Member): string | undefined {
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a member key can be any expression; every kind but these three has no static name, and listing them all would bury the three
   switch (key.type) {
     case AST_NODE_TYPES.Identifier: {
       return computed ? undefined : key.name;

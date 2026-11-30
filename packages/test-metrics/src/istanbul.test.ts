@@ -240,13 +240,16 @@ test('a function counts the paths of its own branches no test took, and says whe
 });
 
 test("Vitest's coverage map gives each file's coverage by its path, read through the map's own JSON form", () => {
+  const branchEndingWithoutColumn = {
+    loc: { start: at(2, 2), end: { line: 2, column: null } },
+  };
   const order = {
     path: 'D:/app/src/order.ts',
     ...settleCoverage({
       f: { '0': 1 },
       statementMap: { '0': span(2, 2, 2, 31) },
       s: { '0': 1 },
-      branchMap: { '0': { loc: { start: at(2, 2) } } },
+      branchMap: { '0': branchEndingWithoutColumn },
       b: { '0': [1, 0] },
     }),
   };

@@ -276,7 +276,6 @@ const equalityOperators = new Set(['===', '!==', '==', '!=']);
 function isTest(node: TSESTree.Node): boolean {
   const { parent } = node;
 
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a predicate over AST_NODE_TYPES: every other parent type is no test, and listing them all would bury the few that are
   switch (parent?.type) {
     case T.ConditionalExpression:
     case T.DoWhileStatement:

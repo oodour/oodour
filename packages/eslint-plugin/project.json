@@ -34,7 +34,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "node -e \"require('node:fs').rmSync('dist/coverage/v8/eslint-plugin', { recursive: true, force: true })\"",
+          { "command": "node tools/clean-coverage.ts {projectName}", "forwardAllArgs": false },
           "node --conditions=@oodour/source --test \"packages/eslint-plugin/src/**/*.test.ts\""
         ],
         "parallel": false

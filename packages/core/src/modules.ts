@@ -94,50 +94,55 @@ function linkReexports(
   );
 }
 
-/**
- * The concrete class `file` exports as `name`, through any re-exports. Each file and name is looked at once per
- * search, so files that re-export each other cost no more than a chain.
- */
 function classExported(
   linked: ReadonlyMap<string, Linked>,
   file: string,
   name: string,
 ): string | undefined {
-  const seen = new Set<string>();
-  const search = (at: string, wanted: string): string | undefined => {
-    const facts = linked.get(at);
+  return new ReexportSearch(linked).classExported(file, name);
+}
+
+/**
+ * The concrete class a file exports under a name, through any re-exports. Each file and name is looked at once per
+ * search, so files that re-export each other cost no more than a chain.
+ */
+class ReexportSearch {
+  readonly #linked: ReadonlyMap<string, Linked>;
+  readonly #seen = new Set<string>();
+
+  constructor(linked: ReadonlyMap<string, Linked>) {
+    this.#linked = linked;
+  }
+
+  classExported(at: string, wanted: string): string | undefined {
+    const facts = this.#linked.get(at);
     const key = `${at}\n${wanted}`;
 
-    if (facts === undefined || seen.has(key)) {
+    if (facts === undefined || this.#seen.has(key)) {
       return undefined;
     }
 
-    seen.add(key);
+    this.#seen.add(key);
 
     return (
       facts.shape.classNameByExportName.get(wanted) ??
-      searchReexports(facts, wanted, search)
+      this.#throughReexports(facts, wanted)
     );
-  };
-
-  return search(file, name);
-}
-
-function searchReexports(
-  { reexports }: Linked,
-  wanted: string,
-  search: (at: string, wanted: string) => string | undefined,
-): string | undefined {
-  for (const { from, originalNameByExportName } of reexports) {
-    const original = passedOnAs(originalNameByExportName, wanted);
-    const found = original === undefined ? undefined : search(from, original);
-
-    if (found !== undefined) {
-      return found;
-    }
   }
 
-  return undefined;
+  #throughReexports({ reexports }: Linked, wanted: string): string | undefined {
+    for (const { from, originalNameByExportName } of reexports) {
+      const original = passedOnAs(originalNameByExportName, wanted);
+      const found =
+        original === undefined ? undefined : this.classExported(from, original);
+
+      if (found !== undefined) {
+        return found;
+      }
+    }
+
+    return undefined;
+  }
 }
 
 /** Who imports each file, counting an import of a file that only re-exports as an import of what it re-exports. */

@@ -31,7 +31,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "node -e \"require('node:fs').rmSync('dist/coverage/v8/cli', { recursive: true, force: true })\"",
+          { "command": "node tools/clean-coverage.ts {projectName}", "forwardAllArgs": false },
           "node --conditions=@oodour/source --test \"packages/cli/src/*.test.ts\""
         ],
         "parallel": false

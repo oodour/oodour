@@ -89,7 +89,7 @@ class IstanbulJoin {
         line: start.line,
         name,
         complexity,
-        coverage: ranShare(this.#statements.filter(isOwn), called),
+        coverage: statementShare(this.#statements.filter(isOwn), called),
         called,
         publicMethod,
         untestedBranches: this.#branches
@@ -140,7 +140,10 @@ function ownTest(
 }
 
 /** The share of the statements that ran; a function with no statement of its own counts as run when it was called. */
-function ranShare(own: readonly CoveredStatement[], called: boolean): number {
+function statementShare(
+  own: readonly CoveredStatement[],
+  called: boolean,
+): number {
   return own.length > 0
     ? own.filter(({ ran }) => ran).length / own.length
     : Number(called);

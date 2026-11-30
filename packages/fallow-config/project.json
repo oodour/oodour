@@ -16,7 +16,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "node -e \"require('node:fs').rmSync('dist/coverage/v8/fallow-config', { recursive: true, force: true })\"",
+          { "command": "node tools/clean-coverage.ts {projectName}", "forwardAllArgs": false },
           "node --test \"packages/fallow-config/src/**/*.test.ts\""
         ],
         "parallel": false

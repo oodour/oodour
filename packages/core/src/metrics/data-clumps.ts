@@ -131,11 +131,11 @@ function parameterNames(fn: TSESTree.FunctionLike): readonly string[] {
  * reported the same function more than once.
  */
 function largestClumps(functions: readonly ClumpHolder[]): DataClump[] {
-  const index = new NameLists(functions);
+  const lists = new NameLists(functions);
   // Each pair meets its own two lists among the thirds, so the pair itself is collected there.
-  const candidates = index.sharedWithEach(index.pairs().values());
+  const candidates = lists.sharedWithEach(lists.pairs().values());
   const clumps = [...candidates.values()].flatMap((names) =>
-    index.clumpOf(names),
+    lists.clumpOf(names),
   );
 
   return withoutContained(clumps);

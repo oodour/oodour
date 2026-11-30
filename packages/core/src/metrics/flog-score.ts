@@ -184,50 +184,14 @@ function callEvent(
   };
 }
 
-/** The Flog event of one node: its A, B and C weights and where its children sit. */
-function eventOf(node: TSESTree.Node): Event {
-  if (isFunction(node) || isTypeOnly(node)) {
-    return { parts: [] };
-  }
-
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a dispatch over AST_NODE_TYPES whose default hands every other node type to branchEvent; listing them all would bury the few scored here
-  switch (node.type) {
-    case T.CallExpression:
-    case T.NewExpression: {
-      return callEvent(node);
-    }
-    case T.BlockStatement: {
-      return blockEvent(node);
-    }
-    case T.AssignmentExpression: {
-      return assignmentEvent(node);
-    }
-    case T.BinaryExpression: {
-      return binaryEvent(node);
-    }
-    default: {
-      return leafEvent(node);
-    }
-  }
+/** A declaration with a value assigns. */
+function declaratorEvent(node: TSESTree.VariableDeclarator): Event {
+  return { a: node.init === null ? 0 : 1 };
 }
 
-/** A declaration or an update assigns, and a magic number costs a little; any other node may be a branch. */
-function leafEvent(node: TSESTree.Node): Event {
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a dispatch over AST_NODE_TYPES whose default hands every other node type to branchEvent; listing them all would bury the few scored here
-  switch (node.type) {
-    case T.VariableDeclarator: {
-      return { a: node.init === null ? 0 : 1 };
-    }
-    case T.UpdateExpression: {
-      return { a: 1 };
-    }
-    case T.Literal: {
-      return { c: isMagicNumber(node) ? 0.25 : 0 };
-    }
-    default: {
-      return branchEvent(node);
-    }
-  }
+/** A magic number costs a little. */
+function literalEvent(node: TSESTree.Literal): Event {
+  return { c: isMagicNumber(node) ? 0.25 : 0 };
 }
 
 /** A block of two or more statements, other than a function's body, puts them one step deeper. */
@@ -263,6 +227,7 @@ function binaryEvent(node: TSESTree.BinaryExpression): Event {
   };
 }
 
+/** A branch, a loop or a `catch` counts B 1 and puts its bodies one step deeper. */
 const branch = (
   level: readonly Part[0][],
   deeper: readonly Part[0][],
@@ -274,10 +239,41 @@ const branch = (
   ],
 });
 
-/** A branch counts B 1 and puts its bodies one step deeper; Flog's `else` of a `case` stays at the case's depth. */
-function branchEvent(node: TSESTree.Node): Event {
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a dispatch over AST_NODE_TYPES whose default hands every other node type to loopEvent; listing them all would bury the branches scored here
+/** Flog's `else` of a `case` stays at the case's depth. */
+function switchCaseEvent(node: TSESTree.SwitchCase): Event {
+  return node.test === null ? {} : branch([node.test], node.consequent);
+}
+
+/** The Flog event of one node: its A, B and C weights and where its children sit. */
+// eslint-disable-next-line @oodour/abc-size, @oodour/flog-score, @oodour/halstead-volume -- a flat dispatch table: each case is a one-line call to its node type's handler
+function eventOf(node: TSESTree.Node): Event {
+  if (isFunction(node) || isTypeOnly(node)) {
+    return { parts: [] };
+  }
+
   switch (node.type) {
+    case T.CallExpression:
+    case T.NewExpression: {
+      return callEvent(node);
+    }
+    case T.BlockStatement: {
+      return blockEvent(node);
+    }
+    case T.AssignmentExpression: {
+      return assignmentEvent(node);
+    }
+    case T.BinaryExpression: {
+      return binaryEvent(node);
+    }
+    case T.VariableDeclarator: {
+      return declaratorEvent(node);
+    }
+    case T.UpdateExpression: {
+      return { a: 1 };
+    }
+    case T.Literal: {
+      return literalEvent(node);
+    }
     case T.IfStatement:
     case T.ConditionalExpression: {
       return branch([node.test], [node.consequent, node.alternate]);
@@ -289,18 +285,8 @@ function branchEvent(node: TSESTree.Node): Event {
       return branch([node.discriminant], node.cases);
     }
     case T.SwitchCase: {
-      return node.test === null ? {} : branch([node.test], node.consequent);
+      return switchCaseEvent(node);
     }
-    default: {
-      return loopEvent(node);
-    }
-  }
-}
-
-/** A loop, or a `catch`, counts B 1 and puts its body one step deeper. */
-function loopEvent(node: TSESTree.Node): Event {
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a dispatch over AST_NODE_TYPES where every other node type is no event; listing them all would bury the loops scored here
-  switch (node.type) {
     case T.WhileStatement:
     case T.DoWhileStatement: {
       return branch([], [node.test, node.body]);

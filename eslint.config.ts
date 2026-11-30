@@ -58,6 +58,19 @@ export default tseslint.config(
     config.rules === undefined ? config : { ...config, files: typedFiles },
   ),
   {
+    // A tree walker's switch over the parser's ~170 node types picks a few and hands the rest to its default.
+    files: [
+      'packages/core/src/**/*.ts',
+      'packages/eslint-plugin/src/rules/**/*.ts',
+    ],
+    rules: {
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+    },
+  },
+  {
     // The engine's generic `on` overloads expand each hook parameter to a union of every event's hook,
     // which this check walks for each call: minutes per file against 1 s for tsc. Hooks return
     // `Result | Promise<Result>`, never void, so the check cannot fire on them.
