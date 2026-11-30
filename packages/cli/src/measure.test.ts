@@ -53,6 +53,36 @@ test('each function gets a row with every unit metric that measures it, in sourc
   ]);
 });
 
+test('an overload signature, which only some metrics measure, and a nested function keep their place in source order', (context) => {
+  const root = folderWith(context, {
+    'a.ts': [
+      'export function outer() {',
+      '  function inner() {}',
+      '  return inner;',
+      '}',
+      'export function pick(a: string): string;',
+      'export function pick(a: number): number;',
+      'export function pick(a: unknown) {',
+      '  return a;',
+      '}',
+    ].join('\n'),
+  });
+  outsideAnyRepository(context);
+
+  const [measured] = measureFiles(root, false).files;
+
+  assert.deepEqual(
+    measured?.functions.map((row) => [row['name'], row['line']]),
+    [
+      ["Function 'outer'", 1],
+      ["Function 'inner'", 2],
+      ["Function 'pick'", 5],
+      ["Function 'pick'", 6],
+      ["Function 'pick'", 7],
+    ],
+  );
+});
+
 test('the results of the file-wide metrics come with their lines, in line order', (context) => {
   const root = folderWith(context, {
     'a.ts': [

@@ -267,10 +267,7 @@ function unitRows(
   }
 
   return [...rows.values()]
-    .sort(
-      // Stryker disable next-line LzJsNumericLiteral: rows arrive in source order but for signatures, which hold no other unit, so comparing where one ends with where the other starts gives the same order
-      (a, b) => a.unit.node.range[0] - b.unit.node.range[0],
-    )
+    .sort((a, b) => a.unit.node.range[0] - b.unit.node.range[0])
     .map(({ unit, values }) => ({
       name: unitName(unit),
       line: lineOf(unit.node),
