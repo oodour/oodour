@@ -57,14 +57,34 @@ function parseLine(line: string): unknown {
   }
 }
 
-// Claude Code can write one message's content blocks as several records that share its id.
-export function lastAssistantText(transcript: string): string {
-  const records = transcript.trim().split('\n').map(parseLine);
-  const messages = records.flatMap((record) =>
+function assistantMessages(
+  records: readonly unknown[],
+): Record<string, unknown>[] {
+  return records.flatMap((record) =>
     isRecord(record) && record['type'] === 'assistant'
       ? [isRecord(record['message']) ? record['message'] : {}]
       : [],
   );
+}
+
+// The last message with every record before it that shares its id.
+function trailingMessages(
+  messages: readonly Record<string, unknown>[],
+  last: Record<string, unknown>,
+): readonly Record<string, unknown>[] {
+  const id = last['id'];
+
+  return id === undefined
+    ? [last]
+    : messages.slice(
+        messages.findLastIndex((message) => message['id'] !== id) + 1,
+      );
+}
+
+// Claude Code can write one message's content blocks as several records that share its id.
+export function lastAssistantText(transcript: string): string {
+  const records = transcript.trim().split('\n').map(parseLine);
+  const messages = assistantMessages(records);
   const last = messages.at(-1);
 
   // A half-written last line may be the final report, so an earlier message must not stand in for it.
@@ -79,15 +99,9 @@ export function lastAssistantText(transcript: string): string {
     return '';
   }
 
-  const id = last['id'];
-  const trailing =
-    id === undefined
-      ? [last]
-      : messages.slice(
-          messages.findLastIndex((message) => message['id'] !== id) + 1,
-        );
-
-  return trailing.map((message) => textBlocks(message['content'])).join('\n');
+  return trailingMessages(messages, last)
+    .map((message) => textBlocks(message['content']))
+    .join('\n');
 }
 
 function report(input: HookInput): string {
@@ -162,24 +176,33 @@ export function run(
       write(output(input, reason));
     }
   } catch (error) {
-    const message = `oracle-hand-back: the gate failed (${error instanceof Error ? error.message : String(error)}).`;
+    reportFailure(input, error, write, warn);
+  }
+}
 
-    if (input?.hookEventName === 'SubagentStop' && !input.stopHookActive) {
-      write(
-        output(
-          input,
-          `${message} Your report was not checked. Send it again as your last message.`,
-        ),
-      );
-    } else if (input?.hookEventName === 'SubagentStop') {
-      warn(message);
-    } else {
-      write(
-        denyOutput(
-          `${message} Nothing was delivered; tell the driver the gate failed.`,
-        ),
-      );
-    }
+function reportFailure(
+  input: HookInput | undefined,
+  error: unknown,
+  write: (output: string) => void,
+  warn: (message: string) => void,
+): void {
+  const message = `oracle-hand-back: the gate failed (${error instanceof Error ? error.message : String(error)}).`;
+
+  if (input?.hookEventName === 'SubagentStop' && !input.stopHookActive) {
+    write(
+      output(
+        input,
+        `${message} Your report was not checked. Send it again as your last message.`,
+      ),
+    );
+  } else if (input?.hookEventName === 'SubagentStop') {
+    warn(message);
+  } else {
+    write(
+      denyOutput(
+        `${message} Nothing was delivered; tell the driver the gate failed.`,
+      ),
+    );
   }
 }
 

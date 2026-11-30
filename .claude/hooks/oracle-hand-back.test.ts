@@ -65,23 +65,20 @@ test('a SubagentStop answer that copies is sent back, and a clean one passes', (
   );
 });
 
+const oracleCopy = handback(copied);
+const reviewerCopy = handback(copied, 'oracle-reviewer');
+const curatorCopy = handback(copied, 'oracle-curator');
+const cleanHandback = handback('A fox leaps a sleepy hound.');
+const emptyStop = stop({ agent_type: 'oracle' });
+
 test('a SubagentHandback report is read from its message, where SubagentStop has none', () => {
   const store = corpus();
 
-  assert.match(review(handback(copied), store) ?? '', /Nothing was delivered/);
-  assert.match(
-    review(handback(copied, 'oracle-reviewer'), store) ?? '',
-    /Nothing was delivered/,
-  );
-  assert.match(
-    review(handback(copied, 'oracle-curator'), store) ?? '',
-    /Nothing was delivered/,
-  );
-  assert.equal(
-    review(handback('A fox leaps a sleepy hound.'), store),
-    undefined,
-  );
-  assert.equal(review(stop({ agent_type: 'oracle' }), store), undefined);
+  assert.match(review(oracleCopy, store) ?? '', /Nothing was delivered/);
+  assert.match(review(reviewerCopy, store) ?? '', /Nothing was delivered/);
+  assert.match(review(curatorCopy, store) ?? '', /Nothing was delivered/);
+  assert.equal(review(cleanHandback, store), undefined);
+  assert.equal(review(emptyStop, store), undefined);
 });
 
 test('agents other than the oracle agents, and other tools, are not gated', () => {
@@ -109,30 +106,26 @@ test('agents other than the oracle agents, and other tools, are not gated', () =
   );
 });
 
-test('the last assistant text is read from a transcript when the stop carries none', () => {
-  const transcript = [
-    JSON.stringify({
-      type: 'assistant',
-      message: { content: [{ type: 'text', text: 'first' }] },
-    }),
-    JSON.stringify({ type: 'user', message: { content: 'question' } }),
-    JSON.stringify({
-      type: 'assistant',
-      message: {
-        content: [{ type: 'tool_use' }, { type: 'text', text: 'last' }],
-      },
-    }),
-  ].join('\n');
+const mixedTranscript = [
+  JSON.stringify({
+    type: 'assistant',
+    message: { content: [{ type: 'text', text: 'first' }] },
+  }),
+  JSON.stringify({ type: 'user', message: { content: 'question' } }),
+  JSON.stringify({
+    type: 'assistant',
+    message: {
+      content: [{ type: 'tool_use' }, { type: 'text', text: 'last' }],
+    },
+  }),
+].join('\n');
+const plainTranscript = JSON.stringify({
+  type: 'assistant',
+  message: { content: 'plain' },
+});
+const userOnlyTranscript = JSON.stringify({ type: 'user' });
 
-  assert.equal(lastAssistantText(transcript), 'last');
-  assert.equal(
-    lastAssistantText(
-      JSON.stringify({ type: 'assistant', message: { content: 'plain' } }),
-    ),
-    'plain',
-  );
-  assert.equal(lastAssistantText(JSON.stringify({ type: 'user' })), '');
-
+function copiedTranscriptFile(): string {
   const dir = tempDir('oracle-transcript-');
   const path = join(dir, 't.jsonl');
   writeFileSync(
@@ -142,6 +135,16 @@ test('the last assistant text is read from a transcript when the stop carries no
       message: { content: [{ type: 'text', text: copied }] },
     }),
   );
+
+  return path;
+}
+
+test('the last assistant text is read from a transcript when the stop carries none', () => {
+  assert.equal(lastAssistantText(mixedTranscript), 'last');
+  assert.equal(lastAssistantText(plainTranscript), 'plain');
+  assert.equal(lastAssistantText(userOnlyTranscript), '');
+
+  const path = copiedTranscriptFile();
 
   assert.match(
     review(

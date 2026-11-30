@@ -26,48 +26,31 @@ const call = (
     { projectDir },
   );
 
+const absoluteIndexRead = {
+  file_path: 'D:\\repo\\.oracle\\metz-talks\\index.md',
+};
+const storeGlob = { pattern: '.oracle/**/*.md' };
+const storeGrep = { pattern: 'x', path: '.oracle' };
+const storeCat = { command: 'cat .oracle/99-bottles-2e-js/index.md' };
+const upperCaseGetContent = { command: 'Get-Content .ORACLE\\x.md' };
+const storeWrite = { file_path: '.oracle/new.md', content: 'x' };
+const storeNotebook = { notebook_path: '.oracle/n.ipynb' };
+const indexRead = { file_path: '.oracle/99-bottles-2e-js/index.md' };
+const mcpStoreRead = { path: '/repo/.oracle/a.md' };
+
 test('the guard denies the driver and other agents every route into the store', () => {
+  assert.match(call('Read', absoluteIndexRead) ?? '', /oracle-guard/);
+  assert.match(call('Glob', storeGlob) ?? '', /oracle-guard/);
+  assert.match(call('Grep', storeGrep) ?? '', /oracle-guard/);
+  assert.match(call('Bash', storeCat) ?? '', /oracle-guard/);
+  assert.match(call('PowerShell', upperCaseGetContent) ?? '', /oracle-guard/);
+  assert.match(call('Write', storeWrite) ?? '', /oracle-guard/);
+  assert.match(call('NotebookEdit', storeNotebook) ?? '', /oracle-guard/);
   assert.match(
-    call('Read', { file_path: 'D:\\repo\\.oracle\\metz-talks\\index.md' }) ??
-      '',
+    call('Read', indexRead, 'general-purpose') ?? '',
     /oracle-guard/,
   );
-  assert.match(
-    call('Glob', { pattern: '.oracle/**/*.md' }) ?? '',
-    /oracle-guard/,
-  );
-  assert.match(
-    call('Grep', { pattern: 'x', path: '.oracle' }) ?? '',
-    /oracle-guard/,
-  );
-  assert.match(
-    call('Bash', { command: 'cat .oracle/99-bottles-2e-js/index.md' }) ?? '',
-    /oracle-guard/,
-  );
-  assert.match(
-    call('PowerShell', { command: 'Get-Content .ORACLE\\x.md' }) ?? '',
-    /oracle-guard/,
-  );
-  assert.match(
-    call('Write', { file_path: '.oracle/new.md', content: 'x' }) ?? '',
-    /oracle-guard/,
-  );
-  assert.match(
-    call('NotebookEdit', { notebook_path: '.oracle/n.ipynb' }) ?? '',
-    /oracle-guard/,
-  );
-  assert.match(
-    call(
-      'Read',
-      { file_path: '.oracle/99-bottles-2e-js/index.md' },
-      'general-purpose',
-    ) ?? '',
-    /oracle-guard/,
-  );
-  assert.match(
-    call('mcp__fs__read_file', { path: '/repo/.oracle/a.md' }) ?? '',
-    /oracle-guard/,
-  );
+  assert.match(call('mcp__fs__read_file', mcpStoreRead) ?? '', /oracle-guard/);
 });
 
 test('a store name right after a shell redirection is denied', () => {
@@ -463,58 +446,33 @@ test('the listing exception covers the listing alone', () => {
   );
 });
 
+const reviewerGlob = { pattern: '*.md', path: '.oracle/metz-talks' };
+const curatorCopy = { command: 'cp a.md .oracle/metz-written/a.md' };
+const overlapAtSix = {
+  command: 'node tools/source-overlap.ts --min-words 6 draft.md',
+};
+const overlapOnStore = {
+  command: 'node tools\\source-overlap.ts .oracle/a.md',
+};
+const storeCheck = { command: 'node tools/store-check.ts' };
+const storeCheckThenCat = {
+  command: 'node tools/store-check.ts\ncat .oracle/a.md',
+};
+const agentsWrite = { file_path: 'AGENTS.md', content: 'keep out of .oracle/' };
+const literalGrep = { pattern: '\\.oracle', path: 'AGENTS.md' };
+const overlapTestRead = { file_path: 'tools/source-overlap.test.ts' };
+
 test('the guard lets the permitted routes through', () => {
-  assert.equal(
-    call('Read', { file_path: '.oracle/99-bottles-2e-js/index.md' }, 'oracle'),
-    undefined,
-  );
-  assert.equal(
-    call(
-      'Glob',
-      { pattern: '*.md', path: '.oracle/metz-talks' },
-      'oracle-reviewer',
-    ),
-    undefined,
-  );
-  assert.equal(
-    call(
-      'Bash',
-      { command: 'cp a.md .oracle/metz-written/a.md' },
-      'oracle-curator',
-    ),
-    undefined,
-  );
-  assert.equal(
-    call('Bash', {
-      command: 'node tools/source-overlap.ts --min-words 6 draft.md',
-    }),
-    undefined,
-  );
-  assert.equal(
-    call('Bash', { command: 'node tools\\source-overlap.ts .oracle/a.md' }),
-    undefined,
-  );
-  assert.equal(
-    call('Bash', { command: 'node tools/store-check.ts' }),
-    undefined,
-  );
-  assert.match(
-    call('Bash', { command: 'node tools/store-check.ts\ncat .oracle/a.md' }) ??
-      '',
-    /oracle-guard/,
-  );
-  assert.equal(
-    call('Write', { file_path: 'AGENTS.md', content: 'keep out of .oracle/' }),
-    undefined,
-  );
-  assert.equal(
-    call('Grep', { pattern: '\\.oracle', path: 'AGENTS.md' }),
-    undefined,
-  );
-  assert.equal(
-    call('Read', { file_path: 'tools/source-overlap.test.ts' }),
-    undefined,
-  );
+  assert.equal(call('Read', indexRead, 'oracle'), undefined);
+  assert.equal(call('Glob', reviewerGlob, 'oracle-reviewer'), undefined);
+  assert.equal(call('Bash', curatorCopy, 'oracle-curator'), undefined);
+  assert.equal(call('Bash', overlapAtSix), undefined);
+  assert.equal(call('Bash', overlapOnStore), undefined);
+  assert.equal(call('Bash', storeCheck), undefined);
+  assert.match(call('Bash', storeCheckThenCat) ?? '', /oracle-guard/);
+  assert.equal(call('Write', agentsWrite), undefined);
+  assert.equal(call('Grep', literalGrep), undefined);
+  assert.equal(call('Read', overlapTestRead), undefined);
 });
 
 test('a browser url naming the store is denied', () => {
@@ -565,20 +523,22 @@ test('an Agent prompt carrying an index path, the permitted route, is allowed', 
   );
 });
 
+const messageTools = [
+  'SendMessage',
+  'SubagentHandback',
+  'TaskCreate',
+  'TaskUpdate',
+  'Skill',
+  'ScheduleWakeup',
+  'CronCreate',
+  'PushNotification',
+  'SendFeedback',
+] as const;
+
 test('only the message tools carry free text past the guard', () => {
   const text = 'ask the oracle with .oracle/metz-talks/index.md';
 
-  for (const tool of [
-    'SendMessage',
-    'SubagentHandback',
-    'TaskCreate',
-    'TaskUpdate',
-    'Skill',
-    'ScheduleWakeup',
-    'CronCreate',
-    'PushNotification',
-    'SendFeedback',
-  ]) {
+  for (const tool of messageTools) {
     assert.equal(
       call(tool, { message: text, prompt: text, args: text }),
       undefined,
@@ -681,58 +641,41 @@ test('a curator write that climbs out of the store is denied', () => {
   );
 });
 
-test('the curator writes inside the store and keeps its other tools everywhere', () => {
-  const curator = (
-    toolName: string,
-    toolInput: Record<string, unknown>,
-  ): string | undefined => call(toolName, toolInput, 'oracle-curator');
+const curator = (
+  toolName: string,
+  toolInput: Record<string, unknown>,
+): string | undefined => call(toolName, toolInput, 'oracle-curator');
+const storeWriteInside = {
+  file_path: 'D:\\repo\\.oracle\\metz-written\\a.md',
+  content: 'x',
+};
+const storeEditInside = {
+  file_path: '.oracle/metz-written/index.md',
+  old_string: 'a',
+  new_string: 'b',
+};
+const storeMultiEditInside = {
+  file_path: '.oracle/metz-written/index.md',
+  edits: [],
+};
+const storeNotebookInside = {
+  notebook_path: '.oracle/x/n.ipynb',
+  new_source: 'x',
+};
+const notebookOutside = { notebook_path: 'n.ipynb', new_source: 'x' };
+const multiEditOutside = { file_path: 'AGENTS.md', edits: [] };
+const referenceRead = { file_path: 'references/oracle-store.md' };
+const copyOutOfStore = { command: 'cp .oracle/x/a.md D:/tmp/a.md' };
 
-  assert.equal(
-    curator('Write', {
-      file_path: 'D:\\repo\\.oracle\\metz-written\\a.md',
-      content: 'x',
-    }),
-    undefined,
-  );
-  assert.equal(
-    curator('Edit', {
-      file_path: '.oracle/metz-written/index.md',
-      old_string: 'a',
-      new_string: 'b',
-    }),
-    undefined,
-  );
-  assert.equal(
-    curator('MultiEdit', {
-      file_path: '.oracle/metz-written/index.md',
-      edits: [],
-    }),
-    undefined,
-  );
-  assert.equal(
-    curator('NotebookEdit', {
-      notebook_path: '.oracle/x/n.ipynb',
-      new_source: 'x',
-    }),
-    undefined,
-  );
-  assert.match(
-    curator('NotebookEdit', { notebook_path: 'n.ipynb', new_source: 'x' }) ??
-      '',
-    /oracle-guard/,
-  );
-  assert.match(
-    curator('MultiEdit', { file_path: 'AGENTS.md', edits: [] }) ?? '',
-    /oracle-guard/,
-  );
-  assert.equal(
-    curator('Read', { file_path: 'references/oracle-store.md' }),
-    undefined,
-  );
-  assert.equal(
-    curator('Bash', { command: 'cp .oracle/x/a.md D:/tmp/a.md' }),
-    undefined,
-  );
+test('the curator writes inside the store and keeps its other tools everywhere', () => {
+  assert.equal(curator('Write', storeWriteInside), undefined);
+  assert.equal(curator('Edit', storeEditInside), undefined);
+  assert.equal(curator('MultiEdit', storeMultiEditInside), undefined);
+  assert.equal(curator('NotebookEdit', storeNotebookInside), undefined);
+  assert.match(curator('NotebookEdit', notebookOutside) ?? '', /oracle-guard/);
+  assert.match(curator('MultiEdit', multiEditOutside) ?? '', /oracle-guard/);
+  assert.equal(curator('Read', referenceRead), undefined);
+  assert.equal(curator('Bash', copyOutOfStore), undefined);
 });
 
 test('a guard that cannot read its input denies the call', () => {
@@ -752,22 +695,9 @@ test('a guard that cannot read its input denies the call', () => {
   );
 });
 
-test("the guard reads a transcript's owner from the metadata file beside it", () => {
+// A subagents folder with a general-purpose, an oracle and an unreadable metadata file.
+function subagentsFolder(): string {
   const folder = join(tempDir('oracle-guard-'), 'subagents');
-  const verdictFor = (id: string): string[] => {
-    const written: string[] = [];
-
-    run(
-      () =>
-        parseHookInput({
-          tool_name: 'Read',
-          tool_input: { file_path: join(folder, `agent-${id}.jsonl`) },
-        }),
-      (output) => written.push(output),
-    );
-
-    return written;
-  };
 
   mkdirSync(folder);
   writeFileSync(
@@ -779,6 +709,28 @@ test("the guard reads a transcript's owner from the metadata file beside it", ()
     JSON.stringify({ agentType: 'oracle' }),
   );
   writeFileSync(join(folder, 'agent-x1.meta.json'), '{not json');
+
+  return folder;
+}
+
+function transcriptVerdict(folder: string, id: string): string[] {
+  const written: string[] = [];
+
+  run(
+    () =>
+      parseHookInput({
+        tool_name: 'Read',
+        tool_input: { file_path: join(folder, `agent-${id}.jsonl`) },
+      }),
+    (output) => written.push(output),
+  );
+
+  return written;
+}
+
+test("the guard reads a transcript's owner from the metadata file beside it", () => {
+  const folder = subagentsFolder();
+  const verdictFor = (id: string): string[] => transcriptVerdict(folder, id);
 
   assert.deepEqual(verdictFor('g1'), []);
   assert.match(verdictFor('o1')[0] ?? '', /"permissionDecision":"deny"/);

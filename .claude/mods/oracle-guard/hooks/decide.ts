@@ -266,44 +266,65 @@ export function decide(
     return lowThresholdReason;
   }
 
-  // Inside means below this project's store folder, compared case-insensitively as Windows paths are.
   if (curators.has(agentType) && writeTools.has(toolName)) {
-    const store =
-      projectDir === undefined
-        ? undefined
-        : `${resolvePath(projectDir, '.oracle').toLowerCase()}\\`;
-    const inside = (path: string): boolean =>
-      store !== undefined &&
-      // Stryker disable next-line StringLiteral: unreachable, since store is set only when projectDir is
-      resolvePath(call.cwd ?? projectDir ?? '', path)
-        .toLowerCase()
-        .startsWith(store);
-
-    // Stryker disable next-line MethodExpression: every write tool names one path, so every and some agree
-    return targets(call).every(inside) ? undefined : curatorWriteReason;
+    return curatorWriteVerdict(call, projectDir);
   }
 
-  if (
-    curators.has(agentType) ||
-    (readers.has(agentType) && readerTools.has(toolName))
-  ) {
-    return undefined;
-  }
-
-  if (toolName === 'Read' && isListing(inputText(call, 'file_path'))) {
-    return undefined;
-  }
-
-  // The tool paths are relative, so the exception holds only where they resolve to this project's tools.
-  if (
-    shellTools.has(toolName) &&
-    isProjectDir(call.cwd, projectDir) &&
-    storeTools.test(inputText(call, 'command'))
-  ) {
+  if (isPermittedRoute(call, { toolName, agentType, projectDir })) {
     return undefined;
   }
 
   return targets(call).some((value) => storePath.test(value))
     ? deniedReason
     : undefined;
+}
+
+// Inside means below this project's store folder, compared case-insensitively as Windows paths are.
+function curatorWriteVerdict(
+  call: GuardCall,
+  projectDir: string | undefined,
+): string | undefined {
+  const store =
+    projectDir === undefined
+      ? undefined
+      : `${resolvePath(projectDir, '.oracle').toLowerCase()}\\`;
+  const inside = (path: string): boolean =>
+    store !== undefined &&
+    // Stryker disable next-line StringLiteral: unreachable, since store is set only when projectDir is
+    resolvePath(call.cwd ?? projectDir ?? '', path)
+      .toLowerCase()
+      .startsWith(store);
+
+  // Stryker disable next-line MethodExpression: every write tool names one path, so every and some agree
+  return targets(call).every(inside) ? undefined : curatorWriteReason;
+}
+
+interface RouteContext {
+  readonly toolName: string;
+  readonly agentType: string;
+  readonly projectDir: string | undefined;
+}
+
+// The routes that may name the store, checked in this order.
+function isPermittedRoute(
+  call: GuardCall,
+  { toolName, agentType, projectDir }: RouteContext,
+): boolean {
+  if (
+    curators.has(agentType) ||
+    (readers.has(agentType) && readerTools.has(toolName))
+  ) {
+    return true;
+  }
+
+  if (toolName === 'Read' && isListing(inputText(call, 'file_path'))) {
+    return true;
+  }
+
+  // The tool paths are relative, so the exception holds only where they resolve to this project's tools.
+  return (
+    shellTools.has(toolName) &&
+    isProjectDir(call.cwd, projectDir) &&
+    storeTools.test(inputText(call, 'command'))
+  );
 }

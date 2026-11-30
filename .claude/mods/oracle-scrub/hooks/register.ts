@@ -8,7 +8,43 @@ import {
   withheld,
 } from './scrub.ts';
 
-export const register: Register = (on) => {
+interface Listing {
+  readonly filenames: readonly string[];
+}
+
+interface Matches extends Listing {
+  readonly content?: string | undefined;
+}
+
+// The Glob result without its store paths, or undefined when it names none.
+function scrubGlob<R extends Listing>(
+  result: R,
+): (R & { filenames: string[]; numFiles: number }) | undefined {
+  const filenames = result.filenames.filter(keep);
+
+  return filenames.length === result.filenames.length
+    ? undefined
+    : { ...result, filenames, numFiles: filenames.length };
+}
+
+// The Grep result without its store paths and lines, or undefined when it names none.
+function scrubGrep<R extends Matches>(
+  result: R,
+):
+  | (R & { filenames: string[]; numFiles: number; content: string | undefined })
+  | undefined {
+  const filenames = result.filenames.filter(keep);
+  const content = result.content?.split('\n').filter(keep).join('\n');
+
+  return filenames.length === result.filenames.length &&
+    content === result.content
+    ? undefined
+    : { ...result, filenames, numFiles: filenames.length, content };
+}
+
+type On = Parameters<Register>[0];
+
+function scrubGlobCalls(on: On): void {
   on('tool.call', { tool: 'Glob' }, async (_, e, next) => {
     const ran = await next(e);
 
@@ -20,13 +56,13 @@ export const register: Register = (on) => {
       return ran;
     }
 
-    const filenames = ran.result.filenames.filter(keep);
+    const result = scrubGlob(ran.result);
 
-    return filenames.length === ran.result.filenames.length
-      ? ran
-      : { result: { ...ran.result, filenames, numFiles: filenames.length } };
+    return result === undefined ? ran : { result };
   }).catch((_, e, next) => (next.called ? failClosed : next(e)));
+}
 
+function scrubGrepCalls(on: On): void {
   on('tool.call', { tool: 'Grep' }, async (_, e, next) => {
     const ran = await next(e);
 
@@ -38,22 +74,13 @@ export const register: Register = (on) => {
       return ran;
     }
 
-    const filenames = ran.result.filenames.filter(keep);
-    const content = ran.result.content?.split('\n').filter(keep).join('\n');
+    const result = scrubGrep(ran.result);
 
-    return filenames.length === ran.result.filenames.length &&
-      content === ran.result.content
-      ? ran
-      : {
-          result: {
-            ...ran.result,
-            filenames,
-            numFiles: filenames.length,
-            content,
-          },
-        };
+    return result === undefined ? ran : { result };
   }).catch((_, e, next) => (next.called ? failClosed : next(e)));
+}
 
+function withholdShellListings(on: On): void {
   on(
     'tool.call',
     { tool: ['Bash', 'PowerShell', 'Monitor'] },
@@ -66,4 +93,11 @@ export const register: Register = (on) => {
         : { deny: withheld };
     },
   ).catch((_, e, next) => (next.called ? failClosed : next(e)));
+}
+
+// Registers the three hooks in the order Glob, Grep, then the shell tools.
+export const register: Register = (on) => {
+  scrubGlobCalls(on);
+  scrubGrepCalls(on);
+  withholdShellListings(on);
 };
