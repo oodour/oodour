@@ -266,8 +266,10 @@ function unitRows(
     }
   }
 
+  const start = ({ unit }: { unit: Unit }): number => unit.node.range[0];
+
   return [...rows.values()]
-    .sort((a, b) => a.unit.node.range[0] - b.unit.node.range[0])
+    .sort((a, b) => start(a) - start(b))
     .map(({ unit, values }) => ({
       name: unitName(unit),
       line: lineOf(unit.node),
