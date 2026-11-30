@@ -96,7 +96,14 @@ function takes(patterns: readonly string[], file: string): boolean {
 }
 
 // Read from the folders, not from Git: Stryker runs this test in a sandbox copy that Git ignores.
-const sources = ['.claude', 'packages', 'plugins', 'tools'].flatMap((folder) =>
+// `.claude` itself is left out: it holds the worktrees, each a whole checkout.
+const sources = [
+  '.claude/hooks',
+  '.claude/mods',
+  'packages',
+  'plugins',
+  'tools',
+].flatMap((folder) =>
   readdirSync(`${root}/${folder}`, { recursive: true, encoding: 'utf8' })
     .map((file) => `${folder}/${file.replaceAll('\\', '/')}`)
     .filter(
