@@ -18,6 +18,7 @@ const testFiles = [
   '.claude/hooks/*.test.ts',
   'tools/*.test.ts',
   'tools/nx/*.test.ts',
+  'tools/evals/*.test.ts',
   '.claude/mods/oracle-scrub/.node-test/*.test.ts',
   '.claude/mods/oracle-guard/.node-test/*.test.ts',
 ];

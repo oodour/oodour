@@ -32,6 +32,7 @@ export default plugin;
 
 // `require('@oodour/eslint-plugin')` returns the plugin itself, not this module's namespace: a CommonJS config and
 // tools that load a plugin by `require`, such as eslint-doc-generator, then find `configs` and `rules` on it.
+// Stryker disable next-line StringLiteral: an export name must be a literal, so Stryker cannot place the mutant.
 export { plugin as 'module.exports' };
 
 // The plugin type leaves out `rules` so ESLint's `Plugin` type and `defineConfig` accept it; a consumer who needs the

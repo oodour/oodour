@@ -41,8 +41,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The eval harness under tools/evals runs in three jobs of its own, about 400 to 500 mutants each.
           - target: tooling
             config: stryker.config.ts
+            mutate: .claude/hooks/*.ts,!.claude/hooks/*.test.ts,.claude/mods/oracle-scrub/hooks/scrub.ts,.claude/mods/oracle-guard/hooks/decide.ts,.claude/mods/oracle-guard/hooks/paths.ts,tools/**/*.ts,!tools/**/*.test.ts,!tools/evals/**
+          - target: tooling-evals-b
+            config: stryker.config.ts
+            mutate: tools/evals/eval-b*.ts,!tools/evals/*.test.ts
+          - target: tooling-evals-c-g
+            config: stryker.config.ts
+            mutate: tools/evals/eval-[cg]*.ts,!tools/evals/*.test.ts
+          - target: tooling-evals-rest
+            config: stryker.config.ts
+            mutate: tools/evals/*.ts,!tools/evals/eval-b*.ts,!tools/evals/eval-[cg]*.ts,!tools/evals/*.test.ts
           # The scripts reach their score on Windows only (see stryker.oodour-scripts.config.ts). As one job they took
           # 44 minutes.
           - target: scripts-a-c
