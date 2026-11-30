@@ -73,6 +73,42 @@ describe('maxParams', () => {
     ]);
   });
 
+  it('counts a parameter whole when the body writes one of its keys, as state it keeps rather than values it reads', () => {
+    const text = [
+      'function f(o) { o.a = o.b; o.c = 1; }',
+      'function g(o) { o.a += o.b + o.c; }',
+      'function k(o) { o.a++; return o.b + o.c; }',
+      'function m(o) { [o.a] = o.b; return o.c; }',
+      'function n(o) { ({ x: o.a } = o.b); return o.c; }',
+      'function p(o) { [o.a = 1] = o.b; return o.c; }',
+      'function q(o) { [...o.a] = o.b; return o.c; }',
+      'function r(o) { for (o.a of o.b) { o.c; } }',
+      'function s(o) { for (o.a in o.b) { o.c; } }',
+    ].join('\n');
+
+    assert.deepEqual(
+      counts(text),
+      ['f', 'g', 'k', 'm', 'n', 'p', 'q', 'r', 's'].map(
+        (name) => `Function '${name}': 1/0`,
+      ),
+    );
+  });
+
+  it('counts the keys the body reads on the right of an assignment, a default or a loop, or puts in an object', () => {
+    const text = [
+      'function f(o) { let x; x = o.a; return o.b + o.c; }',
+      'function g(o) { const [x = o.a] = []; return o.b + o.c; }',
+      'function k(o) { for (const x of o.a) {} return o.b + o.c; }',
+      'function m(o) { for (const x in o.a) {} return o.b + o.c; }',
+      'function n(o) { return { x: o.a, y: o.b, z: o.c }; }',
+    ].join('\n');
+
+    assert.deepEqual(
+      counts(text),
+      ['f', 'g', 'k', 'm', 'n'].map((name) => `Function '${name}': 3/3`),
+    );
+  });
+
   it('reads the keys of an assignment that unpacks the parameter, and not its default value', () => {
     assert.deepEqual(
       counts('function f(o = {}) { let a; ({ a } = o); return o.b; }'),

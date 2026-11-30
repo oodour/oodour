@@ -17,7 +17,7 @@ depends on through its parameters, and reports a function with more than `max`:
 - A destructured parameter counts one for each key of an object pattern and one for each element of an array pattern.
 - A parameter with no type, or with an inline object type such as `{ id: string; total: number }`, counts one for each
   distinct key the body reads from it, when the body only reads keys from it. If the body passes it on whole, calls a
-  method on it, or reads a computed key, it counts as one.
+  method on it, reads a computed key, or assigns one of its keys, it counts as one.
 - A parameter of a named type, such as an interface or a class, counts as one.
 - A `this` parameter does not count.
 

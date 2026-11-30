@@ -18,7 +18,7 @@ export interface ParameterCount {
  * Counts parameters as values the function depends on: each key of an object pattern, each element of an array
  * pattern, and each key the body reads from an anonymous object, an identifier parameter with no type or an inline
  * object type that the body only reads data from. A parameter of a named type (the result of Introduce Parameter
- * Object), or one the body sends a message to or passes on whole, counts as one. A function passed straight to a call
+ * Object), or one the body sends a message to, passes on whole or writes a key of, counts as one. A function passed straight to a call
  * or `new` as a callback has nothing to report, since the callee decides its parameters.
  */
 export const maxParams = defineMetric({
@@ -115,11 +115,40 @@ function keysReadBy(
   }
 
   // A reference used as a computed key (`x[options]`) has no static name, so it counts the object whole.
-  if (parent?.type !== AST_NODE_TYPES.MemberExpression || isCallee(parent)) {
+  if (
+    parent?.type !== AST_NODE_TYPES.MemberExpression ||
+    isCallee(parent) ||
+    isWrittenTo(parent)
+  ) {
     return undefined;
   }
 
   return [propertyName(parent)];
+}
+
+/** A key the body assigns: the parameter is then state the function keeps, not values it reads. */
+function isWrittenTo(member: TSESTree.MemberExpression): boolean {
+  const { parent } = member;
+
+  switch (parent.type) {
+    case AST_NODE_TYPES.AssignmentExpression:
+    case AST_NODE_TYPES.AssignmentPattern:
+    case AST_NODE_TYPES.ForInStatement:
+    case AST_NODE_TYPES.ForOfStatement: {
+      return parent.left === member;
+    }
+    case AST_NODE_TYPES.Property: {
+      return parent.parent.type === AST_NODE_TYPES.ObjectPattern;
+    }
+    case AST_NODE_TYPES.UpdateExpression:
+    case AST_NODE_TYPES.ArrayPattern:
+    case AST_NODE_TYPES.RestElement: {
+      return true;
+    }
+    default: {
+      return false;
+    }
+  }
 }
 
 /** The pattern a declaration or an assignment unpacks the reference into, if any. */
