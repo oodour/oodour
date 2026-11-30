@@ -9,6 +9,7 @@ import {
   repositoryWith,
   writeFiles,
 } from './fixtures.ts';
+import { countedHistory, uncountedHistory } from './history.ts';
 import {
   type FileMeasures,
   type Measured,
@@ -241,7 +242,10 @@ const reportFiles = [
 
 const reportMeasured = {
   files: reportFiles,
-  history: ['shallow', 'partial'] as const,
+  history: countedHistory({
+    commits: new Map(),
+    limits: ['shallow', 'partial'],
+  }),
   reexportsOnly: ['src/index.ts', 'src/api.ts'],
   parseErrors: ['src/x.ts:1:9 Oops.', 'src/y.ts:2:1 Oops.'],
   skipped: ['linked', 'other'],
@@ -286,7 +290,7 @@ test('without counted history the report names no period, no commit threshold an
   ];
   const measured = {
     files,
-    history: 'untrusted' as const,
+    history: uncountedHistory('untrusted'),
     reexportsOnly: [],
     parseErrors: [],
     skipped: [],
@@ -316,7 +320,13 @@ test('the report adds a left-out line only for a list with entries, and names a 
     renderHotspots(
       'src',
       '12 months ago',
-      { files: [], history: [], skipped: [], ignored: undefined, ...lists },
+      {
+        files: [],
+        history: countedHistory({ commits: new Map(), limits: [] }),
+        skipped: [],
+        ignored: undefined,
+        ...lists,
+      },
       rankHotSpots([], 30),
     )
       .split('\n\n')[0]
@@ -384,7 +394,7 @@ test('outside a repository there is no history and the report shows no commit co
     rankHotSpots(measured.files, 30),
   );
 
-  assert.equal(measured.history, 'no repository');
+  assert.deepEqual(measured.history, uncountedHistory('no repository'));
   assert.deepEqual(
     measured.files.map(({ commits }) => commits),
     [0],
@@ -405,7 +415,7 @@ test('a folder not trusted is still named as outside any repository when no .git
       measureUntrustedScope(join(root, 'lib')).history,
       measureUntrustedScope(repositoryWith(context, [])).history,
     ],
-    ['no repository', 'untrusted'],
+    [uncountedHistory('no repository'), uncountedHistory('untrusted')],
   );
 });
 

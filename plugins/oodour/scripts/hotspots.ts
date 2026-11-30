@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { churn, type HistoryLimit, type Uncountable } from './churn.ts';
+import { churn } from './churn.ts';
 import { type FunctionComplexity, functionComplexity } from './complexity.ts';
 import { type Ignored, isTest, type Sources, sources } from './files.ts';
 import { gitIn, repositoryTop } from './git.ts';
+import { type History, historyOf, uncountedHistory } from './history.ts';
 import {
   dependentsThroughReexports,
   type ModuleFacts,
@@ -49,24 +50,20 @@ export interface Ranked {
   readonly rows: readonly (FileMeasures & { readonly quadrant: Quadrant })[];
 }
 
-export type Uncounted = Uncountable | 'no repository' | 'untrusted';
-
 export interface Measured {
   readonly files: readonly FileMeasures[];
-  readonly history: readonly HistoryLimit[] | Uncounted;
+  readonly history: History;
   readonly reexportsOnly: readonly string[];
   readonly parseErrors: readonly string[];
   readonly skipped: readonly string[];
   readonly ignored: Ignored;
 }
 
-type Counted = ReturnType<typeof churn> | Uncounted;
-
 interface Surveyed {
   readonly root: string;
   readonly modules: ReadonlyMap<string, ModuleFacts>;
   readonly dependents: ReadonlyMap<string, readonly string[]>;
-  readonly counted: Counted;
+  readonly history: History;
 }
 
 export function measureTrustedScope(scope: string, since: string): Measured {
@@ -75,7 +72,9 @@ export function measureTrustedScope(scope: string, since: string): Measured {
 
   return measureCounted(
     found,
-    repository ? churn(repository.git, since) : 'no repository',
+    repository
+      ? historyOf(churn(repository.git, since))
+      : uncountedHistory('no repository'),
   );
 }
 
@@ -85,18 +84,20 @@ export function measureUntrustedScope(scope: string): Measured {
 
   return measureCounted(
     found,
-    repositoryTop(scope) !== undefined ? 'untrusted' : 'no repository',
+    uncountedHistory(
+      repositoryTop(scope) !== undefined ? 'untrusted' : 'no repository',
+    ),
   );
 }
 
-function measureCounted(found: Sources, counted: Counted): Measured {
+function measureCounted(found: Sources, history: History): Measured {
   const { root, all, inScope, skipped, ignored } = found;
   const modules = readModules(root, all);
   const survey = {
     root,
     modules,
     dependents: dependentsThroughReexports(modules),
-    counted,
+    history,
   };
   const production = inScope.filter((file) => !isTest(file));
   const measured = production
@@ -107,7 +108,7 @@ function measureCounted(found: Sources, counted: Counted): Measured {
     files: measured.flatMap((result) =>
       'parseError' in result ? [] : [result],
     ),
-    history: typeof counted === 'string' ? counted : counted.limits,
+    history,
     reexportsOnly: production.filter(
       (file) => modules.get(file)?.reexportsOnly === true,
     ),
@@ -123,7 +124,6 @@ function measureFile(
   file: string,
   survey: Surveyed,
 ): FileMeasures | { readonly parseError: string } {
-  const { counted } = survey;
   // Stryker disable ArrayDeclaration: every file listed has its facts, so no fallback is taken
   const { concreteClasses, concreteClassesNamed } = survey.modules.get(
     file,
@@ -143,7 +143,7 @@ function measureFile(
 
   return {
     file,
-    commits: typeof counted === 'string' ? 0 : (counted.commits.get(file) ?? 0),
+    commits: survey.history.commitsOf(file),
     // Stryker disable next-line ArrayDeclaration: every file listed has its dependents, an empty list at least
     dependents: dependentCounts(survey.dependents.get(file) ?? []),
     largest: largestOf(complexity.functions),
@@ -193,43 +193,15 @@ function ignoredLines({ ignored }: Measured): string[] {
   ];
 }
 
-const limitClauses: Readonly<Record<HistoryLimit, string>> = {
-  shallow: 'a shallow clone, so the commit counts are too low',
-  partial:
-    "a partial clone, so renames are not followed and a renamed file's older commits count for its old path",
-};
-
-const uncountedReasons: Readonly<Record<Uncounted, string>> = {
-  'no repository': 'no Git repository, or git is not installed',
-  untrusted: 'a repository not trusted with --trusted-repository',
-  treeless:
-    'a treeless clone, whose older commits name no files without fetching',
-};
-
-function historyLine(history: Measured['history']): string {
-  if (typeof history === 'string') {
-    return `${uncountedReasons[history]}, so no commit counts, and no file counts as often changed.`;
-  }
-
-  return history.length === 0
-    ? 'the full history of the period.'
-    : `${history.map((limit) => limitClauses[limit]).join('; ')}.`;
-}
-
 export function renderHotspots(
   scope: string,
   since: string,
   measured: Measured,
   ranked: Ranked,
 ): string {
-  const period =
-    typeof measured.history === 'string'
-      ? 'no commits counted'
-      : `commits since ${since}`;
-
   return [
-    `Hot spots in ${scope}: ${String(measured.files.length)} production files, ${period}.`,
-    `History: ${historyLine(measured.history)}`,
+    `Hot spots in ${scope}: ${String(measured.files.length)} production files, ${measured.history.period(since)}.`,
+    `History: ${measured.history.line()}`,
     thresholdsLine(ranked.thresholds, measured.history),
     ...ignoredLines(measured),
     ...leftOutLines(measured),
@@ -243,13 +215,12 @@ export function renderHotspots(
 
 function thresholdsLine(
   { commits, complexity, dependents }: Thresholds,
-  history: Measured['history'],
+  history: History,
 ): string {
   const percentile = `the ${String(policy.percentile)}th percentile`;
-  const often =
-    typeof history === 'string'
-      ? ''
-      : `often changed at ${String(commits)} commits or more (${percentile}, at least ${String(policy.leastCommits)}); `;
+  const often = history.oftenChangedClause(
+    `often changed at ${String(commits)} commits or more (${percentile}, at least ${String(policy.leastCommits)}); `,
+  );
 
   return (
     `Thresholds: ${often}` +
@@ -276,21 +247,8 @@ function leftOutLines(measured: Measured): string[] {
   ];
 }
 
-// The commits and quadrant cells. Without counted history no file is known to be seldom changed, only complex.
-function historyCells(
-  row: Ranked['rows'][number],
-  history: Measured['history'],
-): readonly [number | string, string] {
-  return typeof history === 'string'
-    ? ['-', row.quadrant.replace(', seldom changed', '')]
-    : [row.commits, row.quadrant];
-}
-
-function tableRow(
-  row: Ranked['rows'][number],
-  history: Measured['history'],
-): string {
-  const [commits, quadrant] = historyCells(row, history);
+function tableRow(row: Ranked['rows'][number], history: History): string {
+  const [commits, quadrant] = history.cells(row);
 
   return [
     row.file,
