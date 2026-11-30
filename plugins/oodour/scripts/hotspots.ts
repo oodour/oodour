@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { churn, type HistoryLimit, type Uncountable } from './churn.ts';
 import { type FunctionComplexity, functionComplexity } from './complexity.ts';
-import { type Ignored, isTest, sources } from './files.ts';
+import { type Ignored, isTest, type Sources, sources } from './files.ts';
 import { gitIn, repositoryTop } from './git.ts';
 import {
   dependentsThroughReexports,
@@ -71,29 +71,26 @@ interface Surveyed {
 
 export function measureTrustedScope(scope: string, since: string): Measured {
   const repository = gitIn(scope);
+  const found = sources(scope, repository);
 
   return measureCounted(
-    scope,
-    repository,
+    found,
     repository ? churn(repository.git, since) : 'no repository',
   );
 }
 
 // A repository not trusted runs no Git: Git starts programs its config names and opens paths its metadata names.
 export function measureUntrustedScope(scope: string): Measured {
+  const found = sources(scope, undefined);
+
   return measureCounted(
-    scope,
-    undefined,
+    found,
     repositoryTop(scope) !== undefined ? 'untrusted' : 'no repository',
   );
 }
 
-function measureCounted(
-  scope: string,
-  repository: ReturnType<typeof gitIn>,
-  counted: Counted,
-): Measured {
-  const { root, all, inScope, skipped, ignored } = sources(scope, repository);
+function measureCounted(found: Sources, counted: Counted): Measured {
+  const { root, all, inScope, skipped, ignored } = found;
   const modules = readModules(root, all);
   const survey = {
     root,

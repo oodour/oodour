@@ -84,29 +84,6 @@ export function repositoryTop(folder: string): string | undefined {
   }
 }
 
-// Whether the audited repository is trusted to run Git: Git starts programs its config names and opens paths its
-// metadata names.
-export interface Trust {
-  readonly trusted: boolean;
-  // The result of `read` in a trusted repository, and nothing in one not trusted.
-  readonly ifTrusted: <T>(read: () => T) => T | undefined;
-  // Why the scope has no repository to read: none there, or one not trusted.
-  readonly noRepository: (scope: string) => 'untrusted' | 'no repository';
-}
-
-export const trustedRepository: Trust = {
-  trusted: true,
-  ifTrusted: (read) => read(),
-  noRepository: () => 'no repository',
-};
-
-export const untrustedRepository: Trust = {
-  trusted: false,
-  ifTrusted: () => undefined,
-  noRepository: (scope) =>
-    repositoryTop(scope) === undefined ? 'no repository' : 'untrusted',
-};
-
 // Only a failed start of Git means it is not installed: a file that vanishes while the metadata is checked also gives
 // ENOENT, and must stop the check rather than let Git run.
 export const notInstalled = (error: unknown): boolean =>

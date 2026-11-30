@@ -20,8 +20,8 @@ import {
   type HistoryLimit,
   type Uncountable,
 } from './churn.ts';
-import { type Ignored, sources } from './files.ts';
-import { gitIn, type Trust } from './git.ts';
+import { type Ignored, type Sources, sources } from './files.ts';
+import { gitIn, repositoryTop } from './git.ts';
 import { readModules } from './modules.ts';
 
 export type Uncounted = Uncountable | 'no repository' | 'untrusted';
@@ -46,19 +46,29 @@ interface Readings {
   readonly counted: Churn | Uncounted;
 }
 
-// A repository not trusted runs no Git: Git starts programs its config names and opens paths its metadata names.
-export function measureScope(
-  scope: string,
-  since: string,
-  trust: Trust,
-): Measured {
-  const repository = trust.ifTrusted(() => gitIn(scope));
-  const { root, all, inScope, skipped, ignored } = sources(scope, repository);
-  const readings = readingsOf(
-    root,
-    all,
-    repository ? churn(repository.git, since) : trust.noRepository(scope),
+export function measureTrustedScope(scope: string, since: string): Measured {
+  const repository = gitIn(scope);
+  const found = sources(scope, repository);
+
+  return measureCounted(
+    found,
+    repository ? churn(repository.git, since) : 'no repository',
   );
+}
+
+// A repository not trusted runs no Git: Git starts programs its config names and opens paths its metadata names.
+export function measureUntrustedScope(scope: string): Measured {
+  const found = sources(scope, undefined);
+
+  return measureCounted(
+    found,
+    repositoryTop(scope) !== undefined ? 'untrusted' : 'no repository',
+  );
+}
+
+function measureCounted(found: Sources, counted: Churn | Uncounted): Measured {
+  const { root, all, inScope, skipped, ignored } = found;
+  const readings = readingsOf(root, all, counted);
   const production = inScope.filter((file) => !isTest(file));
   const isReexportOnly = (file: string): boolean =>
     readings.modules.get(file)?.reexportsOnly === true;

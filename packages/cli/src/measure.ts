@@ -32,8 +32,8 @@ import {
   simpleTraverse,
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
-import { type Ignored, sources } from './files.ts';
-import { gitIn, type Trust } from './git.ts';
+import { type Ignored, type Sources, sources } from './files.ts';
+import { gitIn } from './git.ts';
 
 type Row = Record<string, unknown>;
 
@@ -140,16 +140,42 @@ const typedFileMetrics = [
   })),
 ];
 
-/** Every metric of the core on the production files of a scope. A trusted repository adds the program's types. */
-export function measureFiles(scope: string, trust: Trust): MeasuredScope {
-  const repository = trust.ifTrusted(() => gitIn(scope));
-  const { root, inScope, skipped, ignored } = sources(scope, repository);
+/** Every metric of the core on the production files of a scope, with the program's types where the parser has them. */
+export function measureTrustedFiles(scope: string): MeasuredScope {
+  return {
+    trusted: true,
+    ...measureSources(sources(scope, gitIn(scope)), typedWherePossible),
+  };
+}
+
+/** Every metric of the core that needs no types on the production files of a scope. */
+export function measureUntrustedFiles(scope: string): MeasuredScope {
+  return {
+    trusted: false,
+    ...measureSources(sources(scope, undefined), parsedWithoutTypes),
+  };
+}
+
+// The file's source, and why it is not typed if it could have been.
+type SourceReader = (
+  root: string,
+  file: string,
+) => {
+  readonly source: TypedSource | ReturnType<typeof parseSource>;
+  readonly untypedReason: string | undefined;
+};
+
+function measureSources(
+  found: Sources,
+  sourceOf: SourceReader,
+): Omit<MeasuredScope, 'trusted'> {
+  const { root, inScope, skipped, ignored } = found;
   const notParsed: string[] = [];
   const untyped: { file: string; reason: string }[] = [];
   const files = inScope
     .filter((file) => !isTest(file))
     .flatMap((file) => {
-      const { source, untypedReason } = sourceOf(root, file, trust);
+      const { source, untypedReason } = sourceOf(root, file);
 
       if ('parseError' in source) {
         notParsed.push(source.parseError);
@@ -164,36 +190,24 @@ export function measureFiles(scope: string, trust: Trust): MeasuredScope {
       return [measuredFile(file, source)];
     });
 
-  return {
-    trusted: trust.trusted,
-    files,
-    leftOut: { notParsed, untyped, skipped, ignored },
-  };
+  return { files, leftOut: { notParsed, untyped, skipped, ignored } };
 }
 
-// The file's source, typed in a trusted repository where the parser can type it, and why it is not typed if it could
-// have been.
-function sourceOf(
-  root: string,
-  file: string,
-  trust: Trust,
-): {
-  readonly source: TypedSource | ReturnType<typeof parseSource>;
-  readonly untypedReason: string | undefined;
-} {
-  const text = readFileSync(join(root, file), 'utf8');
-  const typed = trust.ifTrusted(() => typedSource(root, file, text));
+const parsedWithoutTypes: SourceReader = (root, file) => ({
+  source: parseSource(readFileSync(join(root, file), 'utf8'), file),
+  untypedReason: undefined,
+});
 
-  if (typed === undefined) {
-    return { source: parseSource(text, file), untypedReason: undefined };
-  }
+const typedWherePossible: SourceReader = (root, file) => {
+  const text = readFileSync(join(root, file), 'utf8');
+  const typed = typedSource(root, file, text);
 
   if ('reason' in typed) {
     return { source: parseSource(text, file), untypedReason: typed.reason };
   }
 
   return { source: typed, untypedReason: undefined };
-}
+};
 
 function typedSource(
   root: string,

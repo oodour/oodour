@@ -6,8 +6,11 @@ import {
   outsideAnyRepository,
   repositoryWith,
 } from './fixtures.ts';
-import { trustedRepository, untrustedRepository } from './git.ts';
-import { type MeasuredFile, measureFiles } from './measure.ts';
+import {
+  type MeasuredFile,
+  measureTrustedFiles,
+  measureUntrustedFiles,
+} from './measure.ts';
 
 const unitMetricNames = [
   'complexity',
@@ -25,7 +28,7 @@ function measuredLines(
   const root = folderWith(context, { 'a.ts': lines.join('\n') });
   outsideAnyRepository(context);
 
-  return measureFiles(root, untrustedRepository).files[0];
+  return measureUntrustedFiles(root).files[0];
 }
 
 const functionAndClass = [
@@ -78,7 +81,7 @@ test('an overload signature, which only some metrics measure, and a nested funct
   });
   outsideAnyRepository(context);
 
-  const [measured] = measureFiles(root, untrustedRepository).files;
+  const [measured] = measureUntrustedFiles(root).files;
 
   assert.deepEqual(
     measured?.functions.map((row) => [row['name'], row['line']]),
@@ -138,7 +141,7 @@ test('an overload signature and a nested function take their place in source ord
   });
   outsideAnyRepository(context);
 
-  const [measured] = measureFiles(root, untrustedRepository).files;
+  const [measured] = measureUntrustedFiles(root).files;
 
   assert.deepEqual(
     measured?.functions.map((row) => [row['line'], Object.keys(row).length]),
@@ -158,7 +161,7 @@ test('test files are left out, and a file the parser cannot read is named with w
   });
   outsideAnyRepository(context);
 
-  const measured = measureFiles(root, untrustedRepository);
+  const measured = measureUntrustedFiles(root);
 
   assert.deepEqual(
     measured.files.map(({ file }) => file),
@@ -207,7 +210,7 @@ function assertTypedAccount(typed: MeasuredFile): void {
 test('a trusted repository adds the types, and names a file no project holds as measured without them', (context) => {
   const root = repositoryWith(context, [typedProject]);
 
-  const measured = measureFiles(root, trustedRepository);
+  const measured = measureTrustedFiles(root);
   const typed = measured.files.find(({ file }) => file === 'src/a.ts');
   assert.ok(typed);
 
@@ -240,7 +243,7 @@ test('a repository not trusted gets no types, so no type-hopping chain, and read
     },
   ]);
 
-  const measured = measureFiles(root, untrustedRepository);
+  const measured = measureUntrustedFiles(root);
 
   assert.deepEqual(
     [

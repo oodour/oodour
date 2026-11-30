@@ -32,6 +32,8 @@ export interface Sources {
 
 const source = /(?<!\.d)\.[cm]?[jt]sx?$/;
 
+const endsInDotOrSpace = /[. ]$/;
+
 // Git never lists what is in .git, whatever its case where names have none; node_modules is left out by choice.
 const isNotWalked = (name: string): boolean =>
   isNamed(name, '.git') || name === 'node_modules';
@@ -115,10 +117,7 @@ class FolderWalk {
     const applied = this.#withOwnIgnoreFile(folder, entries, ignoreFiles);
 
     for (const entry of entries) {
-      this.#sort(entry, {
-        folder: joined(folder, entry.name),
-        ignoreFiles: applied,
-      });
+      this.#classify(entry, joined(folder, entry.name), applied);
     }
   }
 
@@ -146,10 +145,14 @@ class FolderWalk {
   }
 
   // Lists the entry at `path` as a file, a folder to walk, skipped or ignored.
-  #sort(entry: Dirent, { folder: path, ignoreFiles }: Unwalked): void {
+  #classify(
+    entry: Dirent,
+    path: string,
+    ignoreFiles: readonly IgnoreFile[],
+  ): void {
     if (entry.isDirectory()) {
-      this.#sortFolder(entry, path, ignoreFiles);
-    } else if (entry.isSymbolicLink() || /[. ]$/.test(entry.name)) {
+      this.#classifyFolder(entry, path, ignoreFiles);
+    } else if (entry.isSymbolicLink() || endsInDotOrSpace.test(entry.name)) {
       this.#skipped.push(path);
     } else if (
       entry.isFile() &&
@@ -159,7 +162,7 @@ class FolderWalk {
     }
   }
 
-  #sortFolder(
+  #classifyFolder(
     entry: Dirent,
     path: string,
     ignoreFiles: readonly IgnoreFile[],
@@ -168,7 +171,7 @@ class FolderWalk {
       return;
     }
 
-    if (/[. ]$/.test(entry.name)) {
+    if (endsInDotOrSpace.test(entry.name)) {
       this.#skipped.push(path);
     } else if (isFolderIgnored(ignoreFiles, joined(this.#prefix, path))) {
       this.#ignored.push(path);

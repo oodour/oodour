@@ -3,9 +3,17 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { rankHotSpots } from '@oodour/core';
 import { localPath } from './below.ts';
-import { type Trust, trustedRepository, untrustedRepository } from './git.ts';
-import { measureScope, renderHotspots } from './hotspots.ts';
-import { measureFiles } from './measure.ts';
+import {
+  type Measured,
+  measureTrustedScope,
+  measureUntrustedScope,
+  renderHotspots,
+} from './hotspots.ts';
+import {
+  type MeasuredScope,
+  measureTrustedFiles,
+  measureUntrustedFiles,
+} from './measure.ts';
 
 type Command =
   | {
@@ -99,13 +107,29 @@ function hotspotsCommand(
   return { name: 'hotspots', scope, since, limit };
 }
 
-function report(command: Command, folder: string, trust: Trust): string {
+// How a folder is measured, by whether the repository is trusted.
+interface Measures {
+  readonly scope: (folder: string, since: string) => Measured;
+  readonly files: (folder: string) => MeasuredScope;
+}
+
+const trustedMeasures: Measures = {
+  scope: measureTrustedScope,
+  files: measureTrustedFiles,
+};
+
+const untrustedMeasures: Measures = {
+  scope: (folder) => measureUntrustedScope(folder),
+  files: measureUntrustedFiles,
+};
+
+function report(command: Command, folder: string, measures: Measures): string {
   if (command.name === 'measure') {
-    return `${JSON.stringify({ scope: command.scope, ...measureFiles(folder, trust) }, null, 2)}\n`;
+    return `${JSON.stringify({ scope: command.scope, ...measures.files(folder) }, null, 2)}\n`;
   }
 
   const { scope, since, limit } = command;
-  const measured = measureScope(folder, since, trust);
+  const measured = measures.scope(folder, since);
 
   return renderHotspots(
     scope,
@@ -136,8 +160,15 @@ function unauditable(scope: string, folder: string): string | undefined {
 }
 
 export function runCommand(args: readonly string[]): CommandResult {
-  const trust = args[0] === trustFlag ? trustedRepository : untrustedRepository;
-  const command = parseCommand(trust.trusted ? args.slice(1) : args);
+  if (args[0] === trustFlag) {
+    return runWith(args.slice(1), trustedMeasures);
+  }
+
+  return runWith(args, untrustedMeasures);
+}
+
+function runWith(args: readonly string[], measures: Measures): CommandResult {
+  const command = parseCommand(args);
 
   if (typeof command === 'string') {
     return failure(2, `${command}\n${usage.trimEnd()}`);
@@ -152,7 +183,7 @@ export function runCommand(args: readonly string[]): CommandResult {
   }
 
   try {
-    return { status: 0, stdout: report(command, folder, trust), stderr: '' };
+    return { status: 0, stdout: report(command, folder, measures), stderr: '' };
   } catch (error) {
     return failure(1, messageOf(error));
   }
