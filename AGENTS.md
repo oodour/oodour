@@ -240,8 +240,9 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
 - CI (`.github/workflows/ci.yml`) runs `npm run check:ci`: the same targets with `--configuration=ci` and without
   `overlap`. A clean clone has no store and none of the declarations a Claude Code session writes beside each mod, so
   the tooling targets' `ci` configuration skips the one test that reads the store and leaves each mod's `register`
-  module out of type-check and lint. Those run locally only. Add a new check to both scripts, or say here why CI cannot
-  run it. `.github/workflows/mutation.yml` runs every Stryker configuration on each push to main and each pull
+  module out of type-check and lint. Those run locally only; each mod's `tsconfig.ci.json` type-checks the rest of its
+  modules under the mod's own compiler settings. Add a new check to both scripts, or say here why CI cannot
+  run it. `.github/workflows/mutation.yml` runs every project's `mutate` target on each push to main and each pull
   request, shared out into jobs of under 15 minutes each (Lars, 2026-11-28: "Every CI job above 15 minutes is too
   long."); the scripts' jobs run on Windows. A newer push replaces a running mutation run; to keep the result for one
   commit, start the workflow by hand with that commit as its `ref`, which no later run cancels.

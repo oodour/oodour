@@ -17,7 +17,7 @@
       "command": "tsc -p tsconfig.json && tsc -p .claude/mods/oracle-scrub && tsc -p .claude/mods/oracle-scrub/.node-test && tsc -p .claude/mods/oracle-guard && tsc -p .claude/mods/oracle-guard/.node-test",
       "configurations": {
         "ci": {
-          "command": "tsc -p tsconfig.json && tsc -p .claude/mods/oracle-scrub/.node-test && tsc -p .claude/mods/oracle-guard/.node-test"
+          "command": "tsc -p tsconfig.json && tsc -p .claude/mods/oracle-scrub/tsconfig.ci.json && tsc -p .claude/mods/oracle-scrub/.node-test && tsc -p .claude/mods/oracle-guard/tsconfig.ci.json && tsc -p .claude/mods/oracle-guard/.node-test"
         }
       },
       "dependsOn": [{ "projects": ["eslint-plugin"], "target": "build" }],
