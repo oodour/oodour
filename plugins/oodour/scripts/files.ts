@@ -11,7 +11,8 @@ import { repositoryTop, type Repository } from './git.ts';
 import {
   type IgnoreFile,
   ignoreFileIn,
-  isIgnored,
+  isFileIgnored,
+  isFolderIgnored,
   isNamed,
 } from './gitignore.ts';
 
@@ -59,74 +60,126 @@ const joined = (...parts: readonly string[]): string =>
 // or a space is reported, not listed: a reader that opens it without the \\?\ prefix opens the name without them.
 // Inside a repository, each folder's .gitignore is read as text and what the ignore files match is left out, as Git
 // leaves out untracked files they match, without starting Git.
-export function filesBelow(root: string, ignoring?: Ignoring): Walked {
-  // Stryker disable next-line StringLiteral: without `ignoring` no ignore file is read, so the prefix reaches no rule
-  const prefix = ignoring?.prefix ?? '';
-  const files: string[] = [];
-  const skipped: string[] = [];
-  const ignored: string[] = [];
-  const folders: {
-    readonly folder: string;
-    readonly ignoreFiles: readonly IgnoreFile[];
-  }[] = [{ folder: '', ignoreFiles: ignoring?.above ?? [] }];
+export const filesBelow = (root: string, ignoring?: Ignoring): Walked =>
+  new FolderWalk(root, ignoring).walk();
 
-  for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
-    const { folder } = next;
+interface Unwalked {
+  readonly folder: string;
+  readonly ignoreFiles: readonly IgnoreFile[];
+}
+
+class FolderWalk {
+  readonly #root: string;
+  readonly #ignoring: Ignoring | undefined;
+  readonly #prefix: string;
+  readonly #files: string[] = [];
+  readonly #skipped: string[] = [];
+  readonly #ignored: string[] = [];
+  readonly #folders: Unwalked[];
+
+  constructor(root: string, ignoring: Ignoring | undefined) {
+    this.#root = root;
+    this.#ignoring = ignoring;
+    // Stryker disable next-line StringLiteral: without `ignoring` no ignore file is read, so the prefix reaches no rule
+    this.#prefix = ignoring?.prefix ?? '';
+    this.#folders = [{ folder: '', ignoreFiles: ignoring?.above ?? [] }];
+  }
+
+  walk(): Walked {
+    for (
+      let next = this.#folders.pop();
+      next !== undefined;
+      next = this.#folders.pop()
+    ) {
+      this.#enter(next);
+    }
+
+    return {
+      files: this.#files.sort(),
+      skipped: this.#skipped.sort(),
+      ignored: this.#ignoring === undefined ? undefined : this.#ignored.sort(),
+    };
+  }
+
+  #enter({ folder, ignoreFiles }: Unwalked): void {
     const entries =
       folder === ''
-        ? readdirSync(root, { withFileTypes: true })
-        : listed(join(root, folder));
+        ? readdirSync(this.#root, { withFileTypes: true })
+        : listed(join(this.#root, folder));
 
     if (
       entries === undefined ||
       (folder !== '' && entries.some((entry) => isNamed(entry.name, '.git')))
     ) {
-      skipped.push(folder);
-      continue;
+      this.#skipped.push(folder);
+
+      return;
     }
 
-    const ownName = entries.find(
-      (entry) => isNamed(entry.name, '.gitignore') && entry.isFile(),
-    )?.name;
-    const ignoreFiles =
-      ignoring !== undefined && ownName !== undefined
-        ? [
-            ...next.ignoreFiles,
-            ignoreFileIn(
-              joined(prefix, folder),
-              readFileSync(join(root, folder, ownName), 'utf8'),
-            ),
-          ]
-        : next.ignoreFiles;
+    const applied = this.#withOwnIgnoreFile(folder, entries, ignoreFiles);
 
     for (const entry of entries) {
-      const path = joined(folder, entry.name);
-
-      if (entry.isDirectory() && isNotWalked(entry.name)) {
-        continue;
-      }
-
-      if (entry.isSymbolicLink() || /[. ]$/.test(entry.name)) {
-        skipped.push(path);
-      } else if (
-        isIgnored(ignoreFiles, joined(prefix, path), entry.isDirectory())
-      ) {
-        if (entry.isDirectory()) {
-          ignored.push(path);
-        }
-      } else if (entry.isDirectory()) {
-        folders.push({ folder: path, ignoreFiles });
-      } else if (entry.isFile()) {
-        files.push(path);
-      }
+      this.#sort(entry, {
+        folder: joined(folder, entry.name),
+        ignoreFiles: applied,
+      });
     }
   }
 
-  return {
-    files: files.sort(),
-    skipped: skipped.sort(),
-    ignored: ignoring === undefined ? undefined : ignored.sort(),
-  };
+  // The ignore files above the folder, and its own .gitignore inside a repository.
+  #withOwnIgnoreFile(
+    folder: string,
+    entries: readonly Dirent[],
+    above: readonly IgnoreFile[],
+  ): readonly IgnoreFile[] {
+    const ownName = entries.find(
+      (entry) => isNamed(entry.name, '.gitignore') && entry.isFile(),
+    )?.name;
+
+    if (this.#ignoring === undefined || ownName === undefined) {
+      return above;
+    }
+
+    return [
+      ...above,
+      ignoreFileIn(
+        joined(this.#prefix, folder),
+        readFileSync(join(this.#root, folder, ownName), 'utf8'),
+      ),
+    ];
+  }
+
+  // Lists the entry at `path` as a file, a folder to walk, skipped or ignored.
+  #sort(entry: Dirent, { folder: path, ignoreFiles }: Unwalked): void {
+    if (entry.isDirectory()) {
+      this.#sortFolder(entry, path, ignoreFiles);
+    } else if (entry.isSymbolicLink() || /[. ]$/.test(entry.name)) {
+      this.#skipped.push(path);
+    } else if (
+      entry.isFile() &&
+      !isFileIgnored(ignoreFiles, joined(this.#prefix, path))
+    ) {
+      this.#files.push(path);
+    }
+  }
+
+  #sortFolder(
+    entry: Dirent,
+    path: string,
+    ignoreFiles: readonly IgnoreFile[],
+  ): void {
+    if (isNotWalked(entry.name)) {
+      return;
+    }
+
+    if (/[. ]$/.test(entry.name)) {
+      this.#skipped.push(path);
+    } else if (isFolderIgnored(ignoreFiles, joined(this.#prefix, path))) {
+      this.#ignored.push(path);
+    } else {
+      this.#folders.push({ folder: path, ignoreFiles });
+    }
+  }
 }
 
 // .git/info/exclude, then the .gitignore of each folder from the top down to the one above the scope (`root`). A folder
@@ -147,7 +200,7 @@ export function ignoringAt(
   let above = ignoreFileAt(top, '', '.git/info/exclude');
 
   for (const folder of folders) {
-    if (folder !== '' && isIgnored(above, folder, true)) {
+    if (folder !== '' && isFolderIgnored(above, folder)) {
       return 'whole scope';
     }
 
@@ -205,36 +258,41 @@ function listed(folder: string): Dirent[] | undefined {
   }
 }
 
-export function sources(
+// A link, or a file below a linked folder, could lead outside the root, so it is checked before anything opens it.
+// A link that stays below the root is left out too: the file it leads to is listed under its own path.
+function isSourceOnDisk(root: string): (file: string) => boolean {
+  const place = placeBelow(root);
+
+  return (file) =>
+    source.test(file) &&
+    place(file) === 'direct' &&
+    statSync(join(root, file), { throwIfNoEntry: false })?.isFile() === true;
+}
+
+export const sources = (
   scope: string,
   repository: Repository | undefined,
-): Sources {
-  // A link, or a file below a linked folder, could lead outside the root, so it is checked before anything opens it.
-  // A link that stays below the root is left out too: the file it leads to is listed under its own path.
-  const isSourceOnDisk = (root: string) => {
-    const place = placeBelow(root);
+): Sources =>
+  repository === undefined
+    ? sourcesWalked(scope)
+    : sourcesListedByGit(repository);
 
-    return (file: string) =>
-      source.test(file) &&
-      place(file) === 'direct' &&
-      statSync(join(root, file), { throwIfNoEntry: false })?.isFile() === true;
-  };
+function sourcesWalked(scope: string): Sources {
+  const root = resolve(scope);
+  const top = repositoryTop(root);
+  const ignoring = top === undefined ? undefined : ignoringAt(top, root);
 
-  if (repository === undefined) {
-    const root = resolve(scope);
-    const top = repositoryTop(root);
-    const ignoring = top === undefined ? undefined : ignoringAt(top, root);
-
-    if (ignoring === 'whole scope') {
-      return { root, all: [], inScope: [], skipped: [], ignored: ignoring };
-    }
-
-    const { files, skipped, ignored } = filesBelow(root, ignoring);
-    const all = files.filter(isSourceOnDisk(root));
-
-    return { root, all, inScope: all, skipped, ignored };
+  if (ignoring === 'whole scope') {
+    return { root, all: [], inScope: [], skipped: [], ignored: ignoring };
   }
 
+  const { files, skipped, ignored } = filesBelow(root, ignoring);
+  const all = files.filter(isSourceOnDisk(root));
+
+  return { root, all, inScope: all, skipped, ignored };
+}
+
+function sourcesListedByGit(repository: Repository): Sources {
   const { git, top, prefix } = repository;
   const all = git([
     'ls-files',

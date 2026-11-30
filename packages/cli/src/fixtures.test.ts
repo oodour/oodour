@@ -24,6 +24,16 @@ test("the tests' Git reads neither the system's nor the developer's config", (co
   );
 });
 
+// The copy has the same HEAD as the original, and a clean work tree that holds the last commit's files.
+function assertCopyOf(copy: string, original: string): void {
+  assert.equal(
+    runGit(copy, ['rev-parse', 'HEAD']),
+    runGit(original, ['rev-parse', 'HEAD']),
+  );
+  assert.equal(readFileSync(join(copy, 'b', 'c.ts'), 'utf8'), 'three');
+  assert.equal(runGit(copy, ['status', '--porcelain']), '');
+}
+
 test('a repository with the commits of one built before is a copy of it, made without starting Git', (context) => {
   const commits = [{ 'a.ts': 'one' }, { 'a.ts': 'two', 'b/c.ts': 'three' }];
   const first = repositoryWith(context, commits);
@@ -36,12 +46,7 @@ test('a repository with the commits of one built before is a copy of it, made wi
   assert.equal(started.mock.callCount(), 0);
   started.mock.restore();
   syncBuiltinESMExports();
-  assert.equal(
-    runGit(second, ['rev-parse', 'HEAD']),
-    runGit(first, ['rev-parse', 'HEAD']),
-  );
-  assert.equal(readFileSync(join(second, 'b', 'c.ts'), 'utf8'), 'three');
-  assert.equal(runGit(second, ['status', '--porcelain']), '');
+  assertCopyOf(second, first);
 });
 
 test('_OODOUR_INTERNAL_TEST_TEMP names the temporary folder of the tests and of the programs they start', (context) => {

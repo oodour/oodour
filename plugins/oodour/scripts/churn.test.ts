@@ -265,11 +265,8 @@ test('a file named HEAD is counted like any other file', (context) => {
   });
 });
 
-test("counting the commits runs no signature program the repository's own config names", (context) => {
-  const hook = folderWith(context, {
-    'gpg.sh': '#!/bin/sh\ntouch "$(dirname "$0")/ran"\n',
-  });
-  const root = repositoryWith(context, [{ 'a.ts': 'one' }]);
+// Replaces HEAD with a copy of it that carries a signature, written by way of a file in `scratch`.
+function signHead(root: string, scratch: string): void {
   const signature = [
     'gpgsig -----BEGIN PGP SIGNATURE-----',
     ' ',
@@ -280,7 +277,7 @@ test("counting the commits runs no signature program the repository's own config
     /^committer .*$/m,
     (line) => [line, ...signature].join('\n'),
   );
-  writeFiles(hook, { commit: signed });
+  writeFiles(scratch, { commit: signed });
   runGit(root, [
     'update-ref',
     'HEAD',
@@ -289,15 +286,23 @@ test("counting the commits runs no signature program the repository's own config
       '-t',
       'commit',
       '-w',
-      join(hook, 'commit'),
+      join(scratch, 'commit'),
     ]).trim(),
   ]);
+}
+
+function showSignaturesWith(root: string, program: string): void {
   runGit(root, ['config', 'log.showSignature', 'true']);
-  runGit(root, [
-    'config',
-    'gpg.program',
-    `${hook.replaceAll('\\', '/')}/gpg.sh`,
-  ]);
+  runGit(root, ['config', 'gpg.program', program]);
+}
+
+test("counting the commits runs no signature program the repository's own config names", (context) => {
+  const hook = folderWith(context, {
+    'gpg.sh': '#!/bin/sh\ntouch "$(dirname "$0")/ran"\n',
+  });
+  const root = repositoryWith(context, [{ 'a.ts': 'one' }]);
+  signHead(root, hook);
+  showSignaturesWith(root, `${hook.replaceAll('\\', '/')}/gpg.sh`);
 
   churn(gitOf(root), '2025-11-23');
 
@@ -318,8 +323,8 @@ test("counting the commits reads no order file the repository's own config names
   });
 });
 
-test('counting the commits reads no commit graph that the chain names outside its folder', (context) => {
-  const root = repositoryWith(context, [{ 'a.ts': 'one' }]);
+// Writes a split commit graph whose chain names a graph file outside its folder, in out/g.graph.
+function chainCommitGraphOutside(root: string): void {
   runGit(root, ['commit-graph', 'write', '--reachable', '--split']);
   const chain = join(
     root,
@@ -334,6 +339,11 @@ test('counting the commits reads no commit graph that the chain names outside it
   // Git reads the hash from the start of the line and opens graph-<the whole line>.graph; a link could lead there.
   writeFileSync(chain, `${line}/../../../../../out/g\n`);
   writeFiles(root, { 'out/g.graph': 'four' });
+}
+
+test('counting the commits reads no commit graph that the chain names outside its folder', (context) => {
+  const root = repositoryWith(context, [{ 'a.ts': 'one' }]);
+  chainCommitGraphOutside(root);
   const trace = join(folderWith(context, {}), 'trace.json');
   setForTest(context, 'GIT_TRACE2_EVENT', trace);
 
@@ -346,6 +356,38 @@ test('counting the commits reads no commit graph that the chain names outside it
   );
 });
 
+// Moves the files of the one pack in `pack` to `out` under the name `outside`.
+function movePack(
+  pack: string,
+  name: string,
+  out: string,
+  outside: string,
+): void {
+  mkdirSync(out);
+
+  // Git before 2.41 writes no .rev file by default.
+  for (const file of readdirSync(pack).filter((each) =>
+    each.startsWith(`${name}.`),
+  )) {
+    renameSync(
+      join(pack, file),
+      join(out, `${outside}${file.slice(name.length)}`),
+    );
+  }
+}
+
+// Points the multi-pack-index at `replacement` in place of the index file of the pack `name`.
+function renameInMultiPackIndex(
+  pack: string,
+  name: string,
+  replacement: string,
+): void {
+  const index = join(pack, 'multi-pack-index');
+  const bytes = readFileSync(index);
+  Buffer.from(replacement).copy(bytes, bytes.indexOf(`${name}.idx`));
+  writeFileSync(index, bytes);
+}
+
 test('counting the commits reads no pack that the multi-pack-index names outside the pack folder', (context) => {
   const root = repositoryWith(context, [{ 'a.ts': 'one' }]);
   runGit(root, ['repack', '-adq', '--write-midx']);
@@ -355,25 +397,8 @@ test('counting the commits reads no pack that the multi-pack-index names outside
   ).replace(/\.idx$/, '');
   // The same length as the name it replaces, so the index keeps its layout; a link in the work tree could lead there.
   const outside = `pack-${name.slice('../../../out/pack-'.length)}`;
-  mkdirSync(join(root, 'out'));
-
-  // Git before 2.41 writes no .rev file by default.
-  for (const file of readdirSync(pack).filter((each) =>
-    each.startsWith(`${name}.`),
-  )) {
-    renameSync(
-      join(pack, file),
-      join(root, 'out', `${outside}${file.slice(name.length)}`),
-    );
-  }
-
-  const index = join(pack, 'multi-pack-index');
-  const bytes = readFileSync(index);
-  Buffer.from(`../../../out/${outside}.idx`).copy(
-    bytes,
-    bytes.indexOf(`${name}.idx`),
-  );
-  writeFileSync(index, bytes);
+  movePack(pack, name, join(root, 'out'), outside);
+  renameInMultiPackIndex(pack, name, `../../../out/${outside}.idx`);
 
   // Only that pack holds the commit, so Git finds no commit to count unless it read the pack.
   assert.deepEqual(churn(gitOf(root), '2025-11-23'), {

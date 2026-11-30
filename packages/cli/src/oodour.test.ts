@@ -268,36 +268,37 @@ test('a repository Git refuses fails with what Git said and exit 1', (context) =
   assert.match(result.stderr, /^oodour: git: .*dubious ownership/s);
 });
 
-test('a wrong argument is named above the usage, with exit 2', () => {
-  const cases: readonly (readonly [readonly string[], string])[] = [
-    [[], 'no command'],
-    [['churn', '.'], 'unknown command churn'],
-    [['hotspots', 'a', 'b'], 'one folder at most, not b'],
-    [['hotspots', '--depth', '3'], "Unknown option '--depth'"],
-    [
-      ['hotspots', '--limit', 'ten'],
-      '--limit takes a whole number of 1 or more, not ten',
-    ],
-    [
-      ['hotspots', '--limit', '0'],
-      '--limit takes a whole number of 1 or more, not 0',
-    ],
-    [
-      ['hotspots', '.', '--trusted-repository'],
-      '--trusted-repository goes first, before the command',
-    ],
-    [['measure', 'a', 'b'], 'one folder at most, not b'],
-    [
-      ['measure', '--since', '1 week ago'],
-      '--since and --limit belong to hotspots, not measure',
-    ],
-    [
-      ['measure', '--limit', '5'],
-      '--since and --limit belong to hotspots, not measure',
-    ],
-  ];
+// Each wrong command line, and the reason given for it.
+const wrongArguments: readonly (readonly [readonly string[], string])[] = [
+  [[], 'no command'],
+  [['churn', '.'], 'unknown command churn'],
+  [['hotspots', 'a', 'b'], 'one folder at most, not b'],
+  [['hotspots', '--depth', '3'], "Unknown option '--depth'"],
+  [
+    ['hotspots', '--limit', 'ten'],
+    '--limit takes a whole number of 1 or more, not ten',
+  ],
+  [
+    ['hotspots', '--limit', '0'],
+    '--limit takes a whole number of 1 or more, not 0',
+  ],
+  [
+    ['hotspots', '.', '--trusted-repository'],
+    '--trusted-repository goes first, before the command',
+  ],
+  [['measure', 'a', 'b'], 'one folder at most, not b'],
+  [
+    ['measure', '--since', '1 week ago'],
+    '--since and --limit belong to hotspots, not measure',
+  ],
+  [
+    ['measure', '--limit', '5'],
+    '--since and --limit belong to hotspots, not measure',
+  ],
+];
 
-  for (const [args, reason] of cases) {
+test('a wrong argument is named above the usage, with exit 2', () => {
+  for (const [args, reason] of wrongArguments) {
     const result = runCommand(args);
 
     assert.deepEqual([result.status, result.stdout], [2, ''], args.join(' '));

@@ -33,27 +33,49 @@ export function ignoreFileIn(
 // re-includes a folder that a higher file's rule ignores, and that rule also matches a file in it by itself (`a/**`,
 // or `foo*` for `foo1/foo.ts`), the file is listed though Git leaves it out; match without the package's parent check
 // if a real repository needs that case.
-export function isIgnored(
+export const isFileIgnored = (
   files: readonly IgnoreFile[],
   path: string,
-  isFolder: boolean,
+): boolean => ignoredBy(files, path, '');
+
+// Git tests a folder's path with a `/` at its end, which a rule such as `build/` matches.
+export const isFolderIgnored = (
+  files: readonly IgnoreFile[],
+  path: string,
+): boolean => ignoredBy(files, path, '/');
+
+function ignoredBy(
+  files: readonly IgnoreFile[],
+  path: string,
+  ending: '' | '/',
 ): boolean {
   let ignored = false;
 
-  for (const { base, rules } of files) {
-    if (path.startsWith(base)) {
-      const below = path.slice(base.length);
-      const result = rules.test(`${below}${isFolder ? '/' : ''}`);
-      const above = below.includes('/')
-        ? rules.test(`${below.slice(0, below.lastIndexOf('/'))}/`)
-        : undefined;
-      const throughFolder = result.ignored && result.rule === above?.rule;
-
-      if ((result.ignored || result.unignored) && !throughFolder) {
-        ignored = result.ignored;
-      }
-    }
+  for (const file of files) {
+    ignored = verdictOf(file, path, ending) ?? ignored;
   }
 
   return ignored;
+}
+
+// Whether one ignore file ignores the path, or undefined when it has nothing to say about it.
+function verdictOf(
+  { base, rules }: IgnoreFile,
+  path: string,
+  ending: '' | '/',
+): boolean | undefined {
+  if (!path.startsWith(base)) {
+    return undefined;
+  }
+
+  const below = path.slice(base.length);
+  const result = rules.test(`${below}${ending}`);
+  const above = below.includes('/')
+    ? rules.test(`${below.slice(0, below.lastIndexOf('/'))}/`)
+    : undefined;
+  const throughFolder = result.ignored && result.rule === above?.rule;
+
+  return (result.ignored || result.unignored) && !throughFolder
+    ? result.ignored
+    : undefined;
 }

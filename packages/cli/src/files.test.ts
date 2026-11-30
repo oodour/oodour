@@ -25,7 +25,7 @@ import {
 } from './fixtures.ts';
 import { filesBelow, sources } from './files.ts';
 import { gitIn } from './git.ts';
-import { ignoreFileIn, isIgnored } from './gitignore.ts';
+import { ignoreFileIn, isFileIgnored } from './gitignore.ts';
 
 const lockFor = (folder: string, on: boolean): void => {
   if (process.platform === 'win32') {
@@ -306,63 +306,65 @@ test('in a repository not trusted, an ignore file named in another case is read 
   );
 });
 
+// Ignore rules of each kind Git reads, and files each of them matches or misses.
+const ruleKinds = [
+  '# a comment',
+  '*.gen.ts',
+  '!keep.gen.ts',
+  '/top-only.ts',
+  'build/',
+  '!build/back.ts',
+  '**/deep/*.js',
+  'a/**/z.ts',
+  'docs/**',
+  'lib/*/skip.ts',
+  'f?le.ts',
+  '[ab]x.ts',
+  '[!c]y.ts',
+  '\\#hash.ts',
+  'spaced.ts   ',
+  'case.ts',
+  'two**stars.ts',
+  'sub2/out/',
+];
+
+const filesForRuleKinds = [
+  'x.gen.ts',
+  'keep.gen.ts',
+  'sub/y.gen.ts',
+  'sub/z.gen.ts',
+  'top-only.ts',
+  'sub/top-only.ts',
+  'build/a.ts',
+  'build/back.ts',
+  'sub/build/b.ts',
+  'p/deep/c.js',
+  'deep/d.js',
+  'a/z.ts',
+  'a/b/c/z.ts',
+  'docs/e.ts',
+  'lib/m/skip.ts',
+  'lib/m/n/skip.ts',
+  'file.ts',
+  'fle.ts',
+  'ax.ts',
+  'cx.ts',
+  'ay.ts',
+  'cy.ts',
+  '#hash.ts',
+  'spaced.ts',
+  'Case.ts',
+  'twoxstars.ts',
+  'normal.ts',
+];
+
 test('in a repository not trusted, the sources are the files Git itself would list', (context) => {
-  const ignored = [
-    '# a comment',
-    '*.gen.ts',
-    '!keep.gen.ts',
-    '/top-only.ts',
-    'build/',
-    '!build/back.ts',
-    '**/deep/*.js',
-    'a/**/z.ts',
-    'docs/**',
-    'lib/*/skip.ts',
-    'f?le.ts',
-    '[ab]x.ts',
-    '[!c]y.ts',
-    '\\#hash.ts',
-    'spaced.ts   ',
-    'case.ts',
-    'two**stars.ts',
-    'sub2/out/',
-  ];
   const root = folderWith(context, {
-    '.gitignore': ignored.join('\n'),
+    '.gitignore': ruleKinds.join('\n'),
     'sub/.gitignore': '!y.gen.ts\n',
     'sub2/.gitignore': '!out/\n',
     'sub2/out/x.ts': '',
-    ...Object.fromEntries(
-      [
-        'x.gen.ts',
-        'keep.gen.ts',
-        'sub/y.gen.ts',
-        'sub/z.gen.ts',
-        'top-only.ts',
-        'sub/top-only.ts',
-        'build/a.ts',
-        'build/back.ts',
-        'sub/build/b.ts',
-        'p/deep/c.js',
-        'deep/d.js',
-        'a/z.ts',
-        'a/b/c/z.ts',
-        'docs/e.ts',
-        'lib/m/skip.ts',
-        'lib/m/n/skip.ts',
-        'file.ts',
-        'fle.ts',
-        'ax.ts',
-        'cx.ts',
-        'ay.ts',
-        'cy.ts',
-        '#hash.ts',
-        'spaced.ts',
-        'Case.ts',
-        'twoxstars.ts',
-        'normal.ts',
-      ].map((file) => [file, '']),
-    ),
+    ...Object.fromEntries(filesForRuleKinds.map((file) => [file, ''])),
   });
   runGit(root, ['init', '-q']);
 
@@ -629,7 +631,7 @@ test('in a repository not trusted, the listing names the ignored folders in orde
 
 test("an ignore file's rules apply only to paths below its own folder", () => {
   assert.equal(
-    isIgnored([ignoreFileIn('lib', 'x.ts\n')], 'other/x.ts', false),
+    isFileIgnored([ignoreFileIn('lib', 'x.ts\n')], 'other/x.ts'),
     false,
   );
 });

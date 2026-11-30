@@ -43,14 +43,7 @@ function assertLocalRepository(
   workTreeTops: readonly string[],
   { readConfig, local }: Omit<ConfigCheck, 'places'>,
 ): void {
-  const commondir =
-    localPath(join(gitFolder, 'commondir')) ??
-    refuse(`${join(gitFolder, 'commondir')} leads to a network path`);
-  const pointed =
-    lstatSync(commondir, { throwIfNoEntry: false })?.isFile() === true
-      ? pointedFolders(commondir, commondirOf, gitFolder, workTreeTops)
-      : [];
-  const commonFolders = pointed.length === 0 ? [gitFolder] : pointed;
+  const commonFolders = commonFoldersOf(gitFolder, workTreeTops);
   const check = {
     readConfig,
     local,
@@ -62,7 +55,31 @@ function assertLocalRepository(
   }
 
   assertLocalConfig(join(gitFolder, 'config.worktree'), check);
+  assertLocalFolders(gitFolder, commonFolders, check.places);
+}
 
+// The folders a commondir file in the git folder points to, or the git folder itself.
+function commonFoldersOf(
+  gitFolder: string,
+  workTreeTops: readonly string[],
+): readonly string[] {
+  const commondir =
+    localPath(join(gitFolder, 'commondir')) ??
+    refuse(`${join(gitFolder, 'commondir')} leads to a network path`);
+  const pointed =
+    lstatSync(commondir, { throwIfNoEntry: false })?.isFile() === true
+      ? pointedFolders(commondir, commondirOf, gitFolder, workTreeTops)
+      : [];
+
+  return pointed.length === 0 ? [gitFolder] : pointed;
+}
+
+// The links, alternates and reftables of the git folder and its common folders.
+function assertLocalFolders(
+  gitFolder: string,
+  commonFolders: readonly string[],
+  places: readonly string[],
+): void {
   const walked = new Set<string>();
 
   for (const metadataFolder of [gitFolder, ...commonFolders]) {
@@ -70,7 +87,7 @@ function assertLocalRepository(
   }
 
   for (const commonFolder of commonFolders) {
-    assertLocalAlternates(join(commonFolder, 'objects'), walked, check.places);
+    assertLocalAlternates(join(commonFolder, 'objects'), walked, places);
   }
 
   for (const metadataFolder of [gitFolder, ...commonFolders]) {

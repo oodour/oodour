@@ -13,34 +13,14 @@ export function churn(git: Git, since: string): Churn | Uncountable {
   const config = git(['config', '--list']);
 
   // A treeless clone would have to fetch the older commits' file lists before it could name the files they changed.
-  if (
-    /^remote\..+\.partialclonefilter=(?:combine:(?:[^+\n]*\+)*)?tree:/m.test(
-      config,
-    )
-  ) {
+  if (isTreeless(config)) {
     return 'treeless';
   }
 
   // Finding a rename compares file contents, and a partial clone would fetch the old ones from its remote.
   const partial =
     promisorIn(config) || /^extensions\.partialclone=./m.test(config);
-  // Finding a rename reads the attributes of the files it compares, from the work tree unless attr.tree names a tree,
-  // and a link in the work tree can lead to a share. The empty tree holds none; with no input, hash-object names it in
-  // the repository's own hash. Git before 2.43 has no attr.tree and still reads the work tree.
-  const emptyTree = git(['hash-object', '-t', 'tree', '--stdin']).trim();
-  const log = git([
-    '-c',
-    `attr.tree=${emptyTree}`,
-    'log',
-    '--ignore-missing',
-    'HEAD',
-    `--since=${since}`,
-    '--format=%H',
-    '--name-status',
-    partial ? '--no-renames' : '-M',
-    '--',
-  ]);
-
+  const log = historyLog(git, since, partial ? '--no-renames' : '-M');
   const shallow =
     git(['rev-parse', '--is-shallow-repository']).trim() === 'true';
 
@@ -51,6 +31,35 @@ export function churn(git: Git, since: string): Churn | Uncountable {
       ...(partial ? ['partial' as const] : []),
     ],
   };
+}
+
+const isTreeless = (config: string): boolean =>
+  /^remote\..+\.partialclonefilter=(?:combine:(?:[^+\n]*\+)*)?tree:/m.test(
+    config,
+  );
+
+// Finding a rename reads the attributes of the files it compares, from the work tree unless attr.tree names a tree,
+// and a link in the work tree can lead to a share. The empty tree holds none; with no input, hash-object names it in
+// the repository's own hash. Git before 2.43 has no attr.tree and still reads the work tree.
+function historyLog(
+  git: Git,
+  since: string,
+  renames: '--no-renames' | '-M',
+): string {
+  const emptyTree = git(['hash-object', '-t', 'tree', '--stdin']).trim();
+
+  return git([
+    '-c',
+    `attr.tree=${emptyTree}`,
+    'log',
+    '--ignore-missing',
+    'HEAD',
+    `--since=${since}`,
+    '--format=%H',
+    '--name-status',
+    renames,
+    '--',
+  ]);
 }
 
 // Git before 2.54 lists a value as written, whatever --type says, so a remote is a promisor by any spelling Git reads as

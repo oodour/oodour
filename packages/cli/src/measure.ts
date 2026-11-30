@@ -33,7 +33,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
 import { type Ignored, sources } from './files.ts';
-import { gitIn } from './git.ts';
+import { gitIn, type Trust } from './git.ts';
 
 type Row = Record<string, unknown>;
 
@@ -141,20 +141,15 @@ const typedFileMetrics = [
 ];
 
 /** Every metric of the core on the production files of a scope. A trusted repository adds the program's types. */
-export function measureFiles(scope: string, trusted: boolean): MeasuredScope {
-  const repository = trusted ? gitIn(scope) : undefined;
+export function measureFiles(scope: string, trust: Trust): MeasuredScope {
+  const repository = trust.ifTrusted(() => gitIn(scope));
   const { root, inScope, skipped, ignored } = sources(scope, repository);
   const notParsed: string[] = [];
   const untyped: { file: string; reason: string }[] = [];
   const files = inScope
     .filter((file) => !isTest(file))
     .flatMap((file) => {
-      const text = readFileSync(join(root, file), 'utf8');
-      const typed = trusted ? typedSource(root, file, text) : undefined;
-      const source =
-        typed === undefined || 'reason' in typed
-          ? parseSource(text, file)
-          : typed;
+      const { source, untypedReason } = sourceOf(root, file, trust);
 
       if ('parseError' in source) {
         notParsed.push(source.parseError);
@@ -162,14 +157,42 @@ export function measureFiles(scope: string, trusted: boolean): MeasuredScope {
         return [];
       }
 
-      if (typed !== undefined && 'reason' in typed) {
-        untyped.push({ file, reason: typed.reason });
+      if (untypedReason !== undefined) {
+        untyped.push({ file, reason: untypedReason });
       }
 
       return [measuredFile(file, source)];
     });
 
-  return { trusted, files, leftOut: { notParsed, untyped, skipped, ignored } };
+  return {
+    trusted: trust.trusted,
+    files,
+    leftOut: { notParsed, untyped, skipped, ignored },
+  };
+}
+
+// The file's source, typed in a trusted repository where the parser can type it, and why it is not typed if it could
+// have been.
+function sourceOf(
+  root: string,
+  file: string,
+  trust: Trust,
+): {
+  readonly source: TypedSource | ReturnType<typeof parseSource>;
+  readonly untypedReason: string | undefined;
+} {
+  const text = readFileSync(join(root, file), 'utf8');
+  const typed = trust.ifTrusted(() => typedSource(root, file, text));
+
+  if (typed === undefined) {
+    return { source: parseSource(text, file), untypedReason: undefined };
+  }
+
+  if ('reason' in typed) {
+    return { source: parseSource(text, file), untypedReason: typed.reason };
+  }
+
+  return { source: typed, untypedReason: undefined };
 }
 
 function typedSource(

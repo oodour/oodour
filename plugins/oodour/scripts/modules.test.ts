@@ -102,27 +102,31 @@ test('a tsconfig.json that extends a file outside the root is read without it', 
   assert.deepEqual(modules.get('src/a.ts')?.imports, []);
 });
 
+// What the file system answers about a file and a folder: whether each exists, the file's text, and what the folder
+// `listed` holds.
+const answersAbout = (
+  files: ReturnType<typeof boundedTo>,
+  file: string,
+  folder: string,
+  listed: string,
+): readonly unknown[] => [
+  files.fileExists(file),
+  files.readFile(file),
+  files.directoryExists(folder),
+  files.getDirectories(listed),
+];
+
 test('configs and imports are read through a file system that has nothing outside the root', (context) => {
   const outside = folderWith(context, { 'x.json': '{}', 'sub/w.json': '{}' });
   const root = folderWith(context, { 'y.json': '{}', 'lib/z.json': '{}' });
   const files = boundedTo(root);
 
   assert.deepEqual(
-    [
-      files.fileExists(join(outside, 'x.json')),
-      files.readFile(join(outside, 'x.json')),
-      files.directoryExists(outside),
-      files.getDirectories(outside),
-    ],
+    answersAbout(files, join(outside, 'x.json'), outside, outside),
     [false, undefined, false, []],
   );
   assert.deepEqual(
-    [
-      files.fileExists(join(root, 'y.json')),
-      files.readFile(join(root, 'y.json')),
-      files.directoryExists(join(root, 'lib')),
-      files.getDirectories(root),
-    ],
+    answersAbout(files, join(root, 'y.json'), join(root, 'lib'), root),
     [true, '{}', true, ['lib']],
   );
 });

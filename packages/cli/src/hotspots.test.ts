@@ -10,6 +10,7 @@ import {
   writeFiles,
 } from './fixtures.ts';
 import { type FileMeasures, rankHotSpots } from '@oodour/core';
+import { trustedRepository, untrustedRepository } from './git.ts';
 import { type Measured, measureScope, renderHotspots } from './hotspots.ts';
 
 function measures(
@@ -27,57 +28,62 @@ function measures(
   };
 }
 
+// A store with its tests, a file that uses it through a re-export, and a second commit that changes the store.
+const storeCommits = [
+  {
+    'src/store.ts':
+      'export class Store {\n  get(a: number) {\n    return a > 0 ? a : 0;\n  }\n}',
+    'src/app.ts':
+      "import { Store } from './index';\nexport const store = new Store();",
+    'src/app.test.ts': "import { Store } from './store';",
+    'src/store.test.ts': "import { Store } from './store';",
+    'src/index.ts': "export * from './store';",
+  },
+  {
+    'src/store.ts':
+      'export class Store {\n  get(a: number) {\n    return a > 1 ? a : 1;\n  }\n}',
+  },
+];
+
 test("measuring a scope joins each production file's commits, dependents, largest function and classes", (context) => {
-  const root = repositoryWith(context, [
-    {
-      'src/store.ts':
-        'export class Store {\n  get(a: number) {\n    return a > 0 ? a : 0;\n  }\n}',
-      'src/app.ts':
-        "import { Store } from './index';\nexport const store = new Store();",
-      'src/app.test.ts': "import { Store } from './store';",
-      'src/store.test.ts': "import { Store } from './store';",
-      'src/index.ts': "export * from './store';",
-    },
-    {
-      'src/store.ts':
-        'export class Store {\n  get(a: number) {\n    return a > 1 ? a : 1;\n  }\n}',
-    },
-  ]);
+  const root = repositoryWith(context, storeCommits);
   writeFiles(root, { 'src/draft.ts': 'export const draft = 1;' });
 
-  const measured = measureScope(root, '12 months ago', true);
+  const measured = measureScope(root, '12 months ago', trustedRepository);
 
   assert.deepEqual(
     measured.files.toSorted((a, b) => a.file.localeCompare(b.file)),
     [
-      {
-        file: 'src/app.ts',
-        commits: 1,
-        dependents: { production: 0, test: 0 },
-        largest: undefined,
-        exportsConcreteClass: false,
-        concreteClassesNamed: ['Store'],
-      },
-      {
-        file: 'src/draft.ts',
-        commits: 0,
-        dependents: { production: 0, test: 0 },
-        largest: undefined,
-        exportsConcreteClass: false,
-        concreteClassesNamed: [],
-      },
-      {
-        file: 'src/store.ts',
+      measures('src/app.ts', { commits: 1, concreteClassesNamed: ['Store'] }),
+      measures('src/draft.ts'),
+      measures('src/store.ts', {
         commits: 2,
         dependents: { production: 1, test: 2 },
         largest: { name: "Method 'get'", line: 2, complexity: 2 },
         exportsConcreteClass: true,
-        concreteClassesNamed: [],
-      },
+      }),
     ],
   );
   assert.deepEqual(measured.reexportsOnly, ['src/index.ts']);
 });
+
+const fullReport = [
+  'Hot spots in src: 2 production files, commits since 12 months ago.',
+  'History: a shallow clone, so the commit counts are too low; ' +
+    "a partial clone, so renames are not followed and a renamed file's older commits count for its old path.",
+  'Thresholds: often changed at 3 commits or more (the 75th percentile, at least 2); ' +
+    'complex at a largest function of 7 or more (the 75th percentile, at least 5); ' +
+    'many dependents at 2 production files or more (one in 10, at least 2).',
+  'Left out, only re-exporting: src/index.ts, src/api.ts.',
+  'Left out, not parsed: src/x.ts:1:9 Oops.; src/y.ts:2:1 Oops.',
+  'Left out, not entered (links, folders it may not list, names ending in a dot or a space, other repositories): linked, other.',
+  '',
+  '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
+  '| --- | ---: | --- | --- | --- | --- | --- |',
+  "| src/store.ts | 3 | 1, 2 | Method 'get', line 2: 7 | yes | Clock, Ledger | changed and complex |",
+  '| src/port.ts | 0 | 0, 0 | none | no | Clock | simple |',
+  '',
+].join('\n');
 
 test('the report states the period, the history, the thresholds and what was left out above the table', () => {
   const files = [
@@ -101,23 +107,7 @@ test('the report states the period, the history, the thresholds and what was lef
 
   assert.equal(
     renderHotspots('src', '12 months ago', measured, rankHotSpots(files, 30)),
-    [
-      'Hot spots in src: 2 production files, commits since 12 months ago.',
-      'History: a shallow clone, so the commit counts are too low; ' +
-        "a partial clone, so renames are not followed and a renamed file's older commits count for its old path.",
-      'Thresholds: often changed at 3 commits or more (the 75th percentile, at least 2); ' +
-        'complex at a largest function of 7 or more (the 75th percentile, at least 5); ' +
-        'many dependents at 2 production files or more (one in 10, at least 2).',
-      'Left out, only re-exporting: src/index.ts, src/api.ts.',
-      'Left out, not parsed: src/x.ts:1:9 Oops.; src/y.ts:2:1 Oops.',
-      'Left out, not entered (links, folders it may not list, names ending in a dot or a space, other repositories): linked, other.',
-      '',
-      '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
-      '| --- | ---: | --- | --- | --- | --- | --- |',
-      "| src/store.ts | 3 | 1, 2 | Method 'get', line 2: 7 | yes | Clock, Ledger | changed and complex |",
-      '| src/port.ts | 0 | 0, 0 | none | no | Clock | simple |',
-      '',
-    ].join('\n'),
+    fullReport,
   );
 });
 
@@ -165,7 +155,7 @@ test("a file's largest function is the first of its most complex ones", (context
   outsideAnyRepository(context);
 
   assert.deepEqual(
-    measureScope(root, '12 months ago', false).files.map(
+    measureScope(root, '12 months ago', untrustedRepository).files.map(
       ({ largest }) => largest,
     ),
     [{ name: "Function 'two'", line: 4, complexity: 2 }],
@@ -184,7 +174,7 @@ test('of nested functions as complex as each other, the largest is the outer one
   outsideAnyRepository(context);
 
   assert.deepEqual(
-    measureScope(root, '12 months ago', false).files.map(
+    measureScope(root, '12 months ago', untrustedRepository).files.map(
       ({ largest }) => largest,
     ),
     [{ name: "Function 'outer'", line: 1, complexity: 2 }],
@@ -196,7 +186,11 @@ test('a file the parser cannot read is left out and named with where it stopped'
     { 'a.ts': 'export const a = 1;', 'broken.ts': 'function (\n' },
   ]);
 
-  const { files, parseErrors } = measureScope(root, '12 months ago', true);
+  const { files, parseErrors } = measureScope(
+    root,
+    '12 months ago',
+    trustedRepository,
+  );
 
   assert.deepEqual(
     files.map(({ file }) => file),
@@ -209,7 +203,7 @@ test('outside a repository there is no history and the report shows no commit co
   const root = folderWith(context, { 'a.ts': 'export const a = 1;' });
   outsideAnyRepository(context);
 
-  const measured = measureScope(root, '12 months ago', true);
+  const measured = measureScope(root, '12 months ago', trustedRepository);
   const report = renderHotspots(
     root,
     '12 months ago',
@@ -235,8 +229,13 @@ test('a folder not trusted is still named as outside any repository when no .git
 
   assert.deepEqual(
     [
-      measureScope(join(root, 'lib'), '12 months ago', false).history,
-      measureScope(repositoryWith(context, []), '12 months ago', false).history,
+      measureScope(join(root, 'lib'), '12 months ago', untrustedRepository)
+        .history,
+      measureScope(
+        repositoryWith(context, []),
+        '12 months ago',
+        untrustedRepository,
+      ).history,
     ],
     ['no repository', 'untrusted'],
   );
@@ -248,7 +247,7 @@ test('the report names what the walk did not enter, so the reader leaves it unre
   symlinkSync(outside, join(root, 'linked'), 'junction');
   outsideAnyRepository(context);
 
-  const measured = measureScope(root, '12 months ago', false);
+  const measured = measureScope(root, '12 months ago', untrustedRepository);
 
   assert.match(
     renderHotspots(
@@ -275,7 +274,7 @@ test('a listing that applied ignore files names the folders they left out, also 
   });
   mkdirSync(join(root, '.git'));
 
-  const measured = measureScope(root, '12 months ago', true);
+  const measured = measureScope(root, '12 months ago', trustedRepository);
 
   assert.match(
     renderHotspots(
@@ -298,7 +297,7 @@ test('one ignored folder is named as one folder', (context) => {
   });
   mkdirSync(join(root, '.git'));
 
-  const measured = measureScope(root, '12 months ago', false);
+  const measured = measureScope(root, '12 months ago', untrustedRepository);
 
   assert.match(
     renderHotspots(
@@ -315,7 +314,7 @@ test('a listing in a repository with no ignore file still says what it does not 
   const root = folderWith(context, { 'a.ts': 'export const a = 1;' });
   mkdirSync(join(root, '.git'));
 
-  const measured = measureScope(root, '12 months ago', false);
+  const measured = measureScope(root, '12 months ago', untrustedRepository);
 
   assert.match(
     renderHotspots(
@@ -336,7 +335,7 @@ test('a scope inside an ignored folder says so, since its table is empty', (cont
   mkdirSync(join(root, '.git'));
   const scope = join(root, 'vendor', 'x');
 
-  const measured = measureScope(scope, '12 months ago', false);
+  const measured = measureScope(scope, '12 months ago', untrustedRepository);
 
   assert.match(
     renderHotspots(
@@ -352,7 +351,7 @@ test('a scope inside an ignored folder says so, since its table is empty', (cont
 test('a full history is stated as such', (context) => {
   const root = repositoryWith(context, [{ 'a.ts': 'export const a = 1;' }]);
 
-  const measured = measureScope(root, '12 months ago', true);
+  const measured = measureScope(root, '12 months ago', trustedRepository);
 
   assert.match(
     renderHotspots(
@@ -375,7 +374,7 @@ test('a treeless clone shows no commit counts and says why', (context) => {
     'tree:0',
   );
 
-  const measured = measureScope(clone, '12 months ago', true);
+  const measured = measureScope(clone, '12 months ago', trustedRepository);
   const report = renderHotspots(
     clone,
     '12 months ago',
@@ -396,7 +395,7 @@ test("a partial clone's history says renames are not followed", (context) => {
     repositoryWith(context, [{ 'a.ts': 'export const a = 1;' }]),
   );
 
-  const measured = measureScope(clone, '12 months ago', true);
+  const measured = measureScope(clone, '12 months ago', trustedRepository);
 
   assert.match(
     renderHotspots(

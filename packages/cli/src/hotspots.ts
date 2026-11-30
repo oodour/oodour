@@ -14,9 +14,14 @@ import {
   type Ranked,
   unitName,
 } from '@oodour/core';
-import { churn, type HistoryLimit, type Uncountable } from './churn.ts';
+import {
+  type Churn,
+  churn,
+  type HistoryLimit,
+  type Uncountable,
+} from './churn.ts';
 import { type Ignored, sources } from './files.ts';
-import { gitIn, repositoryTop } from './git.ts';
+import { gitIn, type Trust } from './git.ts';
 import { readModules } from './modules.ts';
 
 export type Uncounted = Uncountable | 'no repository' | 'untrusted';
@@ -30,78 +35,115 @@ export interface Measured {
   readonly ignored: Ignored;
 }
 
+type ParseResult = ParsedFile | { readonly parseError: string };
+
+// What the measures of one file are read from.
+interface Readings {
+  readonly root: string;
+  readonly parsed: ReadonlyMap<string, ParseResult>;
+  readonly modules: ReturnType<typeof readModules>;
+  readonly dependents: ReturnType<typeof dependentsThroughReexports>;
+  readonly counted: Churn | Uncounted;
+}
+
 // A repository not trusted runs no Git: Git starts programs its config names and opens paths its metadata names.
 export function measureScope(
   scope: string,
   since: string,
-  trusted: boolean,
+  trust: Trust,
 ): Measured {
-  const repository = trusted ? gitIn(scope) : undefined;
+  const repository = trust.ifTrusted(() => gitIn(scope));
   const { root, all, inScope, skipped, ignored } = sources(scope, repository);
-  const uncounted =
-    !trusted && repositoryTop(scope) !== undefined
-      ? 'untrusted'
-      : 'no repository';
-  const counted = repository ? churn(repository.git, since) : uncounted;
-  const commitsOf = (file: string): number =>
-    typeof counted === 'string' ? 0 : (counted.commits.get(file) ?? 0);
-  const parsed = new Map(all.map((file) => [file, parsedFile(root, file)]));
-  const modules = readModules(
+  const readings = readingsOf(
     root,
     all,
-    new Map(
-      [...parsed].flatMap(([file, result]) =>
-        'parseError' in result ? [] : [[file, result.shape] as const],
-      ),
-    ),
+    repository ? churn(repository.git, since) : trust.noRepository(scope),
   );
-  const dependents = dependentsThroughReexports(modules);
   const production = inScope.filter((file) => !isTest(file));
-  const reexportsOnly = production.filter(
-    (file) => modules.get(file)?.reexportsOnly === true,
-  );
+  const isReexportOnly = (file: string): boolean =>
+    readings.modules.get(file)?.reexportsOnly === true;
   const measured = production
-    .filter((file) => modules.get(file)?.reexportsOnly !== true)
-    .map((file) => {
-      const result = parsed.get(file) ?? parsedFile(root, file);
-
-      if ('parseError' in result) {
-        return result;
-      }
-
-      // Stryker disable ArrayDeclaration: every file that parsed has its facts, so no fallback is taken
-      const facts = modules.get(file) ?? {
-        concreteClasses: [],
-        concreteClassesNamed: [],
-      };
-      // Stryker restore ArrayDeclaration
-      // Stryker disable next-line ArrayDeclaration: every file listed has its dependents, an empty list at least
-      const importers = dependents.get(file) ?? [];
-
-      return {
-        file,
-        commits: commitsOf(file),
-        dependents: {
-          production: importers.filter((importer) => !isTest(importer)).length,
-          test: importers.filter(isTest).length,
-        },
-        largest: result.largest,
-        exportsConcreteClass: facts.concreteClasses.length > 0,
-        concreteClassesNamed: facts.concreteClassesNamed,
-      };
-    });
+    .filter((file) => !isReexportOnly(file))
+    .map((file) => measuredFile(file, readings));
 
   return {
     files: measured.flatMap((result) =>
       'parseError' in result ? [] : [result],
     ),
-    history: typeof counted === 'string' ? counted : counted.limits,
-    reexportsOnly,
+    history: historyOf(readings.counted),
+    reexportsOnly: production.filter(isReexportOnly),
     parseErrors: measured.flatMap((result) =>
       'parseError' in result ? [result.parseError] : [],
     ),
     skipped,
     ignored,
+  };
+}
+
+function readingsOf(
+  root: string,
+  all: readonly string[],
+  counted: Churn | Uncounted,
+): Readings {
+  const parsed = new Map(all.map((file) => [file, parsedFile(root, file)]));
+  const modules = readModules(root, all, shapesOf(parsed));
+
+  return {
+    root,
+    parsed,
+    modules,
+    dependents: dependentsThroughReexports(modules),
+    counted,
+  };
+}
+
+const historyOf = (counted: Churn | Uncounted): Measured['history'] =>
+  typeof counted === 'string' ? counted : counted.limits;
+
+const commitsOf = (counted: Churn | Uncounted, file: string): number =>
+  typeof counted === 'string' ? 0 : (counted.commits.get(file) ?? 0);
+
+const dependentCounts = (
+  importers: readonly string[],
+): FileMeasures['dependents'] => ({
+  production: importers.filter((importer) => !isTest(importer)).length,
+  test: importers.filter(isTest).length,
+});
+
+const shapesOf = (
+  parsed: ReadonlyMap<string, ParseResult>,
+): Map<string, ModuleShape> =>
+  new Map(
+    [...parsed].flatMap(([file, result]) =>
+      'parseError' in result ? [] : [[file, result.shape] as const],
+    ),
+  );
+
+function measuredFile(
+  file: string,
+  readings: Readings,
+): FileMeasures | { readonly parseError: string } {
+  const result = readings.parsed.get(file) ?? parsedFile(readings.root, file);
+
+  if ('parseError' in result) {
+    return result;
+  }
+
+  // Stryker disable ArrayDeclaration: every file that parsed has its facts, so no fallback is taken
+  const facts = readings.modules.get(file) ?? {
+    concreteClasses: [],
+    concreteClassesNamed: [],
+  };
+  // Stryker restore ArrayDeclaration
+
+  return {
+    file,
+    commits: commitsOf(readings.counted, file),
+    // Stryker disable next-line ArrayDeclaration: every file listed has its dependents, an empty list at least
+    dependents: dependentCounts(readings.dependents.get(file) ?? []),
+    largest: result.largest,
+    exportsConcreteClass: facts.concreteClasses.length > 0,
+    concreteClassesNamed: facts.concreteClassesNamed,
   };
 }
 
@@ -191,54 +233,78 @@ function historyLine(history: Measured['history']): string {
     : `${history.map((limit) => limitClauses[limit]).join('; ')}.`;
 }
 
+type RankedRow = Ranked['rows'][number];
+
+const listed = (items: readonly string[]): string =>
+  items.length > 0 ? items.join(', ') : 'none';
+
+function tableRow(row: RankedRow, history: Measured['history']): string {
+  const cells = [
+    row.file,
+    typeof history === 'string' ? '-' : row.commits,
+    `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
+    row.largest
+      ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
+      : 'none',
+    row.exportsConcreteClass ? 'yes' : 'no',
+    listed(row.concreteClassesNamed),
+    row.quadrant,
+  ];
+
+  return `| ${cells.join(' | ')} |`;
+}
+
+function thresholdsLine({ thresholds }: Ranked): string {
+  const { commits, complexity, dependents } = thresholds;
+  const percentile = `the ${String(policy.percentile)}th percentile`;
+
+  return (
+    `Thresholds: often changed at ${String(commits)} commits or more (${percentile}, at least ${String(policy.leastCommits)}); ` +
+    `complex at a largest function of ${String(complexity)} or more (${percentile}, at least ${String(policy.leastComplexity)}); ` +
+    `many dependents at ${String(dependents)} production files or more ` +
+    `(one in ${String(policy.dependentsShare)}, at least ${String(policy.leastDependents)}).`
+  );
+}
+
+// A line for each list of files left out that has any.
+function leftOutLines({
+  reexportsOnly,
+  parseErrors,
+  skipped,
+}: Measured): string[] {
+  const lineFor = (files: readonly string[], line: string): string[] =>
+    files.length > 0 ? [line] : [];
+
+  return [
+    ...lineFor(
+      reexportsOnly,
+      `Left out, only re-exporting: ${reexportsOnly.join(', ')}.`,
+    ),
+    ...lineFor(parseErrors, `Left out, not parsed: ${parseErrors.join('; ')}`),
+    ...lineFor(
+      skipped,
+      'Left out, not entered (links, folders it may not list, names ending in a dot or a space, other repositories): ' +
+        `${skipped.join(', ')}.`,
+    ),
+  ];
+}
+
 export function renderHotspots(
   scope: string,
   since: string,
   measured: Measured,
   ranked: Ranked,
 ): string {
-  const { commits, complexity, dependents } = ranked.thresholds;
-  const listed = (items: readonly string[]): string =>
-    items.length > 0 ? items.join(', ') : 'none';
-  const rows = ranked.rows.map((row) =>
-    [
-      row.file,
-      typeof measured.history === 'string' ? '-' : row.commits,
-      `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
-      row.largest
-        ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
-        : 'none',
-      row.exportsConcreteClass ? 'yes' : 'no',
-      listed(row.concreteClassesNamed),
-      row.quadrant,
-    ].join(' | '),
-  );
-  const percentile = `the ${String(policy.percentile)}th percentile`;
-
   return [
     `Hot spots in ${scope}: ${String(measured.files.length)} production files, commits since ${since}.`,
     `History: ${historyLine(measured.history)}`,
-    `Thresholds: often changed at ${String(commits)} commits or more (${percentile}, at least ${String(policy.leastCommits)}); ` +
-      `complex at a largest function of ${String(complexity)} or more (${percentile}, at least ${String(policy.leastComplexity)}); ` +
-      `many dependents at ${String(dependents)} production files or more ` +
-      `(one in ${String(policy.dependentsShare)}, at least ${String(policy.leastDependents)}).`,
+    thresholdsLine(ranked),
     ...ignoredLines(measured),
-    ...(measured.reexportsOnly.length > 0
-      ? [`Left out, only re-exporting: ${measured.reexportsOnly.join(', ')}.`]
-      : []),
-    ...(measured.parseErrors.length > 0
-      ? [`Left out, not parsed: ${measured.parseErrors.join('; ')}`]
-      : []),
-    ...(measured.skipped.length > 0
-      ? [
-          'Left out, not entered (links, folders it may not list, names ending in a dot or a space, other repositories): ' +
-            `${measured.skipped.join(', ')}.`,
-        ]
-      : []),
+    ...leftOutLines(measured),
     '',
     '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
     '| --- | ---: | --- | --- | --- | --- | --- |',
-    ...rows.map((row) => `| ${row} |`),
+    ...ranked.rows.map((row) => tableRow(row, measured.history)),
     '',
   ].join('\n');
 }

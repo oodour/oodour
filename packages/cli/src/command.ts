@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { rankHotSpots } from '@oodour/core';
 import { localPath } from './below.ts';
+import { type Trust, trustedRepository, untrustedRepository } from './git.ts';
 import { measureScope, renderHotspots } from './hotspots.ts';
 import { measureFiles } from './measure.ts';
 
@@ -26,21 +27,30 @@ const usage =
   '       oodour [--trusted-repository] measure [-- <folder>]\n';
 const trustFlag = '--trusted-repository';
 
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+function parsedArgs(args: readonly string[]) {
+  return parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    options: {
+      since: { type: 'string' },
+      limit: { type: 'string' },
+      'trusted-repository': { type: 'boolean' },
+    },
+  });
+}
+
+type ParsedArgs = ReturnType<typeof parsedArgs>;
+
 function parseCommand(args: readonly string[]): Command | string {
   let parsed;
 
   try {
-    parsed = parseArgs({
-      args: [...args],
-      allowPositionals: true,
-      options: {
-        since: { type: 'string' },
-        limit: { type: 'string' },
-        'trusted-repository': { type: 'boolean' },
-      },
-    });
+    parsed = parsedArgs(args);
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return messageOf(error);
   }
 
   // Trust is read from the first argument only, so a flag that ends a longer command line grants nothing.
@@ -49,8 +59,6 @@ function parseCommand(args: readonly string[]): Command | string {
   }
 
   const [command, scope = '.', extra] = parsed.positionals;
-  const { since = '12 months ago', limit: written = '30' } = parsed.values;
-  const limit = Number(written);
 
   if (command === undefined) {
     return 'no command';
@@ -64,27 +72,40 @@ function parseCommand(args: readonly string[]): Command | string {
     return `one folder at most, not ${extra}`;
   }
 
-  if (command === 'measure') {
-    return parsed.values.since === undefined &&
-      parsed.values.limit === undefined
-      ? { name: command, scope }
-      : '--since and --limit belong to hotspots, not measure';
-  }
+  return command === 'measure'
+    ? measureCommand(scope, parsed.values)
+    : hotspotsCommand(scope, parsed.values);
+}
+
+function measureCommand(
+  scope: string,
+  { since, limit }: ParsedArgs['values'],
+): Command | string {
+  return since === undefined && limit === undefined
+    ? { name: 'measure', scope }
+    : '--since and --limit belong to hotspots, not measure';
+}
+
+function hotspotsCommand(
+  scope: string,
+  { since = '12 months ago', limit: written = '30' }: ParsedArgs['values'],
+): Command | string {
+  const limit = Number(written);
 
   if (!Number.isInteger(limit) || limit < 1) {
     return `--limit takes a whole number of 1 or more, not ${written}`;
   }
 
-  return { name: command, scope, since, limit };
+  return { name: 'hotspots', scope, since, limit };
 }
 
-function report(command: Command, folder: string, trusted: boolean): string {
+function report(command: Command, folder: string, trust: Trust): string {
   if (command.name === 'measure') {
-    return `${JSON.stringify({ scope: command.scope, ...measureFiles(folder, trusted) }, null, 2)}\n`;
+    return `${JSON.stringify({ scope: command.scope, ...measureFiles(folder, trust) }, null, 2)}\n`;
   }
 
   const { scope, since, limit } = command;
-  const measured = measureScope(folder, since, trusted);
+  const measured = measureScope(folder, since, trust);
 
   return renderHotspots(
     scope,
@@ -94,38 +115,45 @@ function report(command: Command, folder: string, trusted: boolean): string {
   );
 }
 
-export function runCommand(args: readonly string[]): CommandResult {
-  const trusted = args[0] === trustFlag;
-  const command = parseCommand(trusted ? args.slice(1) : args);
+const failure = (status: number, message: string): CommandResult => ({
+  status,
+  stdout: '',
+  stderr: `oodour: ${message}\n`,
+});
 
-  if (typeof command === 'string') {
-    return { status: 2, stdout: '', stderr: `oodour: ${command}\n${usage}` };
-  }
-
-  const { scope } = command;
-  // Windows and Node.js apply a `..` by text, so the folder is checked and read by the same resolved text.
-  const folder = resolve(scope);
-
+// Why the folder cannot be audited, or undefined when it can.
+function unauditable(scope: string, folder: string): string | undefined {
   // On Windows, opening \\host\share sends the user's credentials to that host, so the folder's links are read first.
   if (localPath(folder) === undefined) {
-    return {
-      status: 1,
-      stdout: '',
-      stderr: `oodour: ${scope} is a network or device path, or leads to one; audit a local folder\n`,
-    };
+    return `${scope} is a network or device path, or leads to one; audit a local folder`;
   }
 
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
-    return { status: 1, stdout: '', stderr: `oodour: no folder ${scope}\n` };
+    return `no folder ${scope}`;
+  }
+
+  return undefined;
+}
+
+export function runCommand(args: readonly string[]): CommandResult {
+  const trust = args[0] === trustFlag ? trustedRepository : untrustedRepository;
+  const command = parseCommand(trust.trusted ? args.slice(1) : args);
+
+  if (typeof command === 'string') {
+    return failure(2, `${command}\n${usage.trimEnd()}`);
+  }
+
+  // Windows and Node.js apply a `..` by text, so the folder is checked and read by the same resolved text.
+  const folder = resolve(command.scope);
+  const unfit = unauditable(command.scope, folder);
+
+  if (unfit !== undefined) {
+    return failure(1, unfit);
   }
 
   try {
-    return { status: 0, stdout: report(command, folder, trusted), stderr: '' };
+    return { status: 0, stdout: report(command, folder, trust), stderr: '' };
   } catch (error) {
-    return {
-      status: 1,
-      stdout: '',
-      stderr: `oodour: ${error instanceof Error ? error.message : String(error)}\n`,
-    };
+    return failure(1, messageOf(error));
   }
 }

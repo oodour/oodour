@@ -332,20 +332,11 @@ test(
 test('a relative include in a config file that is a link is read from where Git reads it', (context) => {
   const root = repositoryHolding(context, { 'a.ts': '' });
   const gitFolder = join(root, '.git');
+  const moved = join(gitFolder, 'sub', 'config');
   mkdirSync(join(gitFolder, 'sub'));
-  renameSync(join(gitFolder, 'config'), join(gitFolder, 'sub', 'config'));
-  symlinkSync(
-    join(gitFolder, 'sub', 'config'),
-    join(gitFolder, 'config'),
-    'file',
-  );
-  runGit(root, [
-    'config',
-    '--file',
-    join(gitFolder, 'sub', 'config'),
-    'include.path',
-    'included',
-  ]);
+  renameSync(join(gitFolder, 'config'), moved);
+  symlinkSync(moved, join(gitFolder, 'config'), 'file');
+  runGit(root, ['config', '--file', moved, 'include.path', 'included']);
   writeFiles(gitFolder, {
     included: `[core]\n\thooksPath = ${share.replaceAll('\\', '/')}\n`,
   });

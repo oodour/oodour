@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 import {
   folderWith,
   outsideAnyRepository,
   repositoryWith,
 } from './fixtures.ts';
-import { measureFiles } from './measure.ts';
+import { trustedRepository, untrustedRepository } from './git.ts';
+import { type MeasuredFile, measureFiles } from './measure.ts';
 
 const unitMetricNames = [
   'complexity',
@@ -16,20 +17,34 @@ const unitMetricNames = [
   'max-params',
 ];
 
-test('each function gets a row with every unit metric that measures it, in source order', (context) => {
-  const root = folderWith(context, {
-    'a.ts': [
-      'export function larger(a: number, b: number) {',
-      '  return a > b ? a : b;',
-      '}',
-      'export class Box {',
-      '  size = () => 1;',
-      '}',
-    ].join('\n'),
-  });
+// The measures of a.ts with these lines, alone in a folder outside any repository.
+function measuredLines(
+  context: TestContext,
+  lines: readonly string[],
+): MeasuredFile | undefined {
+  const root = folderWith(context, { 'a.ts': lines.join('\n') });
   outsideAnyRepository(context);
 
-  const [measured] = measureFiles(root, false).files;
+  return measureFiles(root, untrustedRepository).files[0];
+}
+
+const functionAndClass = [
+  'export function larger(a: number, b: number) {',
+  '  return a > b ? a : b;',
+  '}',
+  'export class Box {',
+  '  size = () => 1;',
+  '}',
+];
+
+const boxRow = {
+  name: "Class 'Box'",
+  line: 4,
+  'class-lines': { code: 3, comments: 0, blank: 0 },
+};
+
+test('each function gets a row with every unit metric that measures it, in source order', (context) => {
+  const measured = measuredLines(context, functionAndClass);
   assert.ok(measured);
   const [larger] = measured.functions;
   assert.ok(larger);
@@ -44,13 +59,7 @@ test('each function gets a row with every unit metric that measures it, in sourc
   assert.deepEqual(Object.keys(larger), ['name', 'line', ...unitMetricNames]);
   assert.deepEqual(larger['complexity'], 2);
   assert.deepEqual(larger['max-params'], { count: 2, keys: 0 });
-  assert.deepEqual(measured.classes, [
-    {
-      name: "Class 'Box'",
-      line: 4,
-      'class-lines': { code: 3, comments: 0, blank: 0 },
-    },
-  ]);
+  assert.deepEqual(measured.classes, [boxRow]);
 });
 
 test('an overload signature, which only some metrics measure, and a nested function keep their place in source order', (context) => {
@@ -69,7 +78,7 @@ test('an overload signature, which only some metrics measure, and a nested funct
   });
   outsideAnyRepository(context);
 
-  const [measured] = measureFiles(root, false).files;
+  const [measured] = measureFiles(root, untrustedRepository).files;
 
   assert.deepEqual(
     measured?.functions.map((row) => [row['name'], row['line']]),
@@ -83,37 +92,38 @@ test('an overload signature, which only some metrics measure, and a nested funct
   );
 });
 
+// One line for each file-wide metric to find something on.
+const fileWideFindings = [
+  'export const peek = (o: { _secret: number }) => o._secret;',
+  'export function f(a: number, b: number) { return a + b; }',
+  'export function g(a: number, b: number) { return a - b; }',
+  'export function h(a: number, b: number) { return a * b; }',
+  "export function k(x: string) { switch (x) { case 'a': return 1; case 'b': return 2; } return 0; }",
+  "export function n(x: string) { switch (x) { case 'b': return 'B'; case 'a': return 'A'; } return ''; }",
+  'export function draw(s: unknown) { if (s instanceof Dog) {} else if (s instanceof Cat) {} }',
+  'export class Order { x = 1; total(o: Customer) { this.x; return o.a + o.b + o.c; } }',
+  'export function show(on: boolean) { if (on) { return 1; } return 0; }',
+];
+
+// What each file-wide metric finds in those lines, in line order.
+const fileWideResults = [
+  {
+    metric: 'private-access',
+    line: 1,
+    member: '_secret',
+    declared: 'underscored',
+  },
+  { metric: 'data-clumps', line: 2, names: ['a', 'b'], lines: [2, 3, 4] },
+  { metric: 'repeated-switches', line: 5, cases: "'a', 'b'", lines: [5, 6] },
+  { metric: 'manual-dispatch', line: 7, subject: 's' },
+  { metric: 'feature-envy', line: 8, name: 'o', count: 3, own: 1 },
+  { metric: 'flag-argument', line: 9, name: 'on' },
+];
+
 test('the results of the file-wide metrics come with their lines, in line order', (context) => {
-  const root = folderWith(context, {
-    'a.ts': [
-      'export const peek = (o: { _secret: number }) => o._secret;',
-      'export function f(a: number, b: number) { return a + b; }',
-      'export function g(a: number, b: number) { return a - b; }',
-      'export function h(a: number, b: number) { return a * b; }',
-      "export function k(x: string) { switch (x) { case 'a': return 1; case 'b': return 2; } return 0; }",
-      "export function n(x: string) { switch (x) { case 'b': return 'B'; case 'a': return 'A'; } return ''; }",
-      'export function draw(s: unknown) { if (s instanceof Dog) {} else if (s instanceof Cat) {} }',
-      'export class Order { x = 1; total(o: Customer) { this.x; return o.a + o.b + o.c; } }',
-      'export function show(on: boolean) { if (on) { return 1; } return 0; }',
-    ].join('\n'),
-  });
-  outsideAnyRepository(context);
+  const measured = measuredLines(context, fileWideFindings);
 
-  const [measured] = measureFiles(root, false).files;
-
-  assert.deepEqual(measured?.fileMetrics, [
-    {
-      metric: 'private-access',
-      line: 1,
-      member: '_secret',
-      declared: 'underscored',
-    },
-    { metric: 'data-clumps', line: 2, names: ['a', 'b'], lines: [2, 3, 4] },
-    { metric: 'repeated-switches', line: 5, cases: "'a', 'b'", lines: [5, 6] },
-    { metric: 'manual-dispatch', line: 7, subject: 's' },
-    { metric: 'feature-envy', line: 8, name: 'o', count: 3, own: 1 },
-    { metric: 'flag-argument', line: 9, name: 'on' },
-  ]);
+  assert.deepEqual(measured?.fileMetrics, fileWideResults);
 });
 
 test('an overload signature and a nested function take their place in source order', (context) => {
@@ -128,7 +138,7 @@ test('an overload signature and a nested function take their place in source ord
   });
   outsideAnyRepository(context);
 
-  const [measured] = measureFiles(root, false).files;
+  const [measured] = measureFiles(root, untrustedRepository).files;
 
   assert.deepEqual(
     measured?.functions.map((row) => [row['line'], Object.keys(row).length]),
@@ -148,7 +158,7 @@ test('test files are left out, and a file the parser cannot read is named with w
   });
   outsideAnyRepository(context);
 
-  const measured = measureFiles(root, false);
+  const measured = measureFiles(root, untrustedRepository);
 
   assert.deepEqual(
     measured.files.map(({ file }) => file),
@@ -159,30 +169,47 @@ test('test files are left out, and a file the parser cannot read is named with w
   ]);
 });
 
-test('a trusted repository adds the types, and names a file no project holds as measured without them', (context) => {
-  const root = repositoryWith(context, [
-    {
-      'tsconfig.json': '{ "include": ["src"] }',
-      'src/a.ts': [
-        'interface Address { city: string }',
-        'interface Customer { address: Address }',
-        'interface Order { customer: Customer }',
-        'export const city = (o: Order) => o.customer.address.city;',
-        'export class Account {',
-        '  // the balance',
-        '  private balance = 0;',
-        '}',
-        'export const peek = (a: Account) => a.balance;',
-      ].join('\n'),
-      'other/b.ts': 'export const b = (o: { a: { b: 1 } }) => o.a.b;',
-    },
-  ]);
+// A project that holds src/a.ts, with a chain only types can see and a private member read from outside, and leaves
+// out other/b.ts.
+const typedProject = {
+  'tsconfig.json': '{ "include": ["src"] }',
+  'src/a.ts': [
+    'interface Address { city: string }',
+    'interface Customer { address: Address }',
+    'interface Order { customer: Customer }',
+    'export const city = (o: Order) => o.customer.address.city;',
+    'export class Account {',
+    '  // the balance',
+    '  private balance = 0;',
+    '}',
+    'export const peek = (a: Account) => a.balance;',
+  ].join('\n'),
+  'other/b.ts': 'export const b = (o: { a: { b: 1 } }) => o.a.b;',
+};
 
-  const measured = measureFiles(root, true);
-  const typed = measured.files.find(({ file }) => file === 'src/a.ts');
-  assert.ok(typed);
+// The typed src/a.ts sees that Account's balance is private, and counts its comment line.
+function assertTypedAccount(typed: MeasuredFile): void {
   const [account] = typed.classes;
   assert.ok(account);
+  assert.deepEqual(typed.fileMetrics[1], {
+    metric: 'private-access',
+    line: 9,
+    member: 'balance',
+    declared: 'non-public',
+  });
+  assert.deepEqual(account['class-lines'], {
+    code: 3,
+    comments: 1,
+    blank: 0,
+  });
+}
+
+test('a trusted repository adds the types, and names a file no project holds as measured without them', (context) => {
+  const root = repositoryWith(context, [typedProject]);
+
+  const measured = measureFiles(root, trustedRepository);
+  const typed = measured.files.find(({ file }) => file === 'src/a.ts');
+  assert.ok(typed);
 
   assert.equal(measured.trusted, true);
   assert.deepEqual(measured.leftOut.ignored, undefined);
@@ -202,17 +229,7 @@ test('a trusted repository adds the types, and names a file no project holds as 
       ['src/a.ts', ['type-hopping-chain', 'private-access']],
     ],
   );
-  assert.deepEqual(typed.fileMetrics[1], {
-    metric: 'private-access',
-    line: 9,
-    member: 'balance',
-    declared: 'non-public',
-  });
-  assert.deepEqual(account['class-lines'], {
-    code: 3,
-    comments: 1,
-    blank: 0,
-  });
+  assertTypedAccount(typed);
 });
 
 test('a repository not trusted gets no types, so no type-hopping chain, and reads no tsconfig.json', (context) => {
@@ -223,7 +240,7 @@ test('a repository not trusted gets no types, so no type-hopping chain, and read
     },
   ]);
 
-  const measured = measureFiles(root, false);
+  const measured = measureFiles(root, untrustedRepository);
 
   assert.deepEqual(
     [

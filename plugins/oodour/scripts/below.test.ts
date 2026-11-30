@@ -270,20 +270,13 @@ test('the cached local path reads each entry once, so a link made afterwards goe
   const elsewhere = folderWith(context, { 'a.ts': '' });
   const root = folderWith(context, {});
   const local = cachedLocalPath();
-  const before = local(join(root, 'later', 'a.ts'));
+  const throughLater = join(root, 'later', 'a.ts');
+  const before = local(throughLater);
   symlinkSync(elsewhere, join(root, 'later'), 'junction');
 
   assert.deepEqual(
-    [
-      before,
-      local(join(root, 'later', 'a.ts')),
-      localPath(join(root, 'later', 'a.ts')),
-    ],
-    [
-      join(root, 'later', 'a.ts'),
-      join(root, 'later', 'a.ts'),
-      join(elsewhere, 'a.ts'),
-    ],
+    [before, local(throughLater), localPath(throughLater)],
+    [throughLater, throughLater, join(elsewhere, 'a.ts')],
   );
 });
 

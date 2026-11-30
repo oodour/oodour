@@ -22,78 +22,133 @@ interface Walk {
   readonly segments: readonly string[];
 }
 
+interface Walked {
+  readonly path: string;
+  readonly links: number;
+}
+
+// The ground a walk crosses: where an absolute link target starts, what each path holds, and whether a `..` at the
+// base ends the walk or stays at the base.
+interface Ground {
+  readonly startAbsolute: (target: string) => Walk | undefined;
+  readonly entryAt: (path: string) => Entry;
+  readonly endsAtStepBackFromBase: () => boolean;
+}
+
+// What a step decides: carry on walking, or end the walk with this result.
+type Step =
+  | { readonly done: false }
+  | { readonly done: true; readonly result: Walked | undefined };
+
+const carryOn: Step = { done: false };
+
+const endWith = (result: Walked | undefined): Step => ({ done: true, result });
+
 // Links are followed by reading them, never by opening their targets: on Windows, opening a link to \\host\share
 // sends the user's credentials to that host. A path is walked one segment at a time, since a system that follows a
 // link before it applies `..` can step back out of the folder that link led into.
-function walk(
-  start: Walk,
-  startAbsolute: (target: string) => Walk | undefined,
-  entryAt: (path: string) => Entry,
-  stepBackFromBase: 'leaves' | 'stays',
-): { readonly path: string; readonly links: number } | undefined {
-  let { base } = start;
-  let walked: string[] = [];
+class Walker {
+  #base: string;
+  #walked: string[] = [];
   // The path after each walked segment, so a long path is not joined again at every step.
-  let trail: string[] = [];
-  let pending = [...start.segments];
-  let links = 0;
+  #trail: string[] = [];
+  #pending: string[];
+  #links = 0;
+  readonly #ground: Ground;
 
-  for (
-    let segment = pending.shift();
-    segment !== undefined;
-    segment = pending.shift()
-  ) {
+  constructor(start: Walk, ground: Ground) {
+    this.#base = start.base;
+    this.#pending = [...start.segments];
+    this.#ground = ground;
+  }
+
+  walk(): Walked | undefined {
+    for (
+      let segment = this.#pending.shift();
+      segment !== undefined;
+      segment = this.#pending.shift()
+    ) {
+      const step = this.#stepTo(segment);
+
+      if (step.done) {
+        return step.result;
+      }
+    }
+
+    return { path: join(this.#base, ...this.#walked), links: this.#links };
+  }
+
+  #stepTo(segment: string): Step {
     if (segment === '' || segment === '.') {
-      continue;
+      return carryOn;
     }
 
     if (segment === '..') {
-      trail.pop();
-
-      if (walked.pop() === undefined && stepBackFromBase === 'leaves') {
-        return undefined;
-      }
-
-      continue;
+      return this.#stepBack();
     }
 
-    const path = childPath(trail.at(-1) ?? base, segment);
-    const entry = entryAt(path);
-
-    // Nothing below a missing entry is a link, so only a step back can lead anywhere else.
-    if (!entry.exists && !pending.includes('..')) {
-      return { path: join(path, ...pending), links };
-    }
-
-    const { target } = entry;
-
-    if (target === undefined) {
-      walked.push(segment);
-      trail.push(path);
-      continue;
-    }
-
-    if (links === mostLinks) {
-      return undefined;
-    }
-
-    links += 1;
-    const next = isAbsolute(target)
-      ? startAbsolute(target)
-      : { base, segments: [...walked, ...segmentsOf(target)] };
-
-    if (next === undefined) {
-      return undefined;
-    }
-
-    base = next.base;
-    walked = [];
-    trail = [];
-    pending = [...next.segments, ...pending];
+    return this.#stepInto(segment);
   }
 
-  return { path: join(base, ...walked), links };
+  #stepBack(): Step {
+    this.#trail.pop();
+
+    return this.#walked.pop() === undefined &&
+      this.#ground.endsAtStepBackFromBase()
+      ? endWith(undefined)
+      : carryOn;
+  }
+
+  #stepInto(segment: string): Step {
+    const path = childPath(this.#trail.at(-1) ?? this.#base, segment);
+    const entry = this.#ground.entryAt(path);
+
+    // Nothing below a missing entry is a link, so only a step back can lead anywhere else.
+    if (!entry.exists && !this.#pending.includes('..')) {
+      return endWith({
+        path: join(path, ...this.#pending),
+        links: this.#links,
+      });
+    }
+
+    if (entry.target === undefined) {
+      this.#walked.push(segment);
+      this.#trail.push(path);
+
+      return carryOn;
+    }
+
+    return this.#follow(entry.target);
+  }
+
+  #follow(target: string): Step {
+    if (this.#links === mostLinks) {
+      return endWith(undefined);
+    }
+
+    this.#links += 1;
+    const next = isAbsolute(target)
+      ? this.#ground.startAbsolute(target)
+      : {
+          base: this.#base,
+          segments: [...this.#walked, ...segmentsOf(target)],
+        };
+
+    if (next === undefined) {
+      return endWith(undefined);
+    }
+
+    this.#base = next.base;
+    this.#walked = [];
+    this.#trail = [];
+    this.#pending = [...next.segments, ...this.#pending];
+
+    return carryOn;
+  }
 }
+
+const walk = (start: Walk, ground: Ground): Walked | undefined =>
+  new Walker(start, ground).walk();
 
 export function placeBelow(root: string): (path: string) => Place | undefined {
   const entryAt = remembered(readEntry);
@@ -117,7 +172,13 @@ export function placeBelow(root: string): (path: string) => Place | undefined {
     const start = isAbsolute(path)
       ? fromRoot(path)
       : { base: root, segments: segmentsOf(path) };
-    const walked = start && walk(start, fromRoot, entryAt, 'leaves');
+    const walked =
+      start &&
+      walk(start, {
+        startAbsolute: fromRoot,
+        entryAt,
+        endsAtStepBackFromBase: () => true,
+      });
 
     return walked && (walked.links === 0 ? 'direct' : 'linked');
   };
@@ -161,7 +222,14 @@ function localPathWith(
   );
 
   // A `..` at the filesystem root names the root itself.
-  return start && walk(start, fromFilesystemRoot, entryAt, 'stays')?.path;
+  return (
+    start &&
+    walk(start, {
+      startAbsolute: fromFilesystemRoot,
+      entryAt,
+      endsAtStepBackFromBase: () => false,
+    })?.path
+  );
 }
 
 interface Entry {

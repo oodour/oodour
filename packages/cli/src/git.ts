@@ -84,21 +84,71 @@ export function repositoryTop(folder: string): string | undefined {
   }
 }
 
+// Whether the audited repository is trusted to run Git: Git starts programs its config names and opens paths its
+// metadata names.
+export interface Trust {
+  readonly trusted: boolean;
+  // The result of `read` in a trusted repository, and nothing in one not trusted.
+  readonly ifTrusted: <T>(read: () => T) => T | undefined;
+  // Why the scope has no repository to read: none there, or one not trusted.
+  readonly noRepository: (scope: string) => 'untrusted' | 'no repository';
+}
+
+export const trustedRepository: Trust = {
+  trusted: true,
+  ifTrusted: (read) => read(),
+  noRepository: () => 'no repository',
+};
+
+export const untrustedRepository: Trust = {
+  trusted: false,
+  ifTrusted: () => undefined,
+  noRepository: (scope) =>
+    repositoryTop(scope) === undefined ? 'no repository' : 'untrusted',
+};
+
 const notInstalled = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
 // Each start of Git costs tens of milliseconds on Windows, so one rev-parse answers every question about the folder.
 export function gitIn(folder: string): Repository | undefined {
+  if (!hasLocalMetadata(folder)) {
+    return undefined;
+  }
+
+  const shown = shownByGit(folder);
+
+  if (shown === undefined) {
+    return undefined;
+  }
+
+  // Stryker disable next-line StringLiteral: Git prints both lines whenever it exits with 0, so neither default is used
+  const [shownTop = '', prefix = ''] = shown.split('\n');
+  // The repository's own config can set its work tree anywhere, a network share included.
+  const top = resolve(shownTop);
+  assertOwnWorkTree(top, folder);
+
+  // Git names the folder from the top folder itself, so a short or differently cased path to either cannot mislead it.
+  return { git: gitAt(folder), top, prefix };
+}
+
+// False when Git is not installed; throws when the metadata names anything that is not local.
+function hasLocalMetadata(folder: string): boolean {
   try {
     assertLocalMetadata(folder, readConfig);
   } catch (error) {
     if (notInstalled(error)) {
-      return undefined;
+      return false;
     }
 
     throw error;
   }
 
+  return true;
+}
+
+// The top folder and prefix Git shows for the folder, or undefined when Git is not installed or finds no repository.
+function shownByGit(folder: string): string | undefined {
   const probe = spawnSync(
     'git',
     safely(folder, ['rev-parse', '--show-toplevel', '--show-prefix']),
@@ -114,31 +164,25 @@ export function gitIn(folder: string): Repository | undefined {
   }
 
   if (probe.status !== 0) {
-    // Git 2.56 words a .git file that points nowhere differently than Git 2.54 does.
-    if (
-      probe.stderr.includes('not a git repository') ||
-      probe.stderr.includes('gitfile does not point to a valid repository')
-    ) {
-      return undefined;
-    }
+    assertNoRepository(probe.stderr);
 
-    throw new Error(`git: ${probe.stderr.trim()}`);
+    return undefined;
   }
 
-  const shown = probe.stdout.split('\n');
-  // Stryker disable next-line StringLiteral: Git prints both lines whenever it exits with 0, so neither default is used
-  const [shownTop = '', prefix = ''] = shown;
-  // Stryker disable next-line LzJsNumericLiteral: 1023 ** 3, 1025 ** 3 and 1024 ** 4 are each past the longest string Node.js holds, about half a gibibyte, so output between two of them fails either way; 1024 ** 2 is killed by "Git output past a mebibyte is read whole"
-  const maxBuffer = 1024 ** 3;
-  const git: Git = (args) =>
-    execFileSync('git', safely(folder, args), {
-      ...childOptions(),
-      maxBuffer,
-      stdio: quiet,
-    });
-  // The repository's own config can set its work tree anywhere, a network share included.
-  const top = resolve(shownTop);
+  return probe.stdout;
+}
 
+// Git 2.56 words a .git file that points nowhere differently than Git 2.54 does.
+function assertNoRepository(stderr: string): void {
+  if (
+    !stderr.includes('not a git repository') &&
+    !stderr.includes('gitfile does not point to a valid repository')
+  ) {
+    throw new Error(`git: ${stderr.trim()}`);
+  }
+}
+
+function assertOwnWorkTree(top: string, folder: string): void {
   if (pathBelow(top, realpathSync.native(resolve(folder))) === undefined) {
     throw new Error(
       `git: the repository's work tree ${top} does not hold ${folder}`,
@@ -150,7 +194,16 @@ export function gitIn(folder: string): Repository | undefined {
       `git: the repository's work tree ${top} has no .git of its own, so its config moved it there`,
     );
   }
+}
 
-  // Git names the folder from the top folder itself, so a short or differently cased path to either cannot mislead it.
-  return { git, top, prefix };
+function gitAt(folder: string): Git {
+  // Stryker disable next-line LzJsNumericLiteral: 1023 ** 3, 1025 ** 3 and 1024 ** 4 are each past the longest string Node.js holds, about half a gibibyte, so output between two of them fails either way; 1024 ** 2 is killed by "Git output past a mebibyte is read whole"
+  const maxBuffer = 1024 ** 3;
+
+  return (args) =>
+    execFileSync('git', safely(folder, args), {
+      ...childOptions(),
+      maxBuffer,
+      stdio: quiet,
+    });
 }
