@@ -90,6 +90,9 @@ export const notInstalled = (error: unknown): boolean =>
   error instanceof Error &&
   'code' in error &&
   error.code === 'ENOENT' &&
+  failedToStart(error);
+
+const failedToStart = (error: Error): boolean =>
   'syscall' in error &&
   typeof error.syscall === 'string' &&
   error.syscall.startsWith('spawn');

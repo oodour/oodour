@@ -377,7 +377,7 @@
         "count": 1
       }
     },
-    "packages/cli/src/files.ts\u0000#sort": {
+    "packages/cli/src/files.ts\u0000#classify": {
       "complexity_moderate": {
         "count": 1
       }
@@ -895,7 +895,7 @@
         "count": 1
       }
     },
-    "plugins/oodour/scripts/files.ts\u0000#sort": {
+    "plugins/oodour/scripts/files.ts\u0000#classify": {
       "complexity_moderate": {
         "count": 1
       }
