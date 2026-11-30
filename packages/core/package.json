@@ -1,10 +1,12 @@
 {
   "name": "@oodour/core",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
   "description": "Code metrics for object-oriented design in JavaScript and TypeScript, measured in one walk of a typescript-estree tree.",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
   "repository": {
     "type": "git",

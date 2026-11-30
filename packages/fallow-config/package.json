@@ -1,10 +1,12 @@
 {
   "name": "@oodour/fallow-config",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
   "description": "Fallow limits that point a health run at the places OOdour's audit looks first.",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
   "repository": {
     "type": "git",

@@ -7,12 +7,13 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { tempDir } from '../temp-dir.ts';
 import { test } from 'node:test';
 import {
   assemble,
   createNodes,
+  packedTarballs,
   pluginTargets,
   scriptTargets,
   useCli,
@@ -58,7 +59,7 @@ test('assemble copies the plugin, puts its eval cases under evals/ without past 
   assert.equal(existsSync(join(out, 'stale.md')), false);
 });
 
-test('useCli leaves the trust gate, hands the command to the CLI package and drops the scripts and their pins', () => {
+test('useCli leaves the trust gate, hands the command to the CLI package and pins the packed tarballs', () => {
   const out = tempDir('use-cli-');
   writeTree(out, {
     'package.json': '{"dependencies":{"eslint":"10.13.0"}}',
@@ -69,7 +70,10 @@ test('useCli leaves the trust gate, hands the command to the CLI package and dro
     'scripts/tsconfig.json': '{}',
   });
 
-  useCli(out);
+  useCli(out, {
+    '@oodour/core': 'dist/packages/oodour-core-1.2.3.tgz',
+    '@oodour/cli': 'dist/packages/oodour-cli-1.2.3.tgz',
+  });
 
   assert.deepEqual(readdirSync(join(out, 'scripts')).sort(), [
     'oodour.ts',
@@ -88,9 +92,26 @@ test('useCli leaves the trust gate, hands the command to the CLI package and dro
     {
       private: true,
       type: 'module',
+      dependencies: {
+        '@oodour/core': `file:${resolve('dist/packages/oodour-core-1.2.3.tgz')}`,
+        '@oodour/cli': `file:${resolve('dist/packages/oodour-cli-1.2.3.tgz')}`,
+      },
     },
   );
   assert.equal(existsSync(join(out, 'package-lock.json')), false);
+});
+
+test('packedTarballs names the tarballs npm pack writes for the core and the CLI at their manifest versions', () => {
+  const workspace = tempDir('packed-');
+  writeTree(workspace, {
+    'packages/core/package.json': '{"name":"@oodour/core","version":"0.1.0"}',
+    'packages/cli/package.json': '{"name":"@oodour/cli","version":"0.2.0"}',
+  });
+
+  assert.deepEqual(packedTarballs(workspace), {
+    '@oodour/core': join(workspace, 'dist/packages/oodour-core-0.1.0.tgz'),
+    '@oodour/cli': join(workspace, 'dist/packages/oodour-cli-0.2.0.tgz'),
+  });
 });
 
 const cli = join(import.meta.dirname, 'claude-plugin.ts');
@@ -118,7 +139,11 @@ test('the assemble command assembles the folders it is given', () => {
 
 test('the use-cli command turns the assembled copy it is given over to the CLI package', () => {
   const workspace = tempDir('use-cli-command-');
-  writeTree(workspace, { 'out/scripts/command.ts': 'command' });
+  writeTree(workspace, {
+    'out/scripts/command.ts': 'command',
+    'packages/core/package.json': '{"name":"@oodour/core","version":"0.1.0"}',
+    'packages/cli/package.json': '{"name":"@oodour/cli","version":"0.1.0"}',
+  });
 
   const run = spawnSync(process.execPath, [cli, 'use-cli', 'out'], {
     cwd: workspace,
@@ -126,6 +151,10 @@ test('the use-cli command turns the assembled copy it is given over to the CLI p
 
   assert.equal(run.status, 0);
   assert.deepEqual(readdirSync(join(workspace, 'out/scripts')), ['oodour.ts']);
+  assert.match(
+    readFileSync(join(workspace, 'out/package.json'), 'utf8'),
+    /oodour-cli-0\.1\.0\.tgz/,
+  );
 });
 
 test('a missing folder, an extra argument or another command prints the usage and exits 2', () => {
@@ -434,7 +463,7 @@ test('cli-copy writes a copy of the plugin that calls the packed CLI package, ne
     commands: [
       'node tools/nx/claude-plugin.ts assemble plugins/demo evals/demo dist/eval/demo-cli',
       'node tools/nx/claude-plugin.ts use-cli dist/eval/demo-cli',
-      'npm install --prefix dist/eval/demo-cli --ignore-scripts --no-audit --no-fund ./dist/packages/oodour-core-0.0.0.tgz ./dist/packages/oodour-cli-0.0.0.tgz',
+      'npm install --prefix dist/eval/demo-cli --ignore-scripts --no-audit --no-fund',
     ],
     parallel: false,
   });

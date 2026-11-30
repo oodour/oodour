@@ -7,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, posix, sep } from 'node:path';
+import { dirname, join, posix, resolve, sep } from 'node:path';
 import type { CreateNodes, TargetConfiguration } from '@nx/devkit';
 
 function jsonField(path: string, field: string): unknown {
@@ -88,7 +88,31 @@ process.exitCode = status;
 `;
 
 /** Turns an assembled copy into the plugin as it will be once the CLI package is published: the CLI is its one dependency. */
-export function useCli(out: string): void {
+/** The tarballs `npm pack` writes to dist/packages for the core and the CLI, named by their manifests' versions. */
+export function packedTarballs(
+  workspaceRoot: string,
+): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    ['core', 'cli'].map((folder) => {
+      const manifest = join(workspaceRoot, 'packages', folder, 'package.json');
+      const name = jsonField(manifest, 'name');
+      const version = jsonField(manifest, 'version');
+
+      if (typeof name !== 'string' || typeof version !== 'string') {
+        throw new Error(`${manifest} names no package and version`);
+      }
+
+      const packed = `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
+
+      return [name, join(workspaceRoot, 'dist', 'packages', packed)];
+    }),
+  );
+}
+
+export function useCli(
+  out: string,
+  tarballs: Readonly<Record<string, string>>,
+): void {
   const scripts = join(out, 'scripts');
 
   for (const file of readdirSync(scripts)) {
@@ -100,7 +124,20 @@ export function useCli(out: string): void {
   writeFileSync(join(scripts, 'oodour.ts'), thinScript);
   writeFileSync(
     join(out, 'package.json'),
-    `${JSON.stringify({ private: true, type: 'module' }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        private: true,
+        type: 'module',
+        dependencies: Object.fromEntries(
+          Object.entries(tarballs).map(([name, tarball]) => [
+            name,
+            `file:${resolve(tarball)}`,
+          ]),
+        ),
+      },
+      null,
+      2,
+    )}\n`,
   );
   rmSync(join(out, 'package-lock.json'), { force: true });
 }
@@ -183,7 +220,7 @@ export function pluginTargets(
         commands: [
           `node tools/nx/claude-plugin.ts assemble ${root} ${evals} ${assembled}-cli`,
           `node tools/nx/claude-plugin.ts use-cli ${assembled}-cli`,
-          `npm install --prefix ${assembled}-cli --ignore-scripts --no-audit --no-fund ./dist/packages/oodour-core-0.0.0.tgz ./dist/packages/oodour-cli-0.0.0.tgz`,
+          `npm install --prefix ${assembled}-cli --ignore-scripts --no-audit --no-fund`,
         ],
         parallel: false,
       },
@@ -232,7 +269,7 @@ if (import.meta.main) {
     plugin !== undefined &&
     rest.length === 1
   ) {
-    useCli(plugin);
+    useCli(plugin, packedTarballs(process.cwd()));
   } else {
     console.error(
       'usage: node tools/nx/claude-plugin.ts assemble <plugin> <evals> <out>\n       node tools/nx/claude-plugin.ts use-cli <assembled plugin>',

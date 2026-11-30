@@ -1,10 +1,12 @@
 {
   "name": "@oodour/cli",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
   "description": "Ranks the files of a JavaScript or TypeScript project by churn, complexity and dependents, to show where an object-oriented design audit should start, and prints every OOdour metric of its files as JSON.",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "homepage": "https://github.com/oodour/oodour#readme-ov-file",
   "repository": {
     "type": "git",
@@ -29,7 +31,7 @@
     "node": ">=22.18"
   },
   "dependencies": {
-    "@oodour/core": "0.0.0",
+    "@oodour/core": "0.1.0",
     "@typescript-eslint/typescript-estree": "^8.72.1",
     "ignore": "^7.0.14",
     "typescript": "~6.0.3"
