@@ -80,7 +80,8 @@ export type OopRuleModule<
 /** The rule's page in the public repository, from the manifest's `repository` URL and folder. */
 function ruleDocUrl(name: string): string {
   const { url, directory } = packageJson.repository;
-  const repository = url.replace(/^git\+/, '').replace(/\.git$/, '');
+  // npm writes the URL as `git+https://…/<repo>.git`.
+  const repository = url.slice('git+'.length, -'.git'.length);
 
   return `${repository}/blob/main/${directory}/docs/rules/${name}.md`;
 }

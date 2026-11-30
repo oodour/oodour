@@ -28,7 +28,12 @@ test("the rule fails on a file ESLint's own parser read, naming the parser it ne
         'class NoDiscount { rate() { return 0; } }',
         'discount.js',
       ),
-    /@oodour\/class-methods-use-this needs typescript-eslint's parser/,
+    {
+      message:
+        "Error while loading rule '@oodour/class-methods-use-this': @oodour/class-methods-use-this needs " +
+        "typescript-eslint's parser, which reads JavaScript too: set `languageOptions.parser` for the files it " +
+        'lints.\nOccurred while linting discount.js',
+    },
   );
 });
 
