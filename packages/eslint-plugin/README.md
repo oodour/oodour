@@ -14,10 +14,10 @@ Function to that object, or to a module function for a pure calculation; keep `s
 an instance. No automatic change: the method's new home is a design choice.
 ```
 
-It names the design problem (here the Feature Envy code smell), says what to look at, and names the cure. A cure is a
-named refactoring, such as Move Function or Extract Function, described in the refactoring catalogues
-([refactoring.com/catalog](https://refactoring.com/catalog/)). The last sentence says whether ESLint can fix it for
-you.
+It names the design problem (here the Feature Envy code smell), says what to look at, and names the cure. A cure is
+most often a named refactoring, such as Move Function or Extract Function, from the refactoring catalogue
+([refactoring.com/catalog](https://refactoring.com/catalog/)); a few are design practices instead, such as
+Dependency Injection. The last sentence says whether ESLint can fix it for you.
 
 The other OOdour packages: `@oodour/cli` lists the files of a project to look at first, `@oodour/fallow-config` holds
 Fallow presets with the same complexity limits, `@oodour/test-metrics` reports untested code from a Vitest or

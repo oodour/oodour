@@ -19,10 +19,11 @@ need no ESLint.
 The package needs Node.js 22.18 or later, and the Vitest reporter needs Vitest 5.1 or a later 5.x. The reporters were
 measured with Vitest 5.1.0 (both coverage providers) and Node.js 22.23.1 and 24.22.0.
 
-The package ships JavaScript with type declarations. Install it as a dev dependency:
+The package ships JavaScript with type declarations. It parses source with TypeScript, which it takes as a peer
+dependency. Install both as dev dependencies:
 
 ```sh
-npm install --save-dev @oodour/test-metrics
+npm install --save-dev @oodour/test-metrics typescript
 ```
 
 ## Use it with Vitest
@@ -152,3 +153,7 @@ The two runners measure coverage in different units, so one function can get dif
 The first line of a function in `node:test` coverage also holds what ran around the function, such as the `export`
 that ran when the module loaded. The reporter counts a function that no test called as 0% run, whatever its first line
 shows.
+
+## License
+
+MIT

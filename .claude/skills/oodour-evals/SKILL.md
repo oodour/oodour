@@ -59,8 +59,8 @@ Done when `setup` printed a `made` line for each new run and the working copies 
 
 ## 2. Run
 
-Ask Lars for the go-ahead, with the number of sessions and models, and wait for it. Check `heavy-lock status` if a
-peer may be running timing-sensitive work.
+Ask Lars for the go-ahead, with the number of sessions and models, and wait for it. The shared-machine lock is
+`~/.claude/references/shared-machine/heavy-lock.ts`; run its `status` if a peer may be running timing-sensitive work.
 
 `node tools/evals/eval-run.ts run <iteration dir>` starts every run that has no result yet, 2 at a time unless
 `--concurrency` says otherwise. Each run goes through `~/.claude/references/slim-claude-p/run-slim.ts`, or the file
@@ -72,7 +72,7 @@ The case's `allowed_tools` sets what each session may do:
 - Read, Glob and Grep need no rule.
 - Skill becomes a `Skill(<plugin>:<skill>)` rule per skill.
 - A listed Bash or PowerShell gets no rule, so only a skill's pre-approved command runs.
-- Agent, WebFetch, WebSearch and an unlisted Bash or PowerShell are denied.
+- Agent, WebFetch, WebSearch, Bash and PowerShell are denied unless the case lists them.
 - Other listed tools are allowed.
 
 `--offline` replaces Lars's own allow list, which allows any `node` command, with a read-only one. Nothing enforces

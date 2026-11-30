@@ -9,10 +9,10 @@
 ## Rule details
 
 This rule runs the `cognitive-complexity` rule of eslint-plugin-sonarjs under a message that names the design problem
-and its cures. Cognitive complexity adds a point for each break in the straight flow of a function, and one more for
-each level of nesting that break sits in. A break is an `if`, `else if` or `else`, a `?:`, a `switch`, a loop, a
-`catch`, a run of mixed `&&` and `||`, or a jump to a label. The rule reports a function whose total is above the
-threshold.
+and its cures. Cognitive complexity adds a point for each break in the straight flow of a function: an `if`, `else if`
+or `else`, a `?:`, a `switch`, a loop, a `catch`, each run of the same logical operator (`a && b && c` is one run,
+`a && b || c` two), and a jump to a label. An `if`, `?:`, `switch`, loop or `catch` adds one more point for each level
+of nesting it sits in. The rule reports a function whose total is above the threshold.
 
 It is in none of the four presets, because it needs eslint-plugin-sonarjs installed. Install that package and add the
 `sonarjs` config, which turns this rule on:
