@@ -11,5 +11,8 @@ package-lock.json
 # The test reporters' end-to-end tests expect the fixtures' code on the lines it is on now.
 /packages/test-metrics/fixtures
 
+# The type declarations a Claude Code session writes beside each mod, git-ignored and rewritten by each version.
+/.claude/mods/*/.claude-plugin/types
+
 # Markdown keeps the wrapping it was written with, so a reformat never churns prose.
 *.md
