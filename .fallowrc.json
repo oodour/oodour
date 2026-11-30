@@ -1,0 +1,23 @@
+{
+  "extends": "npm:@oodour/fallow-config",
+  "entry": [
+    "packages/core/src/index.ts",
+    "packages/cli/src/command.ts",
+    "packages/cli/src/oodour.ts",
+    "packages/eslint-plugin/src/index.ts",
+    "packages/test-metrics/src/index.ts",
+    "packages/test-metrics/src/vitest.ts",
+    "packages/test-metrics/src/node-test.ts",
+    "plugins/oodour/scripts/oodour.ts",
+    "plugins/oodour/scripts/trust-gate.ts"
+  ],
+  "supportEntry": [
+    "**/*.test.ts",
+    "tools/**/*.ts",
+    ".claude/hooks/*.ts",
+    ".claude/mods/*/hooks/*.ts",
+    "stryker*.ts",
+    "eslint.config.ts"
+  ],
+  "production": true
+}
