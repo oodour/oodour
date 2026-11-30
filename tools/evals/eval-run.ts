@@ -257,7 +257,7 @@ export function pendingRuns(plan: readonly PlannedRun[]): PlannedRun[] {
 
   if (unscaffolded.length > 0) {
     throw new Error(
-      `these runs have no working copy; run setup first: ${unscaffolded.map((run) => run.runDir).join(', ')}`,
+      `these runs have no working copy; run setup first: ${unscaffolded.map((run) => `${run.runDir} (${run.workCopy})`).join(', ')}`,
     );
   }
 
@@ -510,7 +510,7 @@ function lockOf(
   script: string | undefined,
   owner: string | undefined,
 ): Lock | null {
-  if ([script, owner].filter((given) => given !== undefined).length === 1) {
+  if ((script === undefined) !== (owner === undefined)) {
     throw new Error('--lock and --lock-owner go together');
   }
 
@@ -624,18 +624,18 @@ function runsToStart(
 
 /** The arguments of each run's session: its case, and the skills of its plugin to allow. */
 function sessionArgs({ options, described, chosen }: Round) {
-  const skills = new Map(
-    Object.values(described.configs).flatMap((plugin) =>
-      plugin === null ? [] : [[plugin, pluginSkills(plugin)] as const],
-    ),
-  );
+  const skillsOf = (plugin: string | null): string[] =>
+    plugin === null ? [] : pluginSkills(plugin);
+
+  // Reads every plugin's manifest now, so a broken one stops the round before any session starts.
+  Object.values(described.configs).forEach(skillsOf);
 
   return (run: PlannedRun): string[] =>
     slimArgs(
       options.iteration,
       run,
       caseNamed(chosen, run.caseName),
-      run.plugin === null ? [] : (skills.get(run.plugin) ?? []),
+      skillsOf(run.plugin),
     );
 }
 

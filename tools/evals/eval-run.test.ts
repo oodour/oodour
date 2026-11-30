@@ -607,7 +607,7 @@ test('pendingRuns names every run that started without a result', () => {
   });
 });
 
-test('pendingRuns names every run without a working copy, even a single one', () => {
+test('pendingRuns names every run without a working copy and the copy it looked for, even a single one', () => {
   const plan = setUpPlan();
   const refusal = (unscaffolded: readonly PlannedRun[]): string => {
     unscaffolded.forEach(({ workCopy }) => {
@@ -622,16 +622,13 @@ test('pendingRuns names every run without a working copy, even a single one', ()
       return error instanceof Error ? error.message : 'not an Error';
     }
   };
-  const runDirs = (runs: readonly PlannedRun[]): string =>
-    runs.map(({ runDir }) => runDir).join(', ');
+  const named = (runs: readonly PlannedRun[]): string =>
+    runs.map(({ runDir, workCopy }) => `${runDir} (${workCopy})`).join(', ');
   const message = 'these runs have no working copy; run setup first: ';
 
   assert.deepEqual(
     [refusal(plan.slice(3)), refusal(plan.slice(2))],
-    [
-      `${message}${runDirs(plan.slice(3))}`,
-      `${message}${runDirs(plan.slice(2))}`,
-    ],
+    [`${message}${named(plan.slice(3))}`, `${message}${named(plan.slice(2))}`],
   );
 });
 

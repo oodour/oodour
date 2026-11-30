@@ -6,10 +6,12 @@ import {
   readdirSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { main, type RunDeps, type RunStatus } from './eval-run.ts';
+import { isRecord, readJson } from './json-values.ts';
 
 interface Round {
   readonly iteration: string;
@@ -22,11 +24,11 @@ function temp(): string {
   return mkdtempSync(join(tmpdir(), 'eval-run-main-')).replaceAll('\\', '/');
 }
 
-function writeCase(folder: string): void {
+function writeCase(folder: string, frontMatter: string): void {
   mkdirSync(`${folder}/graders`, { recursive: true });
   writeFileSync(
     `${folder}/prompt.md`,
-    '---\nallowed_tools: [Read]\n---\n\nReview this.\n',
+    `---\n${frontMatter}\n---\n\nReview this.\n`,
   );
   writeFileSync(
     `${folder}/graders/c1.md`,
@@ -34,21 +36,24 @@ function writeCase(folder: string): void {
   );
 }
 
-/** An iteration of two cases, two configurations without a plugin and one model, with `runs` runs each. */
-function round(runs = 1): Round {
+/**
+ * An iteration of two cases, two configurations without a plugin and one model, one run each; the demo case's prompt
+ * has the front matter given.
+ */
+function round(demoFrontMatter = 'allowed_tools: [Read]'): Round {
   const root = temp();
   const iteration = `${root}/iteration-1`;
   const workRoot = `${root}/work`;
 
-  writeCase(`${root}/cases/demo`);
-  writeCase(`${root}/cases/other`);
+  writeCase(`${root}/cases/demo`, demoFrontMatter);
+  writeCase(`${root}/cases/other`, 'allowed_tools: [Read]');
   mkdirSync(iteration, { recursive: true });
   writeFileSync(
     `${iteration}/iteration.json`,
     JSON.stringify({
       configs: { first: { plugin: null }, second: { plugin: null } },
       models: ['claude-opus-5-5'],
-      runs: { 'claude-opus-5-5': runs },
+      runs: { 'claude-opus-5-5': 1 },
       cases: [`${root}/cases/demo`, `${root}/cases/other`],
     }),
   );
@@ -71,6 +76,8 @@ interface Recorded {
   readonly deps: RunDeps;
   /** Each session's run-slim file and `--out` file, and each heavy-lock call's first argument, in order. */
   readonly calls: string[];
+  /** Each session's arguments to run-slim, in order. */
+  readonly sessions: (readonly string[])[];
   readonly logs: string[];
   readonly warnings: string[];
   readonly waits: number[];
@@ -82,6 +89,7 @@ function recorded(
   statusOf: (out: string) => Promise<RunStatus> = () => Promise.resolve(0),
 ): Recorded {
   const calls: string[] = [];
+  const sessions: (readonly string[])[] = [];
   const logs: string[] = [];
   const warnings: string[] = [];
   const waits: number[] = [];
@@ -89,6 +97,7 @@ function recorded(
     slimRun: (runSlim, args) => {
       const out = args[args.indexOf('--out') + 1] ?? '';
       calls.push(`session ${runSlim} ${out}`);
+      sessions.push(args);
 
       return statusOf(out);
     },
@@ -114,15 +123,17 @@ function recorded(
     pid: 4242,
   };
 
-  return { deps, calls, logs, warnings, waits };
+  return { deps, calls, sessions, logs, warnings, waits };
 }
 
 const runDir = ({ iteration }: Round, config: string): string =>
   `${iteration}/eval-demo-claude-opus-5-5/${config}/run-1`;
 
 /** A round after `setup`, with the working copies setup made. */
-async function setUpRound(): Promise<Round & { workCopies: string[] }> {
-  const fixture = round();
+async function setUpRound(
+  demoFrontMatter?: string,
+): Promise<Round & { workCopies: string[] }> {
+  const fixture = round(demoFrontMatter);
   const { deps, logs } = recorded();
   await main(['setup', fixture.iteration, ...fixture.options], deps);
 
@@ -271,14 +282,19 @@ test('main rerun sets the named run and its working copy aside, makes a fresh co
   );
 });
 
-test('main rerun refuses a folder that is not a run of the iteration, and starts nothing', async () => {
+test('main rerun refuses folders that are not runs of the iteration, names each, and starts nothing', async () => {
   const fixture = await setUpRound();
   const { deps, calls } = recorded();
-  const stranger = `${fixture.iteration}/eval-demo-claude-opus-5-5/first/run-9`;
+  const strangers = [8, 9].map(
+    (run) =>
+      `${fixture.iteration}/eval-demo-claude-opus-5-5/first/run-${String(run)}`,
+  );
 
   await assert.rejects(
-    main(['rerun', fixture.iteration, stranger, ...fixture.options], deps),
-    { message: `not run folders of ${fixture.iteration}: ${stranger}` },
+    main(['rerun', fixture.iteration, ...strangers, ...fixture.options], deps),
+    {
+      message: `not run folders of ${fixture.iteration}: ${strangers.join(', ')}`,
+    },
   );
   assert.deepEqual(calls, []);
 });
@@ -352,4 +368,211 @@ test('main run releases the heavy lock when a session throws', async () => {
     { message: 'run-slim could not start' },
   );
   assert.equal(calls.at(-1), 'heavy-lock.ts release --owner OOdour');
+});
+
+/** Sessions that end a turn of the event loop after they start, each recording `session <outcome>` as it ends. */
+function slowSessions(
+  { deps, calls }: Recorded,
+  outcome: 'ended' | 'failed',
+): RunDeps {
+  return {
+    ...deps,
+    slimRun: async (runSlim, args) => {
+      const status = await deps.slimRun(runSlim, args);
+      await setImmediate();
+      calls.push(`session ${outcome}`);
+
+      if (outcome === 'failed') {
+        throw new Error('run-slim crashed');
+      }
+
+      return status;
+    },
+  };
+}
+
+test('main run releases the heavy lock only after the sessions of its part end', async () => {
+  const fixture = await setUpRound();
+  const fakes = recorded();
+
+  assert.equal(
+    await main(
+      ['run', fixture.iteration, ...fixture.options, ...lockOptions],
+      slowSessions(fakes, 'ended'),
+    ),
+    0,
+  );
+  assert.deepEqual(fakes.calls.slice(-2), [
+    'session ended',
+    'heavy-lock.ts release --owner OOdour',
+  ]);
+});
+
+test('main run releases the heavy lock only after a slow session fails', async () => {
+  const fixture = await setUpRound();
+  const fakes = recorded();
+
+  await assert.rejects(
+    main(
+      ['run', fixture.iteration, ...fixture.options, ...lockOptions],
+      slowSessions(fakes, 'failed'),
+    ),
+    { message: 'run-slim crashed' },
+  );
+  assert.deepEqual(fakes.calls.slice(-2), [
+    'session failed',
+    'heavy-lock.ts release --owner OOdour',
+  ]);
+});
+
+test('main run names every run that did not exit 0, separated by commas', async () => {
+  const fixture = await setUpRound();
+  const { deps, warnings } = recorded([], () => Promise.resolve(1));
+
+  assert.equal(
+    await main(['run', fixture.iteration, ...fixture.options], deps),
+    1,
+  );
+  assert.deepEqual(warnings, [
+    `runs that did not exit 0: ${runDir(fixture, 'first')}, ${runDir(fixture, 'second')}`,
+  ]);
+});
+
+test('main setup without --case sets up every case of the iteration, numbering them from 1 in its order', async () => {
+  const fixture = round();
+  const { deps, logs } = recorded();
+  const evalId = (caseName: string): unknown => {
+    const metadata = readJson(
+      `${fixture.iteration}/eval-${caseName}-claude-opus-5-5/eval_metadata.json`,
+    );
+
+    return isRecord(metadata) ? metadata['eval_id'] : undefined;
+  };
+
+  await main(
+    ['setup', fixture.iteration, '--work-root', fixture.workRoot],
+    deps,
+  );
+
+  assert.deepEqual([logs.length, evalId('demo'), evalId('other')], [4, 1, 2]);
+});
+
+test('main run without --work-root looks for the working copies under D:/tmp/slim-claude-p/oodour-evals', async () => {
+  const { iteration } = round();
+
+  await assert.rejects(
+    main(['run', iteration, '--case', 'demo'], recorded().deps),
+    {
+      message:
+        /^these runs have no working copy; run setup first: \S+ \(\S*D:\/tmp\/slim-claude-p\/oodour-evals\/iteration-1\/[0-9a-f]{10}\)/,
+    },
+  );
+});
+
+test('main run without --run-slim runs run-slim.ts from ~/.claude/references/slim-claude-p', async () => {
+  const fixture = await setUpRound();
+  const { deps, calls } = recorded();
+  const runSlim = join(
+    homedir(),
+    '.claude/references/slim-claude-p/run-slim.ts',
+  );
+
+  await main(
+    [
+      'run',
+      fixture.iteration,
+      '--case',
+      'demo',
+      '--work-root',
+      fixture.workRoot,
+    ],
+    deps,
+  );
+
+  assert.deepEqual(
+    calls.toSorted(),
+    ['first', 'second'].map(
+      (config) =>
+        `session ${runSlim} ${runDir(fixture, config)}/outputs/result.json`,
+    ),
+  );
+});
+
+test('main run gives a session without a plugin no plugin folder and no skill to allow, though its case lists Skill', async () => {
+  const fixture = await setUpRound('allowed_tools: [Read, Skill]');
+  const { deps, sessions } = recorded();
+  const first = runDir(fixture, 'first');
+
+  await main(
+    ['run', fixture.iteration, ...fixture.options, '--concurrency', '1'],
+    deps,
+  );
+
+  assert.deepEqual(sessions[0], [
+    ...['--cwd', fixture.workCopies[0]],
+    ...[
+      '--prompt-file',
+      `${fixture.iteration}/eval-demo-claude-opus-5-5/prompt.md`,
+    ],
+    ...['--out', `${first}/outputs/result.json`],
+    ...['--model', 'claude-opus-5-5', '--timeout-min', '15'],
+    ...['--rules', 'none', '--offline'],
+    ...['--deny', 'Agent WebFetch WebSearch Bash PowerShell'],
+  ]);
+});
+
+/** Gives the second configuration a plugin whose manifest names no plugin; returns its folder. */
+function givePluginToSecond({ iteration, workRoot }: Round): string {
+  const plugin = `${workRoot}/broken-plugin`;
+  const described = readJson(`${iteration}/iteration.json`);
+
+  assert.ok(isRecord(described));
+  mkdirSync(`${plugin}/.claude-plugin`, { recursive: true });
+  writeFileSync(`${plugin}/.claude-plugin/plugin.json`, '{}');
+  writeFileSync(
+    `${iteration}/iteration.json`,
+    JSON.stringify({
+      ...described,
+      configs: { first: { plugin: null }, second: { plugin } },
+    }),
+  );
+
+  return plugin;
+}
+
+test("main run refuses a plugin whose manifest names no plugin before any session starts, even the other configuration's", async () => {
+  const fixture = await setUpRound();
+  const plugin = givePluginToSecond(fixture);
+  const { deps, sessions } = recorded();
+
+  await assert.rejects(
+    main(
+      ['run', fixture.iteration, ...fixture.options, '--concurrency', '1'],
+      deps,
+    ),
+    { message: `${plugin}/.claude-plugin/plugin.json names no plugin` },
+  );
+  assert.deepEqual(sessions, []);
+});
+
+test('main run books each part of the heavy lock for its longest case and two minutes, and for no less than 17 minutes', async () => {
+  const bookedFor = async (timeoutSeconds: number): Promise<string[]> => {
+    const fixture = await setUpRound(
+      `allowed_tools: [Read]\ntimeout_seconds: ${String(timeoutSeconds)}`,
+    );
+    const { deps, calls } = recorded();
+    await main(
+      ['run', fixture.iteration, ...fixture.options, ...lockOptions],
+      deps,
+    );
+
+    return calls
+      .filter((call) => call.startsWith('heavy-lock.ts acquire'))
+      .map((call) => call.replace(/^.* --minutes (\d+) .*$/, '$1'));
+  };
+
+  assert.deepEqual(
+    [await bookedFor(600), await bookedFor(1200)],
+    [['17'], ['22']],
+  );
 });
