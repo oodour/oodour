@@ -43,6 +43,7 @@ export const halsteadVolume = defineMetric({
   reach: 'every',
   open: ({ node }): Counting => ({ node, skipped: [] }),
   enter(node, { node: own, skipped }) {
+    // Stryker disable next-line UnaryOperator,LzJsNumericLiteral: isWithin only keeps the skip list short
     if (isLeftOut(node, own) && !isWithin(node, skipped.at(-1))) {
       skipped.push(node);
     }
@@ -56,6 +57,7 @@ function isLeftOut(node: TSESTree.Node, own: TSESTree.Node): boolean {
   return (node !== own && isFunction(node)) || isTypeOnly(node);
 }
 
+// Stryker disable all: a shortcut that keeps the skip list short; a node inside a skipped one is skipped either way
 function isWithin(node: Ranged, outer: Ranged | undefined): boolean {
   return (
     outer !== undefined &&
@@ -64,6 +66,7 @@ function isWithin(node: Ranged, outer: Ranged | undefined): boolean {
   );
 }
 
+// Stryker restore all
 function countsOf(
   range: Range,
   skip: readonly Ranged[],

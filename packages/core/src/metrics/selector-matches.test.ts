@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { TSESTree } from '@typescript-eslint/typescript-estree';
 import { defineSelectorMetric, measure, parseSource } from '../index.ts';
 
 function matches(
@@ -17,22 +18,29 @@ function matches(
     .map((node) => text.slice(...node.range));
 }
 
-/** `let a;` moved into a node of a type typescript-estree does not know, under the key `inner`, with the given keys. */
+/** Moves the program's statements into a node of a type typescript-estree does not know, under the key `inner`. */
+function wrapStatements(program: TSESTree.Program): void {
+  const statements = program.body.splice(0);
+  const wrapper = { type: 'Wrapper', inner: statements, parent: program };
+
+  for (const statement of statements) {
+    Reflect.set(statement, 'parent', wrapper);
+  }
+
+  Reflect.set(program.body, 0, wrapper);
+}
+
+/** The matches of `selector` once the statements of `text` sit under a `Wrapper` node, with the given keys. */
 function wrappedMatches(
   visitorKeys: Readonly<Record<string, readonly string[]>> | undefined,
+  selector = 'Wrapper > VariableDeclaration',
+  text = 'let a;',
 ): number {
-  const metric = defineSelectorMetric('test-selectors', [
-    'Wrapper > VariableDeclaration',
-  ]);
-  const source = parseSource('let a;', 'file.ts');
+  const metric = defineSelectorMetric('test-selectors', [selector]);
+  const source = parseSource(text, 'file.ts');
 
   assert.ok(!('parseError' in source));
-
-  const [statement] = source.ast.body;
-  const wrapper = { type: 'Wrapper', inner: statement, parent: source.ast };
-
-  Reflect.set(statement ?? {}, 'parent', wrapper);
-  Reflect.set(source.ast.body, 0, wrapper);
+  wrapStatements(source.ast);
 
   return measure(
     visitorKeys === undefined ? source : { ...source, visitorKeys },
@@ -51,6 +59,17 @@ describe('defineSelectorMetric', () => {
         wrappedMatches(undefined),
       ],
       [1, 0, 1],
+    );
+  });
+
+  it("finds the siblings of a node under a type of the parser's own by that node's own keys", () => {
+    assert.equal(
+      wrappedMatches(
+        undefined,
+        'VariableDeclaration ~ VariableDeclaration',
+        'let a; let b;',
+      ),
+      1,
     );
   });
 

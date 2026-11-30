@@ -2,6 +2,7 @@ import type { TSESTree } from '@typescript-eslint/typescript-estree';
 import esquery from 'esquery';
 import { childKeysOf } from '../children.ts';
 import { defineMetric, type Metric } from '../metric.ts';
+import type { Source } from '../source.ts';
 
 type EstreeNode = Parameters<typeof esquery.match>[0];
 
@@ -35,8 +36,7 @@ export function defineSelectorMetric(
       ancestry: [],
       matches: parsed.map(() => []),
       options: {
-        fallback: (child: unknown): string[] =>
-          isTreeNode(child) ? [...childKeysOf(child, source)] : [],
+        fallback: (child: unknown): string[] => fallbackKeys(child, source),
       },
     }),
     enter(node, { ancestry, matches, options }) {
@@ -78,6 +78,16 @@ interface Matching {
 function isEstreeNode(value: object): value is EstreeNode {
   // Stryker disable next-line ConditionalExpression: true for every node of a parsed tree, the check only carries the type across; `false` matches nothing, which every test kills
   return 'type' in value && typeof value.type === 'string';
+}
+
+/** The child keys esquery reads for a node type it does not know, such as one of typescript-estree's own. */
+function fallbackKeys(child: unknown, source: Source): string[] {
+  if (!isTreeNode(child)) {
+    // Stryker disable next-line ArrayDeclaration: esquery hands the fallback only nodes; the check carries the type across
+    return [];
+  }
+
+  return [...childKeysOf(child, source)];
 }
 
 function isTreeNode(value: unknown): value is TSESTree.Node {
