@@ -8,7 +8,6 @@ import { join } from 'node:path';
 export function flattenCoverage(from: string, to: string): void {
   rmSync(to, { recursive: true, force: true });
   mkdirSync(to, { recursive: true });
-  let copied = 0;
 
   for (const project of readdirSync(from, { withFileTypes: true })) {
     if (!project.isDirectory()) {
@@ -21,12 +20,11 @@ export function flattenCoverage(from: string, to: string): void {
           join(from, project.name, file),
           join(to, `${project.name}-${file}`),
         );
-        copied += 1;
       }
     }
   }
 
-  if (copied === 0) {
+  if (readdirSync(to).length === 0) {
     throw new Error(`${from} holds no coverage files: run the tests first`);
   }
 }

@@ -114,6 +114,19 @@ test('packedTarballs names the tarballs npm pack writes for the core and the CLI
   });
 });
 
+test('packedTarballs refuses a manifest without a version', () => {
+  const workspace = tempDir('packed-');
+  writeTree(workspace, {
+    'packages/core/package.json': '{"name":"@oodour/core"}',
+    'packages/cli/package.json': '{"name":"@oodour/cli","version":"0.2.0"}',
+  });
+
+  assert.throws(
+    () => packedTarballs(workspace),
+    /names no package and version/,
+  );
+});
+
 const cli = join(import.meta.dirname, 'claude-plugin.ts');
 const noFolders = (): boolean => false;
 
@@ -259,7 +272,8 @@ test("a plugin's scripts are type-checked, linted and tested, the tests cached o
     command: 'tsc -p plugins/demo/scripts/tsconfig.json',
   });
   assert.equal(targets['lint']?.command, 'eslint plugins/demo/scripts');
-  assert.deepEqual(targets['test']?.options, {
+  assert.equal(targets['test']?.executor, 'nx:run-commands');
+  assert.deepEqual(targets['test'].options, {
     commands: [
       `node -e "require('node:fs').rmSync('dist/coverage/v8/{projectName}', { recursive: true, force: true })"`,
       'node --test "plugins/demo/scripts/*.test.ts"',

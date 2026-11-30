@@ -102,7 +102,7 @@ export function packedTarballs(
         throw new Error(`${manifest} names no package and version`);
       }
 
-      const packed = `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
+      const packed = `${name.replace('@', '').replace('/', '-')}-${version}.tgz`;
 
       return [name, join(workspaceRoot, 'dist', 'packages', packed)];
     }),
