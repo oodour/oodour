@@ -1,4 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/typescript-estree';
+import { isFunction } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
 import type { Source } from '../source.ts';
 import { isTypeOnly } from '../type-only.ts';
@@ -17,18 +18,11 @@ interface Ranged {
   readonly range: Range;
 }
 
-/**
- * What a file's functions leave out of their counts: every function, and the type-only syntax. Both in the order of
- * the walk, which is source order, so a function finds the ones inside it by a binary search.
- */
-interface Skipped {
-  readonly functions: Ranged[];
-  readonly types: Ranged[];
+/** A function, and what it leaves out of its counts: the functions nested in it and its type-only syntax. */
+interface Counting {
+  readonly node: TSESTree.Node;
+  readonly skipped: Ranged[];
 }
-
-// A nested function opens its own unit before the walk enters it, so its enclosing function never sees the node: each
-// function files its range here, and the functions around it read it back when they close.
-const skippedBySource = new WeakMap<Source, Skipped>();
 
 // A closing bracket belongs to its opening one, which is counted.
 const closingBrackets = new Set([
@@ -46,30 +40,32 @@ export const halsteadVolume = defineMetric({
   name: 'halstead-volume',
   needs: 'syntax',
   units: ['function'],
-  open: ({ node }, source): Skipped => {
-    const skipped = skippedBySource.get(source) ?? { functions: [], types: [] };
+  reach: 'every',
+  open: ({ node }): Counting => ({ node, skipped: [] }),
+  enter(node, { node: own, skipped }) {
+    const last = skipped.at(-1);
+    const insideSkipped =
+      last !== undefined &&
+      node.range[0] >= last.range[0] &&
+      node.range[1] <= last.range[1];
 
-    skippedBySource.set(source, skipped);
-    skipped.functions.push(node);
-
-    return skipped;
-  },
-  enter(node, skipped) {
-    if (isTypeOnly(node)) {
-      skipped.types.push(node);
+    if (
+      !insideSkipped &&
+      ((node !== own && isFunction(node)) || isTypeOnly(node))
+    ) {
+      skipped.push(node);
     }
   },
-  close: (skipped, { node }, source): HalsteadCounts =>
+  close: ({ skipped }, { node }, source): HalsteadCounts =>
     countsOf(node.range, skipped, source),
 });
 
 function countsOf(
   range: Range,
-  skipped: Skipped,
+  skip: readonly Ranged[],
   source: Source,
 ): HalsteadCounts {
   const tokens = tokensOf(source);
-  const skip = skippedWithin(range, skipped);
   // A token's type keeps an operand apart from an operator of the same text, such as a property named delete.
   const used = within(tokens, range)
     .filter(
@@ -94,17 +90,9 @@ function tokensOf({ ast, file }: Source): NonNullable<Source['ast']['tokens']> {
   return ast.tokens;
 }
 
-/** The nested functions and type-only nodes inside `range`, whose tokens are not counted. */
-function skippedWithin(range: Range, { functions, types }: Skipped): Ranged[] {
-  return [
-    ...within(functions, range).filter((nested) => nested.range !== range),
-    ...within(types, range),
-  ];
-}
-
 /**
- * The items inside `range`. The items are tokens or nodes in source order: one that starts inside the range of a
- * function ends inside it too, so the first that ends past it is past it.
+ * The tokens inside `range`, which are in source order: one that starts inside the range of a function ends inside it
+ * too, so the first that ends past it is past it.
  */
 function within<TItem extends Ranged>(
   items: readonly TItem[],

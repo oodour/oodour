@@ -34,10 +34,43 @@ export const flogScore = defineMetric({
   name: 'flog-score',
   needs: 'syntax',
   units: ['function'],
-  open: () => undefined,
-  close: (_state, { node }): FlogCounts | undefined =>
-    isCallback(node) ? undefined : score(node),
+  reach: 'every',
+  open: ({ node }): Tally => ({
+    a: 0,
+    b: 0,
+    c: 0,
+    multipliers: new Map(childrenOf(node).map((child) => [child, 1])),
+  }),
+  enter(node, tally) {
+    const multiplier = tally.multipliers.get(node);
+
+    if (multiplier === undefined) {
+      return;
+    }
+
+    const { a = 0, b = 0, c = 0, parts } = eventOf(node);
+    tally.a += a * multiplier;
+    tally.b += b * multiplier;
+    tally.c += c * multiplier;
+
+    for (const [child, deeper] of parts ??
+      childrenOf(node).map((child): Part => [child, 0])) {
+      if (isNode(child)) {
+        tally.multipliers.set(child, multiplier + deeper);
+      }
+    }
+  },
+  close: ({ a, b, c }, { node }): FlogCounts | undefined =>
+    isCallback(node) ? undefined : { a, b, c },
 });
+
+/** The counts so far, and the multiplier of each node the function scores, set when its parent is entered. */
+interface Tally {
+  a: number;
+  b: number;
+  c: number;
+  readonly multipliers: Map<TSESTree.Node, number>;
+}
 
 const isNode = (value: unknown): value is TSESTree.Node =>
   typeof value === 'object' && value !== null && 'type' in value;
@@ -269,27 +302,4 @@ function eventOf(node: TSESTree.Node): Event {
       return {};
     }
   }
-}
-
-function score(fn: FunctionNode): FlogCounts {
-  const tally = { a: 0, b: 0, c: 0 };
-  const walk = (node: TSESTree.Node, multiplier: number): void => {
-    const { a = 0, b = 0, c = 0, parts } = eventOf(node);
-    tally.a += a * multiplier;
-    tally.b += b * multiplier;
-    tally.c += c * multiplier;
-
-    for (const [child, deeper] of parts ??
-      childrenOf(node).map((child): Part => [child, 0])) {
-      if (isNode(child)) {
-        walk(child, multiplier + deeper);
-      }
-    }
-  };
-
-  for (const child of childrenOf(fn)) {
-    walk(child, 1);
-  }
-
-  return tally;
 }
