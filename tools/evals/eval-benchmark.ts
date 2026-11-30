@@ -4,7 +4,7 @@
 //
 //   node tools/evals/eval-benchmark.ts <iteration dir> <skill name>
 import { existsSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import {
   formatReport,
   type ArmSummary,
@@ -21,6 +21,7 @@ import {
   evalFolderOf,
   gradedRuns,
   isRecord,
+  modelOf,
   readIteration,
   readJson,
   type GradedRunFolder,
@@ -368,7 +369,7 @@ function readGradedRun({
     evalName,
     evalId,
     caseName,
-    model: basename(evalFolderOf(runDir)).slice(`eval-${caseName}-`.length),
+    model: modelOf(runDir, caseName),
     config,
     runNumber: run,
     grading: parseGrading(

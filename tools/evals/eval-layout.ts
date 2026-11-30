@@ -25,7 +25,7 @@ function readRecord(path: string): Readonly<Record<string, unknown>> {
   return isRecord(parsed) ? parsed : {};
 }
 
-function absolute(path: string): string {
+export function absolute(path: string): string {
   return resolve(path).replaceAll('\\', '/');
 }
 
@@ -167,6 +167,11 @@ export function evalFolder(
   model: string,
 ): string {
   return `${iterationDir}/eval-${evalCase}-${model}`;
+}
+
+// The model a run ran on, from the eval folder evalFolder named.
+export function modelOf(runDir: string, evalCase: string): string {
+  return basename(evalFolderOf(runDir)).slice(`eval-${evalCase}-`.length);
 }
 
 // A run folder below its eval folder, which evalFolder names.

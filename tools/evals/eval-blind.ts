@@ -17,12 +17,13 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, sep } from 'node:path';
+import { sep } from 'node:path';
 import { judgeFiles } from './eval-grade.ts';
 import {
   evalFolder,
   evalFolderOf,
   isRecord,
+  modelOf,
   readIteration,
   readJson,
 } from './eval-layout.ts';
@@ -158,9 +159,7 @@ function writeBlindRun(
   hide: (text: string) => string,
 ): void {
   const { cwd } = slimOutput(readJson(`${runDir}/outputs/result.json`));
-  const model = basename(evalFolderOf(runDir)).slice(
-    `eval-${evalCase}-`.length,
-  );
+  const model = modelOf(runDir, evalCase);
   mkdirSync(target, { recursive: true });
   ['calls.jsonl', 'final.md'].forEach((file) => {
     writeFileSync(

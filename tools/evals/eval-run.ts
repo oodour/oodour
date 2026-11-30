@@ -22,17 +22,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import {
-  basename,
-  dirname,
-  join,
-  matchesGlob,
-  relative,
-  resolve,
-} from 'node:path';
+import { basename, dirname, join, matchesGlob, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readCase, type EvalCase } from './eval-cases.ts';
 import {
+  absolute,
   evalFolder,
   isRecord,
   readIteration,
@@ -295,7 +289,8 @@ function firstFree(taken: ReadonlySet<string>, candidate = 1): number {
     : candidate;
 }
 
-// A heavy-lock part holds the machine for 30 minutes at most, so waiting sessions get a turn between parts.
+// A heavy-lock part holds the machine for 30 minutes at most, so waiting sessions get a turn between parts; a wave
+// whose worst case is longer is booked whole, as partsOf says.
 const partMinutes = 30;
 
 export interface Part<T> {
@@ -446,10 +441,6 @@ async function withHeavyLock<T>(
 const usage =
   'usage: eval-run.ts setup|run <iteration dir> | rerun <iteration dir> <run dir>... [--case <glob>] [--concurrency n] [--work-root <dir>] [--run-slim <file>] [--lock <heavy-lock.ts> --lock-owner <name>]';
 
-function slash(path: string): string {
-  return resolve(path).replaceAll('\\', '/');
-}
-
 if (import.meta.main) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -495,7 +486,7 @@ if (import.meta.main) {
     throw new Error('--lock and --lock-owner go together');
   }
 
-  const iteration = slash(iterationDir);
+  const iteration = absolute(iterationDir);
   const described = readIteration(iteration);
   const cases = described.cases.map((folder, index) => ({
     ...readCase(folder),
@@ -506,7 +497,7 @@ if (import.meta.main) {
     iteration,
     described,
     chosen.map(({ name }) => name),
-    slash(values['work-root']),
+    absolute(values['work-root']),
   );
 
   if (command === 'setup') {
@@ -514,7 +505,7 @@ if (import.meta.main) {
       console.log(`made ${workCopy}`);
     });
   } else {
-    const wanted = runDirs.map(slash);
+    const wanted = runDirs.map(absolute);
     const unknown = wanted.filter(
       (runDir) => !plan.some((run) => run.runDir === runDir),
     );
@@ -531,7 +522,7 @@ if (import.meta.main) {
         named.map(({ runDir }) => runDir),
       );
       setAside(
-        `${slash(values['work-root'])}/${basename(iteration)}`,
+        `${absolute(values['work-root'])}/${basename(iteration)}`,
         named.map(({ workCopy }) => workCopy),
       );
       setup(iteration, chosen, named, bashScaffold);

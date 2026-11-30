@@ -1,8 +1,8 @@
 // Reads the tool calls of a Claude Code session transcript (`<session>.jsonl`, one JSON entry per line) for the eval
 // grader. Repository-only; nothing here ships with the plugin.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { isRecord } from './eval-layout.ts';
+import { isRecord, readJson } from './eval-layout.ts';
 
 export interface ToolCall {
   readonly agent: string;
@@ -92,9 +92,7 @@ export function sessionTranscripts(
 // The agent type its `.meta.json` names, else the transcript's own name.
 function agentType(subagents: string, id: string): string {
   const file = join(subagents, `${id}.meta.json`);
-  const meta: unknown = existsSync(file)
-    ? JSON.parse(readFileSync(file, 'utf8'))
-    : undefined;
+  const meta = existsSync(file) ? readJson(file) : undefined;
   const type = isRecord(meta) ? meta['agentType'] : undefined;
 
   return typeof type === 'string' ? type : id;
