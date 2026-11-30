@@ -46,6 +46,50 @@ describe('measure', () => {
     );
   });
 
+  it('gives each node to every open unit, outermost first, when the metric reaches every unit', () => {
+    const order: string[] = [];
+    const everyUnit = defineMetric({
+      name: 'every-unit',
+      needs: 'syntax',
+      units: ['function'],
+      reach: 'every',
+      open: ({ node }): { readonly name: string; events: string[] } => ({
+        name: node.type,
+        events: [],
+      }),
+      enter: (node, state) => {
+        state.events.push(node.type);
+        order.push(`${state.name}>${node.type}`);
+      },
+      leave: (node, state) => {
+        order.push(`${state.name}<${node.type}`);
+      },
+      close: ({ events }) => events.join(' '),
+    });
+    const measured = measure(sourceOf('function f() { return () => 1; }'), [
+      everyUnit,
+    ]).of(everyUnit);
+
+    assert.deepEqual(
+      [
+        measured.map(({ value }) => value),
+        order.filter((event) => event.endsWith('Literal')),
+      ],
+      [
+        [
+          'FunctionDeclaration Identifier BlockStatement ReturnStatement ArrowFunctionExpression Literal',
+          'ArrowFunctionExpression Literal',
+        ],
+        [
+          'FunctionDeclaration>Literal',
+          'ArrowFunctionExpression>Literal',
+          'FunctionDeclaration<Literal',
+          'ArrowFunctionExpression<Literal',
+        ],
+      ],
+    );
+  });
+
   it('gives each node to the innermost open unit only', () => {
     const measured = measure(sourceOf('function f() { return () => 1; }'), [
       trace,

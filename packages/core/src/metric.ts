@@ -44,8 +44,9 @@ const admitted: {
  * 1. A node that opens a unit opens it before `enter` runs for that node, and closes it after `leave`. So a function
  *    sitting in a scored position (a ternary's `alternate`) receives the score for that position itself. A node that
  *    opens two units (a class as a field's value) opens them outermost first and closes them in reverse.
- * 2. `state` is the state of the innermost open unit of a kind the metric measures. Outside every such unit, `enter`
- *    and `leave` are not called.
+ * 2. `state` is the state of the innermost open unit of a kind the metric measures; with `reach: 'every'`, `enter` and
+ *    `leave` run once for each open unit of those kinds, outermost first, so a unit also sees the nodes of the units
+ *    nested in it. Outside every such unit, `enter` and `leave` are not called.
  * 3. Children are visited in typescript-eslint's visitor-key order, the order ESLint walks them in.
  */
 export interface MetricDefinition<
@@ -59,6 +60,8 @@ export interface MetricDefinition<
   /** `'types'` keeps the metric off a source that is not a `TypedSource`, at compile time. */
   readonly needs: TNeeds;
   readonly units: readonly TKind[];
+  /** Which open units get each node: the innermost, the default, or every one around it. */
+  readonly reach?: 'innermost' | 'every';
   readonly open: (unit: UnitOf<TKind>, source: SourceFor<TNeeds>) => TState;
   readonly enter?: (
     node: TSESTree.Node,
@@ -128,6 +131,10 @@ export function defineMetric<
   definition: MetricDefinition<TValue, TState, TKind, TNeeds>,
 ): Metric<TValue, TKind, TNeeds> {
   const { name, needs, units, open, enter, leave, close } = definition;
+  const reached =
+    definition.reach === 'every'
+      ? <TOpen>(open: readonly TOpen[]): readonly TOpen[] => open
+      : <TOpen>(open: readonly TOpen[]): readonly TOpen[] => open.slice(-1);
   const measures = new Set<UnitKind>(units);
   const isMeasured = (unit: Unit): unit is UnitOf<TKind> =>
     measures.has(unit.kind);
@@ -154,17 +161,13 @@ export function defineMetric<
           }
         },
         enter(node, at) {
-          const top = states.at(-1);
-
-          if (top !== undefined) {
-            enter?.(node, top.state, at, source);
+          for (const { state } of reached(states)) {
+            enter?.(node, state, at, source);
           }
         },
         leave(node, at) {
-          const top = states.at(-1);
-
-          if (top !== undefined) {
-            leave?.(node, top.state, at, source);
+          for (const { state } of reached(states)) {
+            leave?.(node, state, at, source);
           }
         },
         close(unit) {
