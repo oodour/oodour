@@ -150,10 +150,6 @@ export function scriptTargets(
   };
 }
 
-// The skill's untrusted command is `node "<plugin>/scripts/oodour.ts" hotspots -- <scope>`. The trusted form matches
-// too, but the plugin's trust gate asks before it runs, and an eval run has no one to answer.
-const hotSpotsCommand = 'Bash(node *oodour.ts* hotspots -- *)';
-
 export function pluginTargets(
   root: string,
   name: string,
@@ -173,31 +169,25 @@ export function pluginTargets(
       dependsOn: ['pre-eval'],
       cache: false,
     },
-    // Real-repository cases unpack a pinned commit with a scaffold script, which runs only under --scaffold. A case
-    // that lists Bash may run the plugin's hot-spot command and no other.
+    // Real-repository cases unpack a pinned commit with a scaffold script, which runs only under --scaffold.
     'eval-real': {
-      command: `claude plugin eval ${assembled}-real --scaffold --allow-tools "${hotSpotsCommand}"`,
+      command: `claude plugin eval ${assembled}-real --scaffold`,
       dependsOn: ['pre-eval-real'],
       cache: false,
     },
-    // Until the packages are published: the real-repository cases against the plugin as it will call the CLI package,
-    // installed from the packed tarballs. A plugin loaded from a folder gets no automatic install of its dependencies.
-    'pre-eval-real-cli': {
+    // Until the packages are published: the plugin as it will call the CLI package, installed from the packed tarballs,
+    // for slim `claude -p` runs. A plugin loaded from a folder gets no automatic install of its dependencies.
+    'cli-copy': {
       executor: 'nx:run-commands',
       options: {
         commands: [
-          `node tools/nx/claude-plugin.ts assemble ${root} ${evals}-real ${assembled}-real-cli`,
-          `node tools/nx/claude-plugin.ts use-cli ${assembled}-real-cli`,
-          `npm install --prefix ${assembled}-real-cli --ignore-scripts --no-audit --no-fund ./dist/packages/oodour-core-0.0.0.tgz ./dist/packages/oodour-cli-0.0.0.tgz`,
+          `node tools/nx/claude-plugin.ts assemble ${root} ${evals} ${assembled}-cli`,
+          `node tools/nx/claude-plugin.ts use-cli ${assembled}-cli`,
+          `npm install --prefix ${assembled}-cli --ignore-scripts --no-audit --no-fund ./dist/packages/oodour-core-0.0.0.tgz ./dist/packages/oodour-cli-0.0.0.tgz`,
         ],
         parallel: false,
       },
       dependsOn: [{ projects: ['core', 'cli'], target: 'pack' }],
-      cache: false,
-    },
-    'eval-real-cli': {
-      command: `claude plugin eval ${assembled}-real-cli --scaffold --allow-tools "${hotSpotsCommand}"`,
-      dependsOn: ['pre-eval-real-cli'],
       cache: false,
     },
     validate: {

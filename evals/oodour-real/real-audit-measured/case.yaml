@@ -1,5 +1,0 @@
-schema_version: '1.1'
-name: real-audit-measured
-tags: [real, audit, command]
-context:
-  scaffold_script: checkout.sh

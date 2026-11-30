@@ -411,40 +411,36 @@ test('pre-eval-real assembles the plugin with its real-repository cases beside t
   ]);
 });
 
-test("eval-real runs the real-repository suite with its scaffold scripts and the plugin's hot-spot command after pre-eval-real, never cached", () => {
+test('eval-real runs the real-repository suite with its scaffold scripts after pre-eval-real, never cached', () => {
   const evalReal = pluginTargets('plugins/demo', 'demo', [], noFolders)[
     'eval-real'
   ];
 
   assert.equal(
     evalReal?.command,
-    'claude plugin eval dist/eval/demo-real --scaffold --allow-tools "Bash(node *oodour.ts* hotspots -- *)"',
+    'claude plugin eval dist/eval/demo-real --scaffold',
   );
   assert.deepEqual(evalReal.dependsOn, ['pre-eval-real']);
   assert.equal(evalReal.cache, false);
 });
 
-test('eval-real-cli runs the real-repository suite on a copy that calls the packed CLI package, never cached', () => {
-  const targets = pluginTargets('plugins/demo', 'demo', [], noFolders);
-  const options: unknown = targets['pre-eval-real-cli']?.options;
+test('cli-copy writes a copy of the plugin that calls the packed CLI package, never cached', () => {
+  const cliCopy = pluginTargets('plugins/demo', 'demo', [], noFolders)[
+    'cli-copy'
+  ];
+  const options: unknown = cliCopy?.options;
 
   assert.deepEqual(options, {
     commands: [
-      'node tools/nx/claude-plugin.ts assemble plugins/demo evals/demo-real dist/eval/demo-real-cli',
-      'node tools/nx/claude-plugin.ts use-cli dist/eval/demo-real-cli',
-      'npm install --prefix dist/eval/demo-real-cli --ignore-scripts --no-audit --no-fund ./dist/packages/oodour-core-0.0.0.tgz ./dist/packages/oodour-cli-0.0.0.tgz',
+      'node tools/nx/claude-plugin.ts assemble plugins/demo evals/demo dist/eval/demo-cli',
+      'node tools/nx/claude-plugin.ts use-cli dist/eval/demo-cli',
+      'npm install --prefix dist/eval/demo-cli --ignore-scripts --no-audit --no-fund ./dist/packages/oodour-core-0.0.0.tgz ./dist/packages/oodour-cli-0.0.0.tgz',
     ],
     parallel: false,
   });
-  assert.deepEqual(targets['pre-eval-real-cli']?.dependsOn, [
+  assert.deepEqual(cliCopy?.dependsOn, [
     { projects: ['core', 'cli'], target: 'pack' },
   ]);
-  assert.equal(targets['pre-eval-real-cli'].executor, 'nx:run-commands');
-  assert.equal(targets['pre-eval-real-cli'].cache, false);
-  assert.equal(
-    targets['eval-real-cli']?.command,
-    'claude plugin eval dist/eval/demo-real-cli --scaffold --allow-tools "Bash(node *oodour.ts* hotspots -- *)"',
-  );
-  assert.deepEqual(targets['eval-real-cli'].dependsOn, ['pre-eval-real-cli']);
-  assert.equal(targets['eval-real-cli'].cache, false);
+  assert.equal(cliCopy.executor, 'nx:run-commands');
+  assert.equal(cliCopy.cache, false);
 });
