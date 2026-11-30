@@ -15,8 +15,9 @@ method, getter, setter or function-valued field that never uses `this` or `super
 not checked. By default it also skips a method marked `override` and every member of a class that `implements` an
 interface, since their shape is set elsewhere.
 
-The rule needs typescript-eslint's parser, for JavaScript files too. On a file another parser reads, it stops the run
-with an error that says so.
+The rule needs typescript-eslint's parser for a file that holds a class, JavaScript files too. On a class in a file
+another parser reads, it stops the run with an error that says so. A file without a class, such as `eslint.config.js`,
+lints with any parser.
 
 The upstream message suggests making such a method `static`, which leaves it on a class whose state it never touches.
 This rule names the design problem instead. A method that uses none of its own object's data is a sign of Feature Envy,

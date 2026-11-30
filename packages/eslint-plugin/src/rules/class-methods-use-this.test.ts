@@ -22,7 +22,7 @@ test('the strict preset reports a method that uses no state with a message that 
   ]);
 });
 
-test("the rule fails on a file ESLint's own parser read, naming the parser it needs", () => {
+test("the rule fails on a class in a file ESLint's own parser read, naming the parser it needs", () => {
   assert.throws(
     () =>
       presetMessages(
@@ -33,11 +33,35 @@ test("the rule fails on a file ESLint's own parser read, naming the parser it ne
       ),
     {
       message:
-        "Error while loading rule '@oodour/class-methods-use-this': @oodour/class-methods-use-this needs " +
-        "typescript-eslint's parser, which reads JavaScript too: set `languageOptions.parser` for the files it " +
-        'lints.\nOccurred while linting discount.js',
+        "@oodour/class-methods-use-this needs typescript-eslint's parser, which reads JavaScript too: set " +
+        '`languageOptions.parser` for the files it lints.\nOccurred while linting discount.js:1\n' +
+        'Rule: "@oodour/class-methods-use-this"',
     },
   );
+});
+
+test("the rule fails on a class expression in a file ESLint's own parser read", () => {
+  assert.throws(
+    () =>
+      presetMessages(
+        'strict',
+        'class-methods-use-this',
+        'export const NoDiscount = class { rate() { return 0; } };',
+        'discount.js',
+      ),
+    /needs typescript-eslint's parser/,
+  );
+});
+
+test("the strict preset lints a file without a class that ESLint's own parser read, as an eslint.config.js", () => {
+  const messages = presetMessages(
+    'strict',
+    'class-methods-use-this',
+    'const discount = { rate: () => 0 };\nexport default discount;',
+    'eslint.config.js',
+  );
+
+  assert.deepEqual(messages, []);
 });
 
 test("the strict preset reports in a JavaScript file that typescript-eslint's parser reads", () => {

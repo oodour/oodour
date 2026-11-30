@@ -111,6 +111,15 @@ function ownRule(rules: unknown, ruleName: string): unknown {
     : undefined;
 }
 
+function hasTypeScriptParserServices(
+  sourceCode: RuleContext<string, unknown[]>['sourceCode'],
+): boolean {
+  return (
+    sourceCode.parserServices !== undefined &&
+    'esTreeNodeToTSNodeMap' in sourceCode.parserServices
+  );
+}
+
 export interface WrappedRuleDefinition<TOptions extends readonly unknown[]> {
   readonly name: string;
   /** The rule it wraps; its module is `undefined` when its package is not installed. */
@@ -118,8 +127,11 @@ export interface WrappedRuleDefinition<TOptions extends readonly unknown[]> {
   readonly docs: OopRuleDocs & { readonly description: string };
   readonly message: string;
   readonly defaultOptions: TOptions;
-  /** The wrapped rule reads fields only typescript-eslint's parser sets, and crashes on a tree another parser built. */
-  readonly needsTypeScriptParser?: boolean;
+  /**
+   * The nodes on which the wrapped rule reads fields only typescript-eslint's parser sets; it crashes on such a node of
+   * a tree another parser built, and a file without one lints as usual.
+   */
+  readonly needsTypeScriptParserOn?: readonly string[];
 }
 
 /**
@@ -151,17 +163,17 @@ export function wrapRule<TOptions extends readonly unknown[]>(
         );
       }
 
-      if (
-        definition.needsTypeScriptParser === true &&
-        !(
-          context.sourceCode.parserServices !== undefined &&
-          'esTreeNodeToTSNodeMap' in context.sourceCode.parserServices
-        )
-      ) {
-        throw new Error(
-          `@oodour/${name} needs typescript-eslint's parser, which reads JavaScript too: set ` +
-            '`languageOptions.parser` for the files it lints.',
-        );
+      const { needsTypeScriptParserOn: nodes = [] } = definition;
+
+      if (nodes.length > 0 && !hasTypeScriptParserServices(context.sourceCode)) {
+        const refuse = (): never => {
+          throw new Error(
+            `@oodour/${name} needs typescript-eslint's parser, which reads JavaScript too: set ` +
+              '`languageOptions.parser` for the files it lints.',
+          );
+        };
+
+        return Object.fromEntries(nodes.map((node) => [node, refuse]));
       }
 
       // ESLint freezes the context, so a Proxy may not change `options` or `report`; an object that inherits from the

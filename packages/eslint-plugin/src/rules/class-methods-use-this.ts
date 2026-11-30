@@ -44,6 +44,6 @@ export const classMethodsUseThis = wrapRule<Options>({
       ignoreClassesThatImplementAnInterface: true,
     },
   ],
-  // It reads `implements` and `decorators`, which ESLint's own parser leaves unset.
-  needsTypeScriptParser: true,
+  // It reads a class's `implements` and `decorators`, which ESLint's own parser leaves unset.
+  needsTypeScriptParserOn: ['ClassDeclaration', 'ClassExpression'],
 });
