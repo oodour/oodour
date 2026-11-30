@@ -14,15 +14,16 @@ export interface SlimOutput {
 export function slimOutput(value: unknown): SlimOutput {
   const output = isRecord(value) ? value : {};
   const { cwd, ms, stdout } = output;
-  const lines = (typeof stdout === 'string' ? stdout : '')
-    .split('\n')
-    .flatMap((line): unknown[] => {
-      try {
-        return [JSON.parse(line)];
-      } catch {
-        return [];
-      }
-    });
+  // Stryker disable next-line ArrayDeclaration: only records count below, and a text that is not JSON gives none
+  const texts = typeof stdout === 'string' ? stdout.split('\n') : [];
+  const lines = texts.flatMap((line): unknown[] => {
+    try {
+      return [JSON.parse(line)];
+    } catch {
+      // Stryker disable next-line ArrayDeclaration: only records count below, and keeping the unparsed text adds none
+      return [];
+    }
+  });
   const last: unknown = lines
     .filter((entry) => isRecord(entry) && entry['type'] === 'result')
     .at(-1);

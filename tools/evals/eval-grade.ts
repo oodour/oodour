@@ -44,9 +44,7 @@ function numberAt(
 // Every token the session's models processed: input, output and both cache kinds, summed over the models it used.
 function tokens(result: Readonly<Record<string, unknown>>): number {
   const usage = result['modelUsage'];
-  const models: unknown[] = isRecord(usage) ? Object.values(usage) : [];
-
-  return models
+  return Object.values(isRecord(usage) ? usage : {})
     .filter((model) => isRecord(model))
     .flatMap((model) =>
       [
@@ -155,6 +153,7 @@ function judgedVerdict(
     return 'split';
   }
 
+  // Stryker disable next-line EqualityOperator: an even count returned 'split' above, so > and >= agree here
   const majority = passed.length > failed.length ? passed : failed;
 
   return {

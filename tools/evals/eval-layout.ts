@@ -61,6 +61,7 @@ function runsPerModel(
 
   return counts.every(isRunCount)
     ? Object.fromEntries(
+        // Stryker disable next-line LzJsNumericLiteral: counts has one entry per model, so the fallback never applies
         models.map((model, index) => [model, counts[index] ?? 0]),
       )
     : null;
@@ -204,6 +205,7 @@ export function gradedRuns(iterationDir: string): GradedRunFolder[] {
   })
     .sort()
     .map((path) => {
+      // Stryker disable next-line StringLiteral: the glob gives four path parts, so the defaults never apply
       const [evalName = '', config = '', run = ''] = path.split(sep);
 
       return {

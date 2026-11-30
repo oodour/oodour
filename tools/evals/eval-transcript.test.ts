@@ -130,6 +130,64 @@ test("a session's transcripts are its own file and each subagent's, named by age
   ]);
 });
 
+test('subagent transcripts come in code-point order of their file names', () => {
+  // Six names, written in reverse, so neither the creation order nor a file system's hash order passes by chance.
+  const projects = projectsWith('D:\\w', 's1', [
+    { id: 'f', agentType: 'sixth' },
+    { id: 'E', agentType: 'third' },
+    { id: 'd', agentType: 'fifth' },
+    { id: 'C', agentType: 'second' },
+    { id: 'b', agentType: 'fourth' },
+    { id: 'A', agentType: 'first' },
+  ]);
+
+  assert.deepEqual(
+    sessionTranscripts(projects, 'D:\\w', 's1').map(({ agent }) => agent),
+    ['main', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'],
+  );
+});
+
+test('only a tool_result block gives a call its result, and blocks that are not objects are skipped', () => {
+  const lines = [
+    line({
+      type: 'assistant',
+      message: {
+        content: [null, { type: 'tool_use', id: 't1', name: 'Read' }],
+      },
+    }),
+    toolResult('t1', 'text'),
+    line({
+      type: 'user',
+      message: {
+        content: [{ type: 'text', tool_use_id: 't1', content: 'other' }],
+      },
+    }),
+  ];
+
+  assert.deepEqual(
+    toolCalls(lines, 'main').map(({ result }) => result),
+    ['text'],
+  );
+});
+
+test('a call the permission rules allowed is not denied', () => {
+  const lines = [
+    toolUse('t1', 'Bash', { command: 'node x.ts' }),
+    line({
+      type: 'user',
+      message: {
+        content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+      },
+      permissionDecision: { decision: 'allow', source: 'config' },
+    }),
+  ];
+
+  assert.deepEqual(
+    toolCalls(lines, 'main').map(({ denied }) => denied),
+    [false],
+  );
+});
+
 test('a tool call the session never got a result for, as when it was stopped, has an empty result', () => {
   const [call] = toolCalls([toolUse('t1', 'Grep', { pattern: 'x' })], 'main');
 

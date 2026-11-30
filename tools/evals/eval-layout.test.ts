@@ -7,6 +7,7 @@ import {
   configOf,
   gradedRuns,
   isAssertion,
+  isRecord,
   iterationOf,
   readIteration,
 } from './eval-layout.ts';
@@ -23,7 +24,7 @@ const slashed = (path: string): string => resolve(path).replaceAll('\\', '/');
 test('readIteration gives the configurations in file order with absolute plugin paths or null, the models, runs and cases', () => {
   const iteration = iterationWith({
     configs: {
-      with_plugin: { plugin: 'plugins/oodour' },
+      with_plugin: { plugin: 'plugins\\oodour' },
       without_plugin: { plugin: null },
     },
     models: ['claude-sonnet-5-5', 'claude-opus-5-5'],
@@ -72,22 +73,60 @@ const broken = [
 test('readIteration refuses a file without configs, models, whole runs or cases, or a configuration without a plugin key', () => {
   assert.deepEqual(readIteration(iterationWith(good)).runs, { m: 1 });
   assert.deepEqual(broken.filter(readsIteration), []);
+
+  const iteration = iterationWith({ ...good, cases: [] });
+
+  assert.throws(() => readIteration(iteration), {
+    message: `${iteration}/iteration.json needs configs (name -> {plugin: <folder> | null}), models, runs (a count, or a count per model) and cases`,
+  });
 });
 
+test('isRecord takes a plain object, not null, an array or a string', () => {
+  assert.deepEqual(
+    [{}, null, [], 'a'].map((value) => isRecord(value)),
+    [true, false, false, false],
+  );
+});
+
+const check = { tool: 'Skill', inputMatch: null, min: 1, max: null };
+
 test('isAssertion takes a named grader text with its arm and a tool_used check or null', () => {
-  const check = { tool: 'Skill', inputMatch: null, min: 1, max: null };
-  const values = [
-    { name: 'c1', text: 'a', withOnly: false, toolUsed: null },
-    { name: 's', text: 'a', withOnly: true, toolUsed: check },
-    { name: 's', text: 'a', withOnly: true, toolUsed: { ...check, min: '1' } },
-    { name: 'c1', text: 'a', toolUsed: null },
-    { text: 'a', withOnly: false, toolUsed: null },
-    'a',
-  ];
+  const assertion = { name: 's', text: 'a', withOnly: true };
 
   assert.deepEqual(
-    values.map((value) => isAssertion(value)),
-    [true, true, false, false, false, false],
+    [
+      { ...assertion, toolUsed: null },
+      { ...assertion, toolUsed: check },
+      { ...assertion, toolUsed: { ...check, inputMatch: 'x', max: 2 } },
+    ].map((value) => isAssertion(value)),
+    [true, true, true],
+  );
+});
+
+test('isAssertion refuses a tool_used check with a field of the wrong type', () => {
+  assert.deepEqual(
+    [
+      { ...check, min: '1' },
+      { ...check, tool: 3 },
+      { ...check, inputMatch: 3 },
+      { ...check, max: '2' },
+      'Skill',
+    ].map((toolUsed) =>
+      isAssertion({ name: 's', text: 'a', withOnly: true, toolUsed }),
+    ),
+    [false, false, false, false, false],
+  );
+});
+
+test('isAssertion refuses a grader without its name, text or arm', () => {
+  assert.deepEqual(
+    [
+      { name: 'c1', text: 'a', toolUsed: null },
+      { name: 'c1', withOnly: false, toolUsed: null },
+      { text: 'a', withOnly: false, toolUsed: null },
+      'a',
+    ].map((value) => isAssertion(value)),
+    [false, false, false, false],
   );
 });
 

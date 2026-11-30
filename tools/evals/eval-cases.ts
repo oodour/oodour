@@ -25,18 +25,20 @@ export interface FrontMatter {
 }
 
 export function frontMatter(text: string, file: string): FrontMatter {
-  const found = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+  const found = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)/.exec(text);
 
   if (found === null) {
     throw new Error(`${file} has no YAML front matter`);
   }
 
+  // Stryker disable next-line StringLiteral: both groups always take part in a match, so the fallback never applies
   const data: unknown = parse(found[1] ?? '');
 
   if (!isRecord(data)) {
     throw new Error(`${file}: the front matter is not a mapping`);
   }
 
+  // Stryker disable next-line StringLiteral: both groups always take part in a match, so the fallback never applies
   return { data, body: (found[2] ?? '').trim() };
 }
 

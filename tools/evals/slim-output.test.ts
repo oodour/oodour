@@ -9,6 +9,7 @@ test('slimOutput takes the session id from the init line when the session was st
     stdout: [
       JSON.stringify({ type: 'system', subtype: 'init', session_id: 's9' }),
       'not json',
+      JSON.stringify({ type: 'assistant' }),
     ].join('\n'),
   };
 

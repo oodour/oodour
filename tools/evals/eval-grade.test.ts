@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   gradeRunDir,
   grading,
+  isExpectation,
+  listed,
   parseGrading,
   parseTiming,
   timing,
@@ -38,16 +48,23 @@ const judged: Assertion = {
   toolUsed: null,
 };
 
-test('toolUsedVerdict counts the matching calls that ran against the bounds and names them', () => {
-  const calls = [
+// A Read, two hot-spot runs (#2, #5), a denied hot-spot run and another Bash command.
+function hotspotCalls(): ToolCall[] {
+  const command = (folder: string) => ({
+    command: `node "P/scripts/oodour.ts" hotspots -- ${folder}`,
+  });
+
+  return [
     call('Read', { file_path: 'a.ts' }),
-    call('Bash', { command: 'node "P/scripts/oodour.ts" hotspots -- src' }),
-    call(
-      'Bash',
-      { command: 'node "P/scripts/oodour.ts" hotspots -- lib' },
-      true,
-    ),
+    call('Bash', command('src')),
+    call('Bash', command('lib'), true),
+    call('Bash', { command: 'node other.ts' }),
+    call('Bash', command('test')),
   ];
+}
+
+test('toolUsedVerdict counts the matching calls that ran against the bounds and names them', () => {
+  const calls = hotspotCalls();
 
   assert.deepEqual(
     [
@@ -63,7 +80,8 @@ test('toolUsedVerdict counts the matching calls that ran against the bounds and 
     [
       {
         passed: true,
-        evidence: '1 matching Bash call(s), wanted at least 1: #2 main',
+        evidence:
+          '2 matching Bash call(s), wanted at least 1: #2 main, #5 main',
       },
       {
         passed: false,
@@ -101,6 +119,104 @@ test('grading takes the judges majority, and leaves an assertion no judge saw or
       [`judges split: ${judged.text}`],
     ],
   );
+});
+
+function verdictOn(text: string, passed: boolean) {
+  return { text, passed, evidence: String(passed) };
+}
+
+test('grading fails an assertion the judges fail by majority, with their evidence', () => {
+  const failedByMajority = grading(
+    [],
+    [judged],
+    [false, true, false].map((passed) => [verdictOn(judged.text, passed)]),
+  );
+
+  assert.deepEqual(
+    [failedByMajority.expectations, failedByMajority.summary],
+    [
+      [
+        {
+          name: 'c1',
+          text: judged.text,
+          withOnly: false,
+          passed: false,
+          evidence: 'false | false',
+        },
+      ],
+      { passed: 0, failed: 1, total: 1, pass_rate: 0 },
+    ],
+  );
+});
+
+test('grading counts only the verdicts on the assertion text', () => {
+  const passedAlone = grading(
+    [],
+    [judged],
+    [[verdictOn(judged.text, true), verdictOn('Another assertion.', false)]],
+  );
+
+  assert.deepEqual(
+    [passedAlone.expectations.map(({ passed }) => passed), passedAlone.summary],
+    [[true], { passed: 1, failed: 0, total: 1, pass_rate: 1 }],
+  );
+});
+
+test('grading with nothing to grade has empty notes, no calls and a pass rate of 0', () => {
+  assert.deepEqual(grading([], [], []), {
+    expectations: [],
+    summary: { passed: 0, failed: 0, total: 0, pass_rate: 0 },
+    execution_metrics: {
+      tool_calls: {},
+      total_tool_calls: 0,
+      errors_encountered: 0,
+      permission_denials: 0,
+    },
+    user_notes_summary: {
+      uncertainties: [],
+      needs_review: [],
+      workarounds: [],
+    },
+    session_error: null,
+  });
+});
+
+test('grading counts the calls per tool, the calls that failed and the calls that were denied', () => {
+  const failed: ToolCall = { ...call('Read', {}), isError: true };
+
+  assert.deepEqual(
+    grading([failed, call('Read', {}), call('Bash', {}, true)], [], [])
+      .execution_metrics,
+    {
+      tool_calls: { Read: 2, Bash: 1 },
+      total_tool_calls: 3,
+      errors_encountered: 2,
+      permission_denials: 1,
+    },
+  );
+});
+
+test('isExpectation takes a text, a pass and evidence; listed refuses a list with anything else', () => {
+  const expectation = { text: 't', passed: true, evidence: 'e' };
+
+  assert.deepEqual(
+    [
+      expectation,
+      { ...expectation, text: 1 },
+      { ...expectation, passed: 'yes' },
+      { ...expectation, evidence: null },
+      null,
+    ].map((value) => isExpectation(value)),
+    [true, false, false, false, false],
+  );
+  assert.deepEqual(listed([expectation], isExpectation, 'f.json'), [
+    expectation,
+  ]);
+  ['x', [expectation, 'x']].forEach((value) => {
+    assert.throws(() => listed(value, isExpectation, 'f.json'), {
+      message: 'f.json is not a list of the expected records',
+    });
+  });
 });
 
 test('grading fails every assertion with the reason when the session gave no result', () => {
@@ -150,10 +266,34 @@ test('timing sums the tokens of every model and rounds seconds and cost', () => 
   });
 });
 
+test('timing rounds to whole seconds and whole cents', () => {
+  const timed = (ms: number, cost: number) =>
+    timing(
+      slimOutput({
+        ms,
+        stdout: JSON.stringify({ type: 'result', total_cost_usd: cost }),
+      }),
+    );
+
+  assert.deepEqual(
+    [timed(1500, 0.125), timed(1499, 0)].map(
+      ({ total_duration_seconds: seconds, total_cost_usd: cost }) => [
+        seconds,
+        cost,
+      ],
+    ),
+    [
+      [2, 0.13],
+      [1, 0],
+    ],
+  );
+});
+
 interface RunShape {
   readonly config?: string;
   readonly stdout?: string;
   readonly transcript?: boolean;
+  readonly callResult?: string;
 }
 
 // A run folder of an iteration with a plugin arm and a no-plugin arm, with its transcript under projects/ unless left
@@ -162,6 +302,7 @@ function run({
   config = 'with_plugin',
   stdout,
   transcript = true,
+  callResult = 'ok',
 }: RunShape = {}) {
   const root = mkdtempSync(join(tmpdir(), 'eval-grade-')).replaceAll('\\', '/');
   const iteration = `${root}/iteration-1`;
@@ -174,10 +315,10 @@ function run({
   writeResult(runDir, stdout);
 
   if (transcript) {
-    writeTranscript(projects);
+    writeTranscript(projects, callResult);
   }
 
-  return { runDir, projects };
+  return { runDir, projects, root };
 }
 
 // iteration.json with a plugin arm and a no-plugin arm, and the case's eval_metadata.json.
@@ -224,8 +365,9 @@ function writeResult(runDir: string, stdout: string | undefined): void {
   );
 }
 
-// The transcript of session s1: one Bash call to the hot-spot command, and its result.
-function writeTranscript(projects: string): void {
+// The transcript of session s1, ending in a newline as Claude Code writes it: one Bash call to the hot-spot command, and
+// its result.
+function writeTranscript(projects: string, callResult: string): void {
   writeFileSync(
     `${projects}/D--work-abc/s1.jsonl`,
     [
@@ -245,9 +387,12 @@ function writeTranscript(projects: string): void {
       JSON.stringify({
         type: 'user',
         message: {
-          content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }],
+          content: [
+            { type: 'tool_result', tool_use_id: 't', content: callResult },
+          ],
         },
       }),
+      '',
     ].join('\n'),
   );
 }
@@ -319,31 +464,151 @@ test('gradeRunDir leaves the with-only graders out of a run without a plugin', (
   ]);
 });
 
-test('gradeRunDir fails every grader of a run that printed no result or that the usage limit stopped', () => {
-  const unfinished = run({ stdout: '' });
-  const limited = run({
-    stdout: JSON.stringify({
-      type: 'result',
-      session_id: 's1',
-      is_error: true,
-      result: "You've hit your limit",
-    }),
-  });
+// Grades a run with the given stdout and gives its failed count and session error.
+function gradedFailure(stdout: string): readonly [number, string | null] {
+  const { runDir, projects } = run({ stdout });
 
-  gradeRunDir(unfinished.runDir, unfinished.projects);
-  gradeRunDir(limited.runDir, limited.projects);
+  gradeRunDir(runDir, projects);
+
+  const graded = gradingOf(runDir);
+
+  return [graded.summary.failed, graded.session_error];
+}
+
+test('gradeRunDir fails every grader of a run with no session id, no result line or no output at all', () => {
+  const noResult = 'The session printed no result: it timed out or crashed.';
 
   assert.deepEqual(
-    [unfinished, limited].map(({ runDir }) => {
-      const graded = gradingOf(runDir);
-
-      return [graded.summary.failed, graded.session_error?.split(':')[0]];
-    }),
     [
-      [2, 'The session printed no result'],
-      [2, 'The usage limit stopped the session'],
+      '',
+      JSON.stringify({ type: 'result', result: 'Done.' }),
+      JSON.stringify({ type: 'system', session_id: 's1' }),
+    ].map(gradedFailure),
+    [
+      [2, noResult],
+      [2, noResult],
+      [2, noResult],
     ],
   );
+});
+
+test('gradeRunDir fails every grader of a run the usage limit stopped', () => {
+  const stdout = JSON.stringify({
+    type: 'result',
+    session_id: 's1',
+    is_error: true,
+    result: "You've hit your limit",
+  });
+
+  assert.deepEqual(gradedFailure(stdout), [
+    2,
+    'The usage limit stopped the session: rerun it once the limit resets.',
+  ]);
+});
+
+test('gradeRunDir writes a placeholder final report for a run that printed no result', () => {
+  const { runDir, projects } = run({ stdout: '' });
+
+  gradeRunDir(runDir, projects);
+
+  assert.equal(
+    readFileSync(`${runDir}/outputs/final.md`, 'utf8'),
+    '(no result: the session printed none)\n',
+  );
+});
+
+test('gradeRunDir writes each call to calls.jsonl, numbered from 1, with its result cut to 2000 characters', () => {
+  const callResult = `a${'x'.repeat(2499)}`;
+  const { runDir, projects } = run({ callResult });
+
+  gradeRunDir(runDir, projects);
+
+  assert.equal(
+    readFileSync(`${runDir}/outputs/calls.jsonl`, 'utf8'),
+    `${JSON.stringify({
+      index: 1,
+      agent: 'main',
+      name: 'Bash',
+      input: { command: 'node "x/oodour.ts" hotspots -- src' },
+      result: callResult.slice(0, 2000),
+      isError: false,
+      denied: false,
+    })}\n`,
+  );
+});
+
+test('gradeRunDir refuses a run without its output file, a configuration iteration.json does not name, or bad graders', () => {
+  const missing = run();
+  const unnamed = run({ config: 'other_plugin' });
+  const badGraders = run();
+
+  rmSync(`${missing.runDir}/outputs/result.json`);
+  writeFileSync(
+    `${dirname(dirname(badGraders.runDir))}/eval_metadata.json`,
+    JSON.stringify({ assertions: 'all' }),
+  );
+
+  assert.throws(
+    () => {
+      gradeRunDir(missing.runDir, missing.projects);
+    },
+    {
+      message: `${join(missing.runDir, 'outputs', 'result.json')} is missing; run the case first`,
+    },
+  );
+  assert.throws(
+    () => {
+      gradeRunDir(unnamed.runDir, unnamed.projects);
+    },
+    {
+      message: `${unnamed.runDir}: iteration.json names no configuration other_plugin`,
+    },
+  );
+  assert.throws(
+    () => {
+      gradeRunDir(badGraders.runDir, badGraders.projects);
+    },
+    {
+      message:
+        'eval_metadata.json assertions is not a list of the expected records',
+    },
+  );
+});
+
+test('the command grades each run folder it names against the transcripts in ~/.claude/projects', () => {
+  const { runDir, root } = run({ transcript: false });
+  mkdirSync(`${root}/.claude/projects/D--work-abc`, { recursive: true });
+  writeTranscript(`${root}/.claude/projects`, 'ok');
+
+  const graded = spawnSync(
+    process.execPath,
+    [join(import.meta.dirname, 'eval-grade.ts'), runDir],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, HOME: root, USERPROFILE: root },
+    },
+  );
+
+  assert.deepEqual(
+    [graded.status, graded.stderr, gradingOf(runDir).summary.total],
+    [0, '', 1],
+  );
+});
+
+test('importing the grader grades nothing, whatever the command line holds', async () => {
+  const { runDir } = run();
+  const { argv } = process;
+  const library = './eval-grade.ts?library';
+
+  process.argv = [...argv.slice(0, 2), runDir];
+
+  try {
+    await import(library);
+  } finally {
+    process.argv = argv;
+  }
+
+  assert.equal(existsSync(`${runDir}/grading.json`), false);
 });
 
 test('gradeRunDir refuses a run whose transcript is missing, which would grade as a run with no calls', () => {
@@ -360,4 +625,125 @@ test('parseGrading refuses a file that is not a grading', () => {
     /g.json is not a grading/,
   );
   assert.ok(isRecord(grading([], [], [])));
+});
+
+function refusal(run: () => unknown): string {
+  try {
+    run();
+
+    return 'accepted';
+  } catch (error) {
+    return error instanceof Error ? error.message : 'not an Error';
+  }
+}
+
+// A grading of one Read call and one passed judged assertion.
+const validGrading = grading(
+  [call('Read', {})],
+  [judged],
+  [[{ text: judged.text, passed: true, evidence: 'e' }]],
+);
+
+// What parseGrading says of each value: 'accepted', or its error message.
+function gradingVerdicts(values: readonly unknown[]): string[] {
+  return values.map((value) => refusal(() => parseGrading(value, 'g.json')));
+}
+
+const notAGrading =
+  "g.json is not a grading in the grader's schema; grade the run again";
+
+test('parseGrading takes a grading with or without a session error, and refuses a value that is no record', () => {
+  assert.deepEqual(
+    gradingVerdicts([
+      validGrading,
+      { ...validGrading, session_error: 'Stopped.' },
+      'grading',
+      { ...validGrading, session_error: 3 },
+    ]),
+    ['accepted', 'accepted', notAGrading, notAGrading],
+  );
+});
+
+test('parseGrading refuses expectations that are no list or lack a field of a graded expectation', () => {
+  const [expectation] = validGrading.expectations;
+
+  assert.deepEqual(
+    gradingVerdicts(
+      [
+        'none',
+        [{ ...expectation, name: 3 }],
+        [{ ...expectation, withOnly: 'no' }],
+        [{ name: 'c1', withOnly: false }],
+      ].map((expectations) => ({ ...validGrading, expectations })),
+    ),
+    [notAGrading, notAGrading, notAGrading, notAGrading],
+  );
+});
+
+test('parseGrading refuses a summary that is missing, lacks a count or has one that is no number', () => {
+  const { summary } = validGrading;
+  const { passed, failed, total } = summary;
+
+  assert.deepEqual(
+    gradingVerdicts(
+      [undefined, { passed, failed, total }, { ...summary, total: '1' }].map(
+        (changed) => ({ ...validGrading, summary: changed }),
+      ),
+    ),
+    [notAGrading, notAGrading, notAGrading],
+  );
+});
+
+test('parseGrading refuses execution metrics without a total or with a tool count that is no number', () => {
+  const { execution_metrics: metrics } = validGrading;
+  const { tool_calls: toolCalls } = metrics;
+
+  assert.deepEqual(
+    gradingVerdicts(
+      [
+        { tool_calls: toolCalls, errors_encountered: 0, permission_denials: 0 },
+        { ...metrics, tool_calls: { Read: 'x' } },
+      ].map((changed) => ({ ...validGrading, execution_metrics: changed })),
+    ),
+    [notAGrading, notAGrading],
+  );
+});
+
+test('parseGrading refuses user notes that are missing or hold anything but lists of strings', () => {
+  const { user_notes_summary: notes } = validGrading;
+
+  assert.deepEqual(
+    gradingVerdicts(
+      [
+        null,
+        { ...notes, needs_review: 'x' },
+        { ...notes, workarounds: [3] },
+        { uncertainties: [] },
+      ].map((changed) => ({ ...validGrading, user_notes_summary: changed })),
+    ),
+    [notAGrading, notAGrading, notAGrading, notAGrading],
+  );
+});
+
+test('parseTiming takes a timing only when every count is a number', () => {
+  const valid = {
+    total_tokens: 1,
+    total_duration_seconds: 2,
+    total_cost_usd: 0.5,
+    turns: 3,
+  };
+  const variants = [
+    valid,
+    null,
+    { total_tokens: 1 },
+    { ...valid, turns: '3' },
+    { ...valid, total_tokens: '1', total_duration_seconds: '2' },
+  ];
+  const refused =
+    "t.json is not a timing in the grader's schema; grade the run again";
+
+  assert.deepEqual(
+    variants.map((variant) => refusal(() => parseTiming(variant, 't.json'))),
+    ['accepted', refused, refused, refused, refused],
+  );
 });

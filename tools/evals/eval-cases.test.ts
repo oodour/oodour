@@ -7,15 +7,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import { frontMatter, parseGrader, readCase } from './eval-cases.ts';
 
-function caseFolder(files: Readonly<Record<string, string>>): string {
-  const folder = join(
-    mkdtempSync(join(tmpdir(), 'eval-cases-')),
-    'audit-measured',
-  );
+function caseFolder(
+  files: Readonly<Record<string, string>>,
+  name = 'audit-measured',
+): string {
+  const folder = join(mkdtempSync(join(tmpdir(), 'eval-cases-')), name);
   mkdirSync(join(folder, 'graders'), { recursive: true });
   Object.entries(files).forEach(([name, text]) => {
     writeFileSync(join(folder, name), text);
@@ -86,23 +86,44 @@ test('an llm grader is judged on its body; an unknown type, a missing tool or a 
     },
   );
 
-  const refused = [
+  const refusals = [
     'type: regex',
     'type: tool_used',
+    "type: tool_used\ntool: ''",
     'type: tool_used\ntool: Read\narm: sometimes',
     'type: tool_used\ntool: Read\nmin: -1',
+    'type: tool_used\ntool: Read\nmax: 1.5',
     'type: tool_used\ntool: Read\ninput_match: 3',
-  ].filter((front) => {
+  ].map((front) => {
     try {
       parseGrader('g.md', `---\n${front}\n---\nB`);
 
-      return false;
-    } catch {
-      return true;
+      return 'accepted';
+    } catch (error) {
+      return error instanceof Error ? error.message : 'not an Error';
     }
   });
 
-  assert.equal(refused.length, 5);
+  assert.deepEqual(refusals, [
+    'g.md: type must be tool_used or llm',
+    'g.md: a tool_used grader needs a tool',
+    'g.md: a tool_used grader needs a tool',
+    'g.md: arm must be with-only or both',
+    'g.md: min must be a whole number of at least 0',
+    'g.md: max must be a whole number of at least 0',
+    'g.md: input_match must be a string',
+  ]);
+});
+
+test('frontMatter needs the opening fence at the start and takes a closing fence at the end of the file', () => {
+  assert.deepEqual(frontMatter('---\na: 1\n---', 'f.md'), {
+    data: { a: 1 },
+    body: '',
+  });
+  assert.throws(
+    () => frontMatter('Intro.\n---\na: 1\n---\nB', 'f.md'),
+    /f.md has no YAML front matter/,
+  );
 });
 
 test('readCase reads the prompt body, tools, turns, timeout, scaffold script and graders in file order', () => {
@@ -149,6 +170,111 @@ test('a case without case.yaml or timeout_seconds has no scaffold and the 15-min
 
   assert.deepEqual([read.scaffold, read.timeoutMinutes], [null, 15]);
 });
+
+test('readCase gives a folder and scaffold path with forward slashes, and a case.yaml without a script no scaffold', () => {
+  const folder = caseFolder(
+    {
+      'prompt.md': '---\ntimeout_seconds: 1\nallowed_tools: []\n---\nHi.',
+      'case.yaml': 'context:\n  scaffold_script: scripts\\checkout.sh\n',
+      'graders/c1.md': '---\ntype: llm\n---\nPASS if: y.',
+    },
+    'suite\\audit-measured',
+  );
+  const withoutScript = caseFolder({
+    'prompt.md': '---\nallowed_tools: []\n---\nHi.',
+    'case.yaml': "schema_version: '1.1'\n",
+    'graders/c1.md': '---\ntype: llm\n---\nPASS if: y.',
+  });
+
+  const read = readCase(folder);
+  const slashed = folder.replaceAll('\\', '/');
+
+  assert.deepEqual(
+    [
+      read.folder,
+      read.scaffold,
+      read.timeoutMinutes,
+      readCase(withoutScript).scaffold,
+    ],
+    [slashed, `${slashed}/scripts/checkout.sh`, 1 / 60, null],
+  );
+});
+
+test('readCase reads only the .md graders, in code-point order', () => {
+  const read = readCase(
+    caseFolder({
+      'prompt.md': '---\nallowed_tools: []\n---\nHi.',
+      // Six names, written in reverse, so neither the creation order nor a file system's hash order passes by chance.
+      'graders/f.md': '---\ntype: llm\n---\nPASS if: f.',
+      'graders/E.md': '---\ntype: llm\n---\nPASS if: e.',
+      'graders/d.md': '---\ntype: llm\n---\nPASS if: d.',
+      'graders/C.md': '---\ntype: llm\n---\nPASS if: c.',
+      'graders/b.md': '---\ntype: llm\n---\nPASS if: b.',
+      'graders/A.md': '---\ntype: llm\n---\nPASS if: a.',
+      'graders/notes.txt': 'Not a grader.',
+    }),
+  );
+
+  assert.deepEqual(
+    read.assertions.map(({ name }) => name),
+    ['A', 'C', 'E', 'b', 'd', 'f'],
+  );
+});
+
+test('readCase refuses bad tools, turns, timeout or scaffold script, naming the file and the field', () => {
+  const refusals = [
+    [
+      'allowed_tools: Read',
+      'prompt.md: allowed_tools must be a list of tool names',
+    ],
+    [
+      'allowed_tools: [Read, 3]',
+      'prompt.md: allowed_tools must be a list of tool names',
+    ],
+    [
+      'allowed_tools: []\nmax_turns: -1',
+      'prompt.md: max_turns must be a whole number of at least 0',
+    ],
+    [
+      'allowed_tools: []\ntimeout_seconds: 0',
+      'prompt.md: timeout_seconds must be a positive number',
+    ],
+    [
+      'allowed_tools: []\ntimeout_seconds: ten',
+      'prompt.md: timeout_seconds must be a positive number',
+    ],
+  ].map(([front = '', message = '']) => {
+    const folder = caseFolder({
+      'prompt.md': `---\n${front}\n---\nHi.`,
+      'graders/c1.md': '---\ntype: llm\n---\nPASS if: y.',
+    });
+
+    return [refusal(() => readCase(folder)), `${folder}${sep}${message}`];
+  });
+  const scriptFolder = caseFolder({
+    'prompt.md': '---\nallowed_tools: []\n---\nHi.',
+    'case.yaml': 'context:\n  scaffold_script: 3\n',
+    'graders/c1.md': '---\ntype: llm\n---\nPASS if: y.',
+  });
+
+  refusals.forEach(([actual, expected]) => {
+    assert.equal(actual, expected);
+  });
+  assert.equal(
+    refusal(() => readCase(scriptFolder)),
+    `${join(scriptFolder, 'case.yaml')}: context.scaffold_script must be a string`,
+  );
+});
+
+function refusal(run: () => unknown): string {
+  try {
+    run();
+
+    return 'accepted';
+  } catch (error) {
+    return error instanceof Error ? error.message : 'not an Error';
+  }
+}
 
 test('in the real eval cases, every case parses', () => {
   const suites = ['evals/oodour', 'evals/oodour-real'];

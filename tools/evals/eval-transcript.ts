@@ -1,7 +1,7 @@
 // Reads the tool calls of a Claude Code session transcript (`<session>.jsonl`, one JSON entry per line) for the eval
 // grader. Repository-only; nothing here ships with the plugin.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { isRecord } from './eval-layout.ts';
 
 export interface ToolCall {
@@ -68,7 +68,7 @@ export function sessionTranscripts(
     ...agents.sort().map((name) => {
       const meta: unknown = JSON.parse(
         readFileSync(
-          join(subagents, name.replace(/\.jsonl$/, '.meta.json')),
+          join(subagents, `${basename(name, '.jsonl')}.meta.json`),
           'utf8',
         ),
       );
