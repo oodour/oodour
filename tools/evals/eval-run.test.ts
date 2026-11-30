@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -329,4 +330,246 @@ test('runStatus reads a usage-limit stop from the output file whatever the exit 
     ],
     ['limit', 0, 1, 1],
   );
+});
+
+test('planRuns gives each run a working copy of its own even where the parts run together alike', () => {
+  const plan = planRuns(
+    'D:/it/iteration-1',
+    {
+      ...iteration,
+      configs: { c: null, bc: null },
+      runs: { 'claude-opus-5-5': 1 },
+    },
+    ['a', 'ab'],
+    'D:/work',
+  );
+
+  assert.equal(new Set(plan.map(({ workCopy }) => workCopy)).size, 4);
+});
+
+// A plugin folder with the given manifest and a skills folder holding the given folders, each with a SKILL.md or not.
+function pluginFolder(
+  manifest: unknown,
+  skills: Readonly<Record<string, boolean>>,
+): string {
+  const plugin = temp();
+  mkdirSync(`${plugin}/.claude-plugin`);
+  writeFileSync(
+    `${plugin}/.claude-plugin/plugin.json`,
+    JSON.stringify(manifest),
+  );
+  Object.entries(skills).forEach(([skill, withSkillFile]) => {
+    mkdirSync(`${plugin}/skills/${skill}`, { recursive: true });
+
+    if (withSkillFile) {
+      writeFileSync(`${plugin}/skills/${skill}/SKILL.md`, '# Skill\n');
+    }
+  });
+
+  return plugin;
+}
+
+test('pluginSkills names only the folders that hold a SKILL.md, in name order, and none without a skills folder', () => {
+  assert.deepEqual(
+    [
+      pluginSkills(
+        pluginFolder(
+          { name: 'p' },
+          { echo: true, delta: true, notes: false, bravo: true, alpha: true },
+        ),
+      ),
+      pluginSkills(pluginFolder({ name: 'p' }, {})),
+    ],
+    [['p:alpha', 'p:bravo', 'p:delta', 'p:echo'], []],
+  );
+});
+
+test('pluginSkills refuses a manifest that names no plugin', () => {
+  const plugin = pluginFolder({ version: '1.0.0' }, {});
+
+  assert.throws(() => pluginSkills(plugin), {
+    message: `${plugin}/.claude-plugin/plugin.json names no plugin`,
+  });
+});
+
+test('permissionRules gives a listed PowerShell no rule', () => {
+  assert.deepEqual(permissionRules(['PowerShell'], []), {
+    allow: [],
+    deny: ['Agent', 'WebFetch', 'WebSearch', 'Bash'],
+  });
+});
+
+// The arguments slimArgs gives after the working copy, prompt and output, for a case allowing the given tools.
+function argsAfterOutput(
+  run: PlannedRun | undefined,
+  allowedTools: readonly string[],
+): string[] {
+  return run === undefined
+    ? []
+    : slimArgs('D:/it/iteration-1', run, { ...evalCase, allowedTools }, [
+        'p:a',
+        'p:b',
+      ]).slice(6);
+}
+
+const [planWithPlugin, , planWithoutPlugin] = planRuns(
+  'D:/it/iteration-1',
+  iteration,
+  ['demeter-chain'],
+  'D:/work',
+);
+const modelAndRules = [
+  ...['--model', 'claude-opus-5-5', '--timeout-min', '15'],
+  ...['--rules', 'none', '--offline'],
+];
+const pluginDir = ['--plugin-dir', 'D:/repo/plugins/oodour'];
+const severalAllowed = 'Skill(p:a) Skill(p:b) Agent WebFetch WebSearch';
+const listed = ['Skill', 'Agent', 'WebFetch', 'WebSearch', 'Bash'];
+
+test('slimArgs leaves out --plugin-dir and --allow when there is nothing to pass', () => {
+  assert.deepEqual(
+    argsAfterOutput(planWithoutPlugin, ['Read', 'Bash', 'PowerShell']),
+    [...modelAndRules, '--deny', 'Agent WebFetch WebSearch'],
+  );
+});
+
+test('slimArgs joins several rules, denies a single unlisted tool, and leaves out --deny when every tool is listed', () => {
+  assert.deepEqual(
+    [
+      argsAfterOutput(planWithPlugin, listed),
+      argsAfterOutput(planWithPlugin, [...listed, 'PowerShell']),
+    ],
+    [
+      [
+        ...[...pluginDir, ...modelAndRules, '--allow', severalAllowed],
+        ...['--deny', 'PowerShell'],
+      ],
+      [...pluginDir, ...modelAndRules, '--allow', severalAllowed],
+    ],
+  );
+});
+
+test('setup writes eval folders only for the models a case runs on, scaffolds each run with its own case script, and refuses a run of no case', () => {
+  const root = temp();
+  const onModel = (caseName: string, model: string): PlannedRun[] =>
+    planRuns(
+      `${root}/iteration-1`,
+      { ...iteration, models: [model], runs: { [model]: 1 } },
+      [caseName],
+      `${root}/work`,
+    );
+  const plan = [...onModel('first', 'opus'), ...onModel('second', 'sonnet')];
+  const scaffolded: string[] = [];
+
+  setup(
+    `${root}/iteration-1`,
+    [
+      { ...evalCase, name: 'first', scaffold: 'first.sh' },
+      { ...evalCase, name: 'second', scaffold: 'second.sh' },
+    ],
+    plan,
+    (script) => {
+      scaffolded.push(script);
+    },
+  );
+
+  assert.deepEqual(
+    [
+      existsSync(`${root}/iteration-1/eval-first-sonnet`),
+      existsSync(`${root}/iteration-1/eval-second-opus`),
+      [...new Set(scaffolded)].sort(),
+      scaffolded.length,
+    ],
+    [false, false, ['first.sh', 'second.sh'], 4],
+  );
+  assert.throws(() => {
+    setup(`${root}/iteration-2`, [evalCase], onModel('third', 'opus'), () => {
+      return undefined;
+    });
+  }, /no case named third in the iteration$/);
+});
+
+test('setup takes a settings.json at the top of the working copy, which applies to no session', () => {
+  const root = temp();
+  const plan = planRuns(
+    `${root}/iteration-1`,
+    iteration,
+    ['demeter-chain'],
+    `${root}/work`,
+  );
+
+  assert.equal(
+    setup(
+      `${root}/iteration-1`,
+      [{ ...evalCase, scaffold: 's.sh' }],
+      plan,
+      (_script, cwd) => {
+        writeFileSync(`${cwd}/settings.json`, '{}');
+      },
+    ).length,
+    4,
+  );
+});
+
+// The four runs of demeter-chain on Opus, each with a working copy made.
+function setUpPlan(): PlannedRun[] {
+  const root = temp();
+  const plan = planRuns(
+    `${root}/iteration-1`,
+    iteration,
+    ['demeter-chain'],
+    `${root}/work`,
+  );
+  setup(`${root}/iteration-1`, [evalCase], plan, () => undefined);
+
+  return plan;
+}
+
+test('pendingRuns names every run that started without a result', () => {
+  const plan = setUpPlan();
+  const started = plan.slice(0, 2).map(({ runDir }) => runDir);
+  started.forEach((runDir) => {
+    mkdirSync(`${runDir}/outputs`, { recursive: true });
+  });
+
+  assert.throws(() => pendingRuns(plan), {
+    message: `these runs started and left no result; start them over with rerun: ${started.join(', ')}`,
+  });
+});
+
+test('pendingRuns names every run without a working copy, even a single one', () => {
+  const plan = setUpPlan();
+  const refusal = (unscaffolded: readonly PlannedRun[]): string => {
+    unscaffolded.forEach(({ workCopy }) => {
+      rmSync(workCopy, { recursive: true, force: true });
+    });
+
+    try {
+      pendingRuns(plan);
+
+      return 'none';
+    } catch (error) {
+      return error instanceof Error ? error.message : 'not an Error';
+    }
+  };
+  const runDirs = (runs: readonly PlannedRun[]): string =>
+    runs.map(({ runDir }) => runDir).join(', ');
+  const message = 'these runs have no working copy; run setup first: ';
+
+  assert.deepEqual(
+    [refusal(plan.slice(3)), refusal(plan.slice(2))],
+    [
+      `${message}${runDirs(plan.slice(3))}`,
+      `${message}${runDirs(plan.slice(2))}`,
+    ],
+  );
+});
+
+test('setAside starts at set-aside-1 in a root that holds none yet', () => {
+  const root = temp();
+  mkdirSync(`${root}/eval-x/with_plugin/run-1`, { recursive: true });
+
+  setAside(root, [`${root}/eval-x/with_plugin/run-1`]);
+
+  assert.ok(existsSync(`${root}/set-aside-1/eval-x/with_plugin/run-1`));
 });

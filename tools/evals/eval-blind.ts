@@ -17,7 +17,7 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, sep } from 'node:path';
 import { judgeFiles } from './eval-grade.ts';
 import {
   evalFolder,
@@ -125,9 +125,7 @@ export function blind(
 function hider(
   configs: Readonly<Record<string, string | null>>,
 ): (text: string) => string {
-  const plugins = Object.values(configs).flatMap((plugin) =>
-    plugin === null ? [] : [plugin],
-  );
+  const plugins = Object.values(configs).filter((plugin) => plugin !== null);
 
   return (text) => blindText(text, plugins, Object.keys(configs));
 }
@@ -136,7 +134,7 @@ function hider(
 function modelRuns(evalDir: string): string[] {
   return globSync('*/run-*', { cwd: evalDir })
     .sort()
-    .map((run) => `${evalDir}/${run.replaceAll('\\', '/')}`);
+    .map((run) => `${evalDir}/${run.split(sep).join('/')}`);
 }
 
 function assertGraded(runs: readonly string[], evalCase: string): void {
@@ -181,6 +179,7 @@ function writeBlindRun(
 }
 
 function texts(value: unknown): string[] {
+  // Stryker disable next-line ArrayDeclaration: the replacement holds only a string, which is no record with a text, so it gives no text either
   const items: unknown[] = Array.isArray(value) ? value : [];
 
   return items
@@ -194,10 +193,12 @@ function texts(value: unknown): string[] {
 // its exact text.
 function judgedInFull(letterFolder: string): boolean {
   const metadata = readJson(`${letterFolder}/eval_metadata.json`);
+  // Stryker disable ArrayDeclaration: the replacement holds only a string, which the record filter below drops
   const assertions: unknown[] =
     isRecord(metadata) && Array.isArray(metadata['assertions'])
       ? metadata['assertions']
       : [];
+  // Stryker restore ArrayDeclaration
   const judged = texts(
     assertions.filter(
       (assertion) => isRecord(assertion) && assertion['toolUsed'] === null,
@@ -256,13 +257,15 @@ export function unblind(
 ): void {
   const folder = judgeName(iterationDir, evalCase, judge);
   const runs = readKey(folder);
+  // Stryker disable next-line StringLiteral: judgeName has checked that the judge is 1, 2 or 3, so the file name is always there
+  const verdictFile = judgeFiles[judge - 1] ?? '';
 
   assertJudged(folder, runs);
 
   runs.forEach(([name, runDir]) => {
     copyFileSync(
       `${folder}/${name}/llm-grades.json`,
-      `${runDir}/${judgeFiles[judge - 1] ?? ''}`,
+      `${runDir}/${verdictFile}`,
     );
   });
 }
@@ -270,9 +273,9 @@ export function unblind(
 const usage =
   'usage: eval-blind.ts blind|unblind <iteration dir> <case> <judge 1|2|3> [run dir...]';
 
-if (import.meta.main) {
-  const [command, iterationDir, evalCase, judge, ...runDirs] =
-    process.argv.slice(2);
+// The command line, with backslashes in the paths turned to forward slashes.
+export function main(args: readonly string[]): void {
+  const [command, iterationDir, evalCase, judge, ...runDirs] = args;
 
   if (
     iterationDir === undefined ||
@@ -297,3 +300,9 @@ if (import.meta.main) {
     throw new Error(usage);
   }
 }
+
+// Stryker disable all: only a command-line run of this file reaches these lines, and no unit test runs it as a script
+if (import.meta.main) {
+  main(process.argv.slice(2));
+}
+// Stryker restore all

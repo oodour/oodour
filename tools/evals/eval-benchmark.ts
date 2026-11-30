@@ -116,14 +116,13 @@ export function benchmark(
   options: BenchmarkOptions,
 ) {
   const entries = runs.map(runEntry);
-  const perConfig = Object.fromEntries(
-    options.configs.map(
-      (config) => [config, configSummary(entries, config)] as const,
-    ),
-  );
-  const [primary, baseline] = options.configs.map((config) =>
-    configSummary(entries, config),
-  );
+  const [first, second] = options.configs;
+  const primary = configSummary(entries, first);
+  const baseline = configSummary(entries, second);
+  const perConfig = Object.fromEntries([
+    [first, primary],
+    [second, baseline],
+  ]);
 
   return {
     metadata: benchmarkMetadata(runs, options),
@@ -161,12 +160,9 @@ function runsPerConfiguration(runs: readonly GradedRun[]): number {
   return Math.max(0, ...counts.values());
 }
 
-function delta(
-  primary: ConfigSummary | undefined,
-  baseline: ConfigSummary | undefined,
-) {
+function delta(primary: ConfigSummary, baseline: ConfigSummary) {
   const difference = (metric: keyof ConfigSummary): number =>
-    (primary?.[metric].mean ?? 0) - (baseline?.[metric].mean ?? 0);
+    primary[metric].mean - baseline[metric].mean;
 
   return {
     pass_rate: signed(difference('pass_rate'), 2),
@@ -252,6 +248,7 @@ function criteriaRates(
   ];
 
   return Object.fromEntries(
+    // Stryker disable next-line LzJsNumericLiteral: each name comes from an expectation, so its share is never undefined
     criteria.map((name) => [name, passShare(expectations, name) ?? 0]),
   );
 }
@@ -432,15 +429,13 @@ const count = (value: number): string => value.toFixed(0);
 
 // The two configurations' means and standard deviations, each metric on a row, with the delta between them.
 function summaryTable(result: ReturnType<typeof benchmark>): string[] {
-  const summary = result.run_summary;
-  const [first = '', second = ''] = Object.keys(summary).filter(
-    (key) => key !== 'delta',
-  );
+  const { delta: change, ...perConfig } = result.run_summary;
+  const configs = Object.keys(perConfig);
   const measure = (
     metric: keyof ConfigSummary,
     format: (value: number) => string,
   ): string =>
-    [first, second]
+    configs
       .map((config) => {
         const { mean, stddev } = configSummary(result.runs, config)[metric];
 
@@ -449,11 +444,11 @@ function summaryTable(result: ReturnType<typeof benchmark>): string[] {
       .join(' | ');
 
   return [
-    `| Metric | ${titled(first)} | ${titled(second)} | Delta |`,
+    `| Metric | ${configs.map(titled).join(' | ')} | Delta |`,
     '|--------|------------|---------------|-------|',
-    `| Pass Rate | ${measure('pass_rate', percent)} | ${summary.delta.pass_rate} |`,
-    `| Time | ${measure('time_seconds', seconds)} | ${summary.delta.time_seconds}s |`,
-    `| Tokens | ${measure('tokens', count)} | ${summary.delta.tokens} |`,
+    `| Pass Rate | ${measure('pass_rate', percent)} | ${change.pass_rate} |`,
+    `| Time | ${measure('time_seconds', seconds)} | ${change.time_seconds}s |`,
+    `| Tokens | ${measure('tokens', count)} | ${change.tokens} |`,
   ];
 }
 
@@ -479,8 +474,11 @@ export function stats(values: readonly number[]): Stats {
   };
 }
 
-if (import.meta.main) {
-  const [iteration = '', skillName = ''] = process.argv.slice(2);
+// The command line: the iteration folder and the skill name, with the time stamped to the second.
+export function main(args: readonly string[], now: Date): void {
+  // Stryker disable next-line StringLiteral: without an iteration argument, neither the working folder nor a folder named by any other default holds an iteration.json, so both refuse alike
+  const iteration = args[0] ?? '';
+  const skillName = args[1] ?? '';
 
   if (!existsSync(join(iteration, 'iteration.json')) || skillName === '') {
     throw new Error(
@@ -488,9 +486,11 @@ if (import.meta.main) {
     );
   }
 
-  writeBenchmark(
-    iteration,
-    skillName,
-    new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
-  );
+  writeBenchmark(iteration, skillName, `${now.toISOString().slice(0, 19)}Z`);
 }
+
+// Stryker disable all: only a command-line run of this file reaches these lines, and no unit test runs it as a script
+if (import.meta.main) {
+  main(process.argv.slice(2), new Date());
+}
+// Stryker restore all

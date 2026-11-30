@@ -68,8 +68,12 @@ export function planRuns(
   workRoot: string,
 ): PlannedRun[] {
   const label = basename(iterationDir);
-  const runs = (model: string): number[] =>
-    Array.from({ length: iteration.runs[model] ?? 0 }, (_, index) => index + 1);
+  const runs = (model: string): number[] => {
+    // Stryker disable next-line LzJsNumericLiteral: readIteration gives every model a run count, so the fallback is there only for the type
+    const count = iteration.runs[model] ?? 0;
+
+    return Array.from({ length: count }, (_, index) => index + 1);
+  };
 
   return caseNames.flatMap((caseName) =>
     Object.entries(iteration.configs).flatMap(([config, plugin]) =>
@@ -270,11 +274,9 @@ export function pendingRuns(plan: readonly PlannedRun[]): PlannedRun[] {
 
 // Moves what a rerun replaces out of the globs the grading scripts read, keeping it for a look later.
 export function setAside(root: string, paths: readonly string[]): void {
+  // Stryker disable next-line ArrayDeclaration: a root that does not exist holds no set-aside folder, and no path below it to move
   const taken = new Set(existsSync(root) ? readdirSync(root) : []);
-  const number =
-    Array.from({ length: taken.size + 1 }, (_, index) => index + 1).find(
-      (candidate) => !taken.has(`set-aside-${String(candidate)}`),
-    ) ?? 1;
+  const number = firstFree(taken);
 
   paths
     .filter((path) => existsSync(path))
@@ -283,6 +285,13 @@ export function setAside(root: string, paths: readonly string[]): void {
       mkdirSync(dirname(aside), { recursive: true });
       renameSync(path, aside);
     });
+}
+
+// The number of the first set-aside-<n> folder that the root does not hold.
+function firstFree(taken: ReadonlySet<string>, candidate = 1): number {
+  return taken.has(`set-aside-${String(candidate)}`)
+    ? firstFree(taken, candidate + 1)
+    : candidate;
 }
 
 export type RunStatus = number | 'limit';
