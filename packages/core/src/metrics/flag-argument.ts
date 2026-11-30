@@ -7,7 +7,7 @@ import type { Type } from 'typescript';
 import { type FunctionNode, isCallArgument, isFunction } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
 import { propertyName } from '../property-name.ts';
-import { isTyped, scopesOf, type Source } from '../source.ts';
+import { isTyped, scopesOf, type Source, typeAt } from '../source.ts';
 
 /** A parameter the function branches on that can only hold a few constants. */
 export interface FlagArgument {
@@ -133,11 +133,7 @@ function hasFlagType(binding: TSESTree.Identifier, source: Source): boolean {
     return false;
   }
 
-  const { types } = source;
-  const checker = types.program.getTypeChecker();
-  const type = checker.getTypeAtLocation(
-    types.esTreeNodeToTSNodeMap.get(binding),
-  );
+  const { checker, type } = typeAt(source.types, binding);
   const isLiteral = (member: Type): boolean =>
     member.isLiteral() ||
     member === checker.getTrueType() ||

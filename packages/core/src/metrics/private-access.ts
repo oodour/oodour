@@ -5,7 +5,7 @@ import {
 import ts from 'typescript';
 import { holdsOnly } from '../holds-only.ts';
 import { defineMetric } from '../metric.ts';
-import { isTyped, type Source, variableOf } from '../source.ts';
+import { isTyped, type Source, typeAt, variableOf } from '../source.ts';
 import { withoutTypeAssertions } from '../without-type-assertions.ts';
 
 /** A member access on another object that names a member its owner keeps to itself. */
@@ -57,11 +57,8 @@ function nonPublicName(
     return undefined;
   }
 
-  const { types } = source;
-  const checker = types.program.getTypeChecker();
-  const type = checker.getNonNullableType(
-    checker.getTypeAtLocation(types.esTreeNodeToTSNodeMap.get(node.object)),
-  );
+  const { checker, type: held } = typeAt(source.types, node.object);
+  const type = checker.getNonNullableType(held);
 
   return (type.isUnion() ? type.types : [type]).some(
     (member) =>

@@ -39,6 +39,19 @@ export interface ExistingTypes {
   readonly esTreeNodeToTSNodeMap: { get(node: TSESTree.Node): ts.Node };
 }
 
+/** The checker's type of a node, with the checker for what a metric asks about that type next. */
+export function typeAt(
+  { program, esTreeNodeToTSNodeMap }: ExistingTypes,
+  node: TSESTree.Node,
+): { readonly checker: ts.TypeChecker; readonly type: ts.Type } {
+  const checker = program.getTypeChecker();
+
+  return {
+    checker,
+    type: checker.getTypeAtLocation(esTreeNodeToTSNodeMap.get(node)),
+  };
+}
+
 export interface ParseFailure {
   /**
    * `<file>:<line>:<column> <message>`, with the line and column ESLint gives for the same error; `<file> <message>` for

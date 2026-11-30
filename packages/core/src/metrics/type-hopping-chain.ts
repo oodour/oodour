@@ -3,7 +3,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
 import { defineMetric } from '../metric.ts';
-import type { ExistingTypes } from '../source.ts';
+import { type ExistingTypes, typeAt } from '../source.ts';
 
 /** A chain of member accesses and the number of distinct types it steps through. */
 export interface TypeHoppingChain {
@@ -38,17 +38,10 @@ export const typeHoppingChain = defineMetric({
     chains.length > 0 ? chains : undefined,
 });
 
-function typeName(
-  receiver: TSESTree.Node,
-  { program, esTreeNodeToTSNodeMap }: ExistingTypes,
-): string {
-  const checker = program.getTypeChecker();
+function typeName(receiver: TSESTree.Node, types: ExistingTypes): string {
+  const { checker, type } = typeAt(types, receiver);
 
-  return checker.typeToString(
-    checker.getApparentType(
-      checker.getTypeAtLocation(esTreeNodeToTSNodeMap.get(receiver)),
-    ),
-  );
+  return checker.typeToString(checker.getApparentType(type));
 }
 
 /** True unless the access continues the chain: as the object of a member access, or as a called method that does. */

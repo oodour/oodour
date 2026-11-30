@@ -7,7 +7,7 @@ import type ts from 'typescript';
 import { builtInConstructors } from '../built-in-constructors.ts';
 import { holdsOnly } from '../holds-only.ts';
 import { defineMetric } from '../metric.ts';
-import { isTyped, type Source, variableOf } from '../source.ts';
+import { isTyped, type Source, typeAt, variableOf } from '../source.ts';
 import { withoutTypeAssertions } from '../without-type-assertions.ts';
 
 /** A method that uses another object, held in one of its variables, more than it uses its own. */
@@ -128,11 +128,8 @@ function cannotTakeAMove(variable: Variable, source: Source): boolean {
     return false;
   }
 
-  const { program, esTreeNodeToTSNodeMap } = source.types;
-  const checker = program.getTypeChecker();
-  const type = checker.getNonNullableType(
-    checker.getTypeAtLocation(esTreeNodeToTSNodeMap.get(definition.name)),
-  );
+  const { checker, type: declared } = typeAt(source.types, definition.name);
+  const type = checker.getNonNullableType(declared);
   const outsideTheProject = (member: ts.Type): boolean => {
     const declarations = checker
       .getPropertiesOfType(member)
@@ -142,8 +139,9 @@ function cannotTakeAMove(variable: Variable, source: Source): boolean {
       declarations.length > 0 &&
       declarations.every(
         (declaration) =>
-          program.isSourceFileDefaultLibrary(declaration.getSourceFile()) ||
-          declaration.getSourceFile().fileName.includes('/node_modules/'),
+          source.types.program.isSourceFileDefaultLibrary(
+            declaration.getSourceFile(),
+          ) || declaration.getSourceFile().fileName.includes('/node_modules/'),
       )
     );
   };
