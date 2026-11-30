@@ -44,6 +44,7 @@ function numberAt(
 // Every token the session's models processed: input, output and both cache kinds, summed over the models it used.
 function tokens(result: Readonly<Record<string, unknown>>): number {
   const usage = result['modelUsage'];
+
   return Object.values(isRecord(usage) ? usage : {})
     .filter((model) => isRecord(model))
     .flatMap((model) =>

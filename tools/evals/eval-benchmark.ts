@@ -112,12 +112,10 @@ function configSummary(
 }
 
 // The delta is the first configuration's means minus the second's, in the order `configs` names them.
-export function benchmark(
-  runs: readonly GradedRun[],
-  options: BenchmarkOptions,
+function runSummary(
+  entries: readonly ReturnType<typeof runEntry>[],
+  [first, second]: readonly [string, string],
 ) {
-  const entries = runs.map(runEntry);
-  const [first, second] = options.configs;
   const primary = configSummary(entries, first);
   const baseline = configSummary(entries, second);
   const perConfig = Object.fromEntries([
@@ -125,10 +123,31 @@ export function benchmark(
     [second, baseline],
   ]);
 
+  return { ...perConfig, delta: delta(primary, baseline) };
+}
+
+// `run_summary` pools the models, as skill-creator's schema has it; a round runs each model a different number of
+// times, so `run_summary_by_model` is the one to compare.
+export function benchmark(
+  runs: readonly GradedRun[],
+  options: BenchmarkOptions,
+) {
+  const entries = runs.map(runEntry);
+  const models = [...new Set(entries.map(({ model }) => model))].sort();
+
   return {
     metadata: benchmarkMetadata(runs, options),
     runs: entries,
-    run_summary: { ...perConfig, delta: delta(primary, baseline) },
+    run_summary: runSummary(entries, options.configs),
+    run_summary_by_model: Object.fromEntries(
+      models.map((model) => [
+        model,
+        runSummary(
+          entries.filter((entry) => entry.model === model),
+          options.configs,
+        ),
+      ]),
+    ),
     notes: [],
   };
 }
@@ -372,6 +391,20 @@ export function writeBenchmark(
   const { configs, models } = readIteration(iteration);
   const [first, second] = twoConfigs(configs, iteration);
   const runs = gradedRuns(iteration).map(readGradedRun);
+  const waiting = runs
+    .filter((run) => run.grading.user_notes_summary.needs_review.length > 0)
+    .map(
+      ({ evalName, config, runNumber }) =>
+        `${evalName}/${config}/run-${String(runNumber)}`,
+    );
+
+  // A pass rate counts only graded expectations, so one taken before the judges finish reads too high.
+  if (waiting.length > 0) {
+    throw new Error(
+      `judge these runs before the benchmark; their grading.json has needs_review entries: ${waiting.join(', ')}`,
+    );
+  }
+
   const result = benchmark(runs, {
     configs: [first, second],
     skillName,
@@ -417,10 +450,17 @@ export function benchmarkMarkdown(
     `**Date**: ${metadata.timestamp}`,
     `**Evals**: ${metadata.evals_run.join(', ')} (${String(runs)} run${runs === 1 ? '' : 's'} each per configuration)`,
     '',
-    '## Summary',
-    '',
-    ...summaryTable(result),
-    '',
+    ...Object.entries(result.run_summary_by_model).flatMap(
+      ([model, summary]) => [
+        `## Summary: ${model}`,
+        '',
+        ...summaryTable(
+          result.runs.filter((entry) => entry.model === model),
+          summary,
+        ),
+        '',
+      ],
+    ),
   ].join('\n');
 }
 
@@ -429,8 +469,11 @@ const seconds = (value: number): string => `${value.toFixed(1)}s`;
 const count = (value: number): string => value.toFixed(0);
 
 // The two configurations' means and standard deviations, each metric on a row, with the delta between them.
-function summaryTable(result: ReturnType<typeof benchmark>): string[] {
-  const { delta: change, ...perConfig } = result.run_summary;
+function summaryTable(
+  entries: readonly ReturnType<typeof runEntry>[],
+  summary: ReturnType<typeof runSummary>,
+): string[] {
+  const { delta: change, ...perConfig } = summary;
   const configs = Object.keys(perConfig);
   const measure = (
     metric: keyof ConfigSummary,
@@ -438,7 +481,7 @@ function summaryTable(result: ReturnType<typeof benchmark>): string[] {
   ): string =>
     configs
       .map((config) => {
-        const { mean, stddev } = configSummary(result.runs, config)[metric];
+        const { mean, stddev } = configSummary(entries, config)[metric];
 
         return `${format(mean)} ± ${format(stddev)}`;
       })

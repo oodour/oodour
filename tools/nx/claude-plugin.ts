@@ -87,7 +87,6 @@ process.stderr.write(stderr);
 process.exitCode = status;
 `;
 
-/** Turns an assembled copy into the plugin as it will be once the CLI package is published: the CLI is its one dependency. */
 /** The tarballs `npm pack` writes to dist/packages for the core and the CLI, named by their manifests' versions. */
 export function packedTarballs(
   workspaceRoot: string,
@@ -109,6 +108,7 @@ export function packedTarballs(
   );
 }
 
+/** Turns an assembled copy into the plugin as it will be once the CLI package is published: the CLI is its one dependency. */
 export function useCli(
   out: string,
   tarballs: Readonly<Record<string, string>>,

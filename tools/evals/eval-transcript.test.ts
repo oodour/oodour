@@ -200,3 +200,33 @@ test('a tool call the session never got a result for, as when it was stopped, ha
     denied: false,
   });
 });
+
+test('a last line the stopped session left cut short is skipped, and a cut-short line before it is an error', () => {
+  const cut = toolResult('t1', 'found').slice(0, 20);
+
+  assert.deepEqual(
+    toolCalls([toolUse('t1', 'Grep', { pattern: 'x' }), cut], 'main').map(
+      ({ name }) => name,
+    ),
+    ['Grep'],
+  );
+  assert.throws(
+    () => toolCalls([cut, toolUse('t1', 'Grep', { pattern: 'x' })], 'main'),
+    SyntaxError,
+  );
+});
+
+test('a subagent whose meta file is missing or names no agent type is named after its transcript', () => {
+  const projects = projectsWith('D:\\w', 's1', [
+    { id: 'a1', agentType: 'oodour:reviewer' },
+  ]);
+  const subagents = join(projects, 'D--w', 's1', 'subagents');
+  writeFileSync(join(subagents, 'agent-a2.jsonl'), '');
+  writeFileSync(join(subagents, 'agent-a3.jsonl'), '');
+  writeFileSync(join(subagents, 'agent-a3.meta.json'), '{"description":"x"}');
+
+  assert.deepEqual(
+    sessionTranscripts(projects, 'D:\\w', 's1').map(({ agent }) => agent),
+    ['main', 'oodour:reviewer', 'agent-a2', 'agent-a3'],
+  );
+});

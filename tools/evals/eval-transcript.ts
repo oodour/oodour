@@ -21,9 +21,25 @@ interface Block {
 // The conversation's own entries; others, such as an api-request-blob, repeat its messages.
 const conversation = new Set<unknown>(['assistant', 'user']);
 
+// A session the run's timeout stopped can leave its last line cut short; any other line that is not JSON is an error.
+function entries(lines: readonly string[]): unknown[] {
+  return lines.flatMap((line, index) => {
+    try {
+      const entry: unknown = JSON.parse(line);
+
+      return [entry];
+    } catch (error) {
+      if (index === lines.length - 1) {
+        return [];
+      }
+
+      throw error;
+    }
+  });
+}
+
 function blocks(lines: readonly string[]): Block[] {
-  return lines.flatMap((line) => {
-    const entry: unknown = JSON.parse(line);
+  return entries(lines).flatMap((entry) => {
     const message = isRecord(entry) ? entry['message'] : undefined;
     const content = isRecord(message) ? message['content'] : undefined;
 
@@ -66,20 +82,22 @@ export function sessionTranscripts(
   return [
     { agent: 'main', file: join(folder, `${session}.jsonl`) },
     // Stryker disable next-line MethodExpression: the CI runner lists a folder's names already sorted, so no test there can tell; the order test catches it on Windows
-    ...agents.sort().map((name) => {
-      const meta: unknown = JSON.parse(
-        readFileSync(
-          join(subagents, `${basename(name, '.jsonl')}.meta.json`),
-          'utf8',
-        ),
-      );
-
-      return {
-        agent: String(isRecord(meta) ? meta['agentType'] : name),
-        file: join(subagents, name),
-      };
-    }),
+    ...agents.sort().map((name) => ({
+      agent: agentType(subagents, basename(name, '.jsonl')),
+      file: join(subagents, name),
+    })),
   ];
+}
+
+// The agent type its `.meta.json` names, else the transcript's own name.
+function agentType(subagents: string, id: string): string {
+  const file = join(subagents, `${id}.meta.json`);
+  const meta: unknown = existsSync(file)
+    ? JSON.parse(readFileSync(file, 'utf8'))
+    : undefined;
+  const type = isRecord(meta) ? meta['agentType'] : undefined;
+
+  return typeof type === 'string' ? type : id;
 }
 
 export function toolCalls(lines: readonly string[], agent: string): ToolCall[] {

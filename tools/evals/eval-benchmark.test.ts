@@ -266,7 +266,7 @@ test('benchmarkMarkdown writes the header, the run count and a row per metric wi
       '**Date**: 2026-11-30T00:00:00Z',
       '**Evals**: 2, 10 (1 run each per configuration)',
       '',
-      '## Summary',
+      '## Summary: opus',
       '',
       '| Metric | With Plugin | Without Plugin | Delta |',
       '|--------|------------|---------------|-------|',
@@ -275,6 +275,31 @@ test('benchmarkMarkdown writes the header, the run count and a row per metric wi
       '| Tokens | 1500 ± 0 | 1000 ± 0 | +500 |',
       '',
     ].join('\n'),
+  );
+});
+
+test('benchmark summarises each model apart, in name order, while run_summary pools them', () => {
+  const result = benchmark(
+    [
+      gradedRun('with_plugin', 1, [call('Read')], 'sonnet'),
+      gradedRun('without_plugin', 1, [], 'sonnet'),
+      ...runs,
+    ],
+    options,
+  );
+
+  assert.deepEqual(
+    [
+      Object.keys(result.run_summary_by_model),
+      result.run_summary_by_model['opus']?.delta.pass_rate,
+      result.run_summary_by_model['sonnet']?.delta.pass_rate,
+      result.run_summary.delta.pass_rate,
+    ],
+    [['opus', 'sonnet'], '+0.25', '+0.50', '+0.33'],
+  );
+  assert.match(
+    benchmarkMarkdown(result),
+    /## Summary: opus\n[^#]*\+0\.25 \|[^#]*## Summary: sonnet\n[^#]*\| Pass Rate \| 50% ± 0% \| 0% ± 0% \| \+0\.50 \|/,
   );
 });
 
@@ -516,6 +541,24 @@ test('writeBenchmark refuses an iteration without two configurations, and a run 
       writeBenchmark(iteration, 'oodour', '2026-11-30T00:00:00Z');
     }, message);
   });
+});
+
+test('writeBenchmark refuses an iteration while a run waits for its judges, naming the run', () => {
+  const [first] = runs;
+  const waiting = brokenIteration(
+    join('with_plugin', 'run-1', 'grading.json'),
+    JSON.stringify({
+      ...first?.grading,
+      user_notes_summary: {
+        ...first?.grading.user_notes_summary,
+        needs_review: ['not judged: It names the smell.'],
+      },
+    }),
+  );
+
+  assert.throws(() => {
+    writeBenchmark(waiting, 'oodour', '2026-11-30T00:00:00Z');
+  }, /needs_review entries: eval-demeter-chain-opus\/with_plugin\/run-1$/);
 });
 
 test('main writes the benchmark stamped to the second, and refuses a folder without iteration.json or a missing skill name', () => {

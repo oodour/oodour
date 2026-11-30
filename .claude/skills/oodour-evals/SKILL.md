@@ -118,7 +118,9 @@ Done when no `grading.json` holds a `needs_review` entry.
 
 1. `node tools/evals/eval-benchmark.ts <iteration dir> oodour` writes `benchmark.json` and `benchmark.md` in
    skill-creator's schema and `summary.md`, the table `tools/eval-summary.ts` prints for a `claude plugin eval` round,
-   once per model. Like `claude plugin eval` under its default ablation, the summary scores a run on its graders that
+   once per model. It refuses while any run's `grading.json` holds a `needs_review` entry. `benchmark.md` has a
+   summary per model, from `run_summary_by_model`; the schema's own `run_summary` pools the models, which run
+   different numbers of times, so compare per model. Like `claude plugin eval` under its default ablation, the summary scores a run on its graders that
    are not with-only and reports `skill-fired` and `leaf-read` in columns of their own; `grading.json` and
    `benchmark.json` count every grader the configuration has.
 2. One analyst agent (`opus-medium` type), briefed from [references/analyst.md](references/analyst.md), returns the
