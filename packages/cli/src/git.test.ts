@@ -4,6 +4,7 @@ import {
   appendFileSync,
   copyFileSync,
   mkdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -24,9 +25,34 @@ import {
   setForTest,
   writeFiles,
 } from './fixtures.ts';
-import { gitIn } from './git.ts';
+import { gitIn, notInstalled } from './git.ts';
 import { assertLocalMetadata } from './metadata.ts';
 import type { ConfigReader } from './metadata-config.ts';
+
+test('only a failed start of a program counts as Git not installed, not a file that vanished', (context) => {
+  const missingFile = join(folderWith(context, {}), 'gone');
+  const errors = [
+    childProcess.spawnSync('oodour-no-such-program').error,
+    errorOf(() => readFileSync(missingFile)),
+    Object.assign(new Error('denied'), {
+      code: 'EACCES',
+      syscall: 'spawnSync git',
+    }),
+    Object.assign(new Error('odd'), { code: 'ENOENT', syscall: 1 }),
+  ];
+
+  assert.deepEqual(errors.map(notInstalled), [true, false, false, false]);
+});
+
+function errorOf(action: () => unknown): unknown {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+
+  return undefined;
+}
 
 test('in a repository, Git runs in the folder it was asked about', (context) => {
   const root = repositoryWith(context, [{ 'lib/a.ts': '' }]);

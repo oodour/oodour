@@ -107,8 +107,15 @@ export const untrustedRepository: Trust = {
     repositoryTop(scope) === undefined ? 'no repository' : 'untrusted',
 };
 
-const notInstalled = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'ENOENT';
+// Only a failed start of Git means it is not installed: a file that vanishes while the metadata is checked also gives
+// ENOENT, and must stop the check rather than let Git run.
+export const notInstalled = (error: unknown): boolean =>
+  error instanceof Error &&
+  'code' in error &&
+  error.code === 'ENOENT' &&
+  'syscall' in error &&
+  typeof error.syscall === 'string' &&
+  error.syscall.startsWith('spawn');
 
 // Each start of Git costs tens of milliseconds on Windows, so one rev-parse answers every question about the folder.
 export function gitIn(folder: string): Repository | undefined {
@@ -119,8 +126,9 @@ export function gitIn(folder: string): Repository | undefined {
     return undefined;
   }
 
+  const lines = shown.split('\n');
   // Stryker disable next-line StringLiteral: Git prints both lines whenever it exits with 0, so neither default is used
-  const [shownTop = '', prefix = ''] = shown.split('\n');
+  const [shownTop = '', prefix = ''] = lines;
   // The repository's own config can set its work tree anywhere, a network share included.
   const top = resolve(shownTop);
   assertOwnWorkTree(top, folder);
