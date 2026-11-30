@@ -248,27 +248,28 @@ type RankedRow = Ranked['rows'][number];
 const listed = (items: readonly string[]): string =>
   items.length > 0 ? items.join(', ') : 'none';
 
-// Without counted history no file is known to be seldom changed, only complex.
-const quadrantWithoutHistory: Readonly<Record<RankedRow['quadrant'], string>> =
-  {
-    'changed and complex': 'changed and complex',
-    'depended on': 'depended on',
-    'complex, seldom changed': 'complex',
-    simple: 'simple',
-  };
+// The commits and quadrant cells. Without counted history no file is known to be seldom changed, only complex.
+function historyCells(
+  row: RankedRow,
+  history: Measured['history'],
+): readonly [number | string, string] {
+  return typeof history === 'string'
+    ? ['-', row.quadrant.replace(', seldom changed', '')]
+    : [row.commits, row.quadrant];
+}
 
 function tableRow(row: RankedRow, history: Measured['history']): string {
-  const counted = typeof history !== 'string';
+  const [commits, quadrant] = historyCells(row, history);
   const cells = [
     row.file,
-    counted ? row.commits : '-',
+    commits,
     `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
     row.largest
       ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
       : 'none',
     row.exportsConcreteClass ? 'yes' : 'no',
     listed(row.concreteClassesNamed),
-    counted ? row.quadrant : quadrantWithoutHistory[row.quadrant],
+    quadrant,
   ];
 
   return `| ${cells.join(' | ')} |`;

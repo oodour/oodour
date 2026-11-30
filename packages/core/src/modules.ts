@@ -132,9 +132,10 @@ class ReexportSearch {
 
   #throughReexports({ reexports }: Linked, wanted: string): string | undefined {
     for (const { from, originalNameByExportName } of reexports) {
-      const original = passedOnAs(originalNameByExportName, wanted);
-      const found =
-        original === undefined ? undefined : this.classExported(from, original);
+      const found = this.#passedOn(
+        from,
+        passedOnAs(originalNameByExportName, wanted),
+      );
 
       if (found !== undefined) {
         return found;
@@ -142,6 +143,13 @@ class ReexportSearch {
     }
 
     return undefined;
+  }
+
+  // A re-export that does not pass the name on leads nowhere.
+  #passedOn(from: string, original: string | undefined): string | undefined {
+    return original === undefined
+      ? undefined
+      : this.classExported(from, original);
   }
 }
 

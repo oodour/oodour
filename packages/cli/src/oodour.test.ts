@@ -76,6 +76,22 @@ test("a run keeps the CLI's compiled code in the temporary folder, for the next 
   );
 });
 
+test('a trusted run without --since counts the commits of the last 12 months', (context) => {
+  const root = repositoryWith(context, [{ 'a.ts': 'export const a = 1;' }]);
+
+  const { status, stdout } = runCommand([
+    '--trusted-repository',
+    'hotspots',
+    root,
+  ]);
+
+  assert.equal(status, 0);
+  assert.match(
+    stdout,
+    /^Hot spots in .+: 1 production files, commits since 12 months ago\.\n/,
+  );
+});
+
 test('a repository not trusted gets no commit counts, and its history line says how to trust it', (context) => {
   const root = repositoryWith(context, [
     { 'a.ts': 'export const a = (n: number) => (n > 0 ? n : 0);' },

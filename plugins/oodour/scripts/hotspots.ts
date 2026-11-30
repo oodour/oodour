@@ -276,23 +276,25 @@ function leftOutLines(measured: Measured): string[] {
   ];
 }
 
-// Without counted history no file is known to be seldom changed, only complex.
-const quadrantWithoutHistory: Readonly<Record<Quadrant, string>> = {
-  'changed and complex': 'changed and complex',
-  'depended on': 'depended on',
-  'complex, seldom changed': 'complex',
-  simple: 'simple',
-};
+// The commits and quadrant cells. Without counted history no file is known to be seldom changed, only complex.
+function historyCells(
+  row: Ranked['rows'][number],
+  history: Measured['history'],
+): readonly [number | string, string] {
+  return typeof history === 'string'
+    ? ['-', row.quadrant.replace(', seldom changed', '')]
+    : [row.commits, row.quadrant];
+}
 
 function tableRow(
   row: Ranked['rows'][number],
   history: Measured['history'],
 ): string {
-  const counted = typeof history !== 'string';
+  const [commits, quadrant] = historyCells(row, history);
 
   return [
     row.file,
-    counted ? row.commits : '-',
+    commits,
     `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
     row.largest
       ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
@@ -301,7 +303,7 @@ function tableRow(
     row.concreteClassesNamed.length > 0
       ? row.concreteClassesNamed.join(', ')
       : 'none',
-    counted ? row.quadrant : quadrantWithoutHistory[row.quadrant],
+    quadrant,
   ].join(' | ');
 }
 

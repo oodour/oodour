@@ -292,6 +292,8 @@ test('a folder is checked through its Markdown and TypeScript files at any depth
     'src/rules/notes.txt': 'Ch.4\n',
     'node_modules/dep.ts': '// Ch.5\n',
     'dist/built.ts': '// Ch.6\n',
+    'notes.md.orig': 'Ch.8\n',
+    'why.test.ts.md': 'Ch.7\n',
   });
   const lines: string[] = [];
 
@@ -302,7 +304,8 @@ test('a folder is checked through its Markdown and TypeScript files at any depth
   assert.deepEqual(lines, [
     `${join(dir, 'README.md')}:1:5: Ch.1`,
     `${join(dir, 'src', 'rules', 'rule.ts')}:1:9: Ch.2`,
-    '[ERROR] 2 citation(s); name the practice instead and credit the work in ATTRIBUTION.md',
+    `${join(dir, 'why.test.ts.md')}:1:1: Ch.7`,
+    '[ERROR] 3 citation(s); name the practice instead and credit the work in ATTRIBUTION.md',
   ]);
 });
 

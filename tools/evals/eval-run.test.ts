@@ -328,6 +328,18 @@ test('a round is booked in parts of 30 minutes at most, each as many whole waves
   );
 });
 
+test('a part holds 30 minutes of waves, not 31', () => {
+  const runs = Array.from({ length: 31 }, (_, index) => index);
+
+  assert.deepEqual(
+    partsOf(runs, 1, 1).map(({ runs: own, minutes }) => [own.length, minutes]),
+    [
+      [30, 30],
+      [1, 1],
+    ],
+  );
+});
+
 test('runAll runs at most the concurrency at once, reports a line per run and gives back those that did not exit 0', async () => {
   const plan = planRuns(
     'D:/it/iteration-1',
