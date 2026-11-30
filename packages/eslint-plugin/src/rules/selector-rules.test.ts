@@ -43,6 +43,10 @@ const selectorCases = {
         `,
         errors: [{ messageId: 'found' }],
       },
+      {
+        code: 'export let count = 0;',
+        errors: [{ messageId: 'found' }],
+      },
     ],
   },
   'new-collaborator': {

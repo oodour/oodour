@@ -46,7 +46,10 @@ const selectorRows = [
     concept: 'Global Data',
     cures: ['Encapsulate Variable'],
     tier: 'strict',
-    selectors: ["Program > VariableDeclaration[kind='let']"],
+    selectors: [
+      "Program > VariableDeclaration[kind='let']",
+      "Program > ExportNamedDeclaration > VariableDeclaration[kind='let']",
+    ],
     message:
       'Stop and look: Global Data, this module keeps state that any function in it may change. Look for the functions that read and write it. Cure: Encapsulate Variable, then move the state into an object that is handed to the code that needs it.',
     because:
