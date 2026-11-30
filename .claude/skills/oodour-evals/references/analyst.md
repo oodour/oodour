@@ -18,8 +18,8 @@ beyond the models), passes for one configuration and fails for the other, or var
 configuration. Across cases and models, say which are harder and which vary most. In time, tokens and cost, name
 outlier runs and what they do to the means.
 
-Write `<iteration dir>/analysis.md`: one bullet per observation, each specific (the case, model, configuration, run
-and grader it concerns) and grounded in the files, labelled [measured] or [inferred]. Leave out what `benchmark.md`
-already states.
+Write the analysis as one bullet per observation, each specific (the case, model, configuration, run and grader it
+concerns) and grounded in the files, labelled [measured] or [inferred]. Leave out what `benchmark.md` already states.
+Write no file: Claude Code refuses a subagent's write to a file named `analysis*`.
 
-Done when `analysis.md` exists. Your final reply: its path and the number of observations.
+Done when the analysis is complete. Your final reply: the analysis in full, as Markdown, and nothing else.

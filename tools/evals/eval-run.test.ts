@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import type { EvalCase } from './eval-cases.ts';
 import type { Iteration } from './eval-layout.ts';
 import {
+  partsOf,
   pendingRuns,
   permissionRules,
   planRuns,
@@ -291,6 +292,39 @@ test('setAside moves the paths into the first free set-aside folder, keeping the
       existsSync(`${root}/set-aside-2/eval-x/with_plugin/run-1`),
     ],
     [false, true],
+  );
+});
+
+test('a round is booked in parts of 30 minutes at most, each as many whole waves as fit, and a wave longer than that is a part alone', () => {
+  const runs = ['a', 'b', 'c', 'd', 'e'];
+  const shape = (parts: ReturnType<typeof partsOf<string>>) =>
+    parts.map(({ runs: own, minutes }) => [own.join(''), minutes]);
+
+  assert.deepEqual(
+    [
+      shape(partsOf(runs, 2, 17)),
+      shape(partsOf(runs, 2, 7)),
+      shape(partsOf(runs, 1, 10)),
+      shape(partsOf(runs, 3, 40)),
+      shape(partsOf([], 2, 7)),
+    ],
+    [
+      [
+        ['ab', 17],
+        ['cd', 17],
+        ['e', 17],
+      ],
+      [['abcde', 21]],
+      [
+        ['abc', 30],
+        ['de', 20],
+      ],
+      [
+        ['abc', 40],
+        ['de', 40],
+      ],
+      [],
+    ],
   );
 });
 

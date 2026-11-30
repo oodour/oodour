@@ -69,6 +69,7 @@ function runEntry(run: GradedRun) {
   return {
     eval_id: run.evalId,
     configuration: run.config,
+    model: run.model,
     run_number: run.runNumber,
     result: runResult(run.grading, run.timing),
     expectations: run.grading.expectations,

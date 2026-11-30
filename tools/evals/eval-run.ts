@@ -295,6 +295,34 @@ function firstFree(taken: ReadonlySet<string>, candidate = 1): number {
     : candidate;
 }
 
+// A heavy-lock part holds the machine for 30 minutes at most, so waiting sessions get a turn between parts.
+const partMinutes = 30;
+
+export interface Part<T> {
+  readonly runs: readonly T[];
+  readonly minutes: number;
+}
+
+// Splits the runs into parts of as many whole waves as fit in a part, booked at their worst case; a wave longer than a
+// part cannot be split and is a part of its own.
+export function partsOf<T>(
+  runs: readonly T[],
+  concurrency: number,
+  minutesPerWave: number,
+): Part<T>[] {
+  const waves = Math.max(1, Math.floor(partMinutes / minutesPerWave));
+  const size = waves * concurrency;
+
+  return Array.from({ length: Math.ceil(runs.length / size) }, (_, index) => {
+    const own = runs.slice(index * size, (index + 1) * size);
+
+    return {
+      runs: own,
+      minutes: Math.ceil(own.length / concurrency) * minutesPerWave,
+    };
+  });
+}
+
 export type RunStatus = number | 'limit';
 
 // Starts the runs, `concurrency` at a time, reports one line per run as it ends, and gives back the run folders that
@@ -526,25 +554,31 @@ if (import.meta.main) {
       15,
       ...chosen.map((evalCase) => evalCase.timeoutMinutes),
     );
-    const waves = Math.ceil(toRun.length / concurrency);
     const lock =
       values.lock === undefined || values['lock-owner'] === undefined
         ? null
         : { script: values.lock, owner: values['lock-owner'] };
-    const failed = await withHeavyLock(
-      lock,
-      `oodour hybrid eval ${String(command)} ${basename(iteration)}: ${String(toRun.length)} slim claude -p runs, ${String(concurrency)} at a time`,
-      waves * (longest + 2),
-      () =>
-        runAll(
-          toRun,
-          concurrency,
-          (run) => slimRun(values['run-slim'], argsOf(run)),
-          (line) => {
-            console.log(line);
-          },
-        ),
-    );
+    const parts = partsOf(toRun, concurrency, longest + 2);
+    const failed: string[] = [];
+
+    for (const [index, part] of parts.entries()) {
+      failed.push(
+        ...(await withHeavyLock(
+          lock,
+          `oodour hybrid eval ${String(command)} ${basename(iteration)}, part ${String(index + 1)} of ${String(parts.length)}: ${String(part.runs.length)} slim claude -p runs, ${String(concurrency)} at a time`,
+          part.minutes,
+          () =>
+            runAll(
+              part.runs,
+              concurrency,
+              (run) => slimRun(values['run-slim'], argsOf(run)),
+              (line) => {
+                console.log(line);
+              },
+            ),
+        )),
+      );
+    }
 
     if (failed.length > 0) {
       console.error(`runs that did not exit 0: ${failed.join(', ')}`);

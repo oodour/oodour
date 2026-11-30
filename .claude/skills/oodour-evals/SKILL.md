@@ -65,7 +65,10 @@ Ask Lars for the go-ahead, with the number of sessions and models, and wait for 
 `node tools/evals/eval-run.ts run <iteration dir>` starts every run that has no result yet, 2 at a time unless
 `--concurrency` says otherwise. Each run goes through `~/.claude/references/slim-claude-p/run-slim.ts`, or the file
 `--run-slim` names, with `--offline` and `--rules none`. `--case <glob>` limits it to some cases. On a shared machine add
-`--lock <heavy-lock.ts> --lock-owner <session>` to hold the heavy-run lock for the round. Run it in the background.
+`--lock <heavy-lock.ts> --lock-owner <session>` to hold the heavy-run lock. It books the round in parts of 30 minutes
+at most, each part as many waves as fit at the timeout, and releases and waits again between parts, so other sessions
+get their turns (Lars, 2026-11-30: "Follow the /lars-shared-machine protocol. Split your work into max 30 minutes
+chunks"). Run it in the background.
 
 The case's `allowed_tools` sets what each session may do:
 
@@ -118,8 +121,9 @@ Done when no `grading.json` holds a `needs_review` entry.
    once per model. Like `claude plugin eval` under its default ablation, the summary scores a run on its graders that
    are not with-only and reports `skill-fired` and `leaf-read` in columns of their own; `grading.json` and
    `benchmark.json` count every grader the configuration has.
-2. One analyst agent (`opus-medium` type), briefed from [references/analyst.md](references/analyst.md), writes
-   `analysis.md`.
+2. One analyst agent (`opus-medium` type), briefed from [references/analyst.md](references/analyst.md), returns the
+   analysis as its reply; save it as `<iteration dir>/analysis.md` yourself, since Claude Code refuses a subagent's
+   write to a file of that name.
 
 Done when `benchmark.md`, `summary.md` and `analysis.md` exist.
 

@@ -192,6 +192,7 @@ function expectedEntry(run: GradedRun, notes: readonly string[]) {
   return {
     eval_id: run.evalId,
     configuration: run.config,
+    model: run.model,
     run_number: 1,
     result: {
       pass_rate: summary.pass_rate,
