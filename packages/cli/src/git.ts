@@ -112,10 +112,7 @@ const notInstalled = (error: unknown): boolean =>
 
 // Each start of Git costs tens of milliseconds on Windows, so one rev-parse answers every question about the folder.
 export function gitIn(folder: string): Repository | undefined {
-  if (!hasLocalMetadata(folder)) {
-    return undefined;
-  }
-
+  assertLocalMetadataWhereGitRuns(folder);
   const shown = shownByGit(folder);
 
   if (shown === undefined) {
@@ -132,19 +129,16 @@ export function gitIn(folder: string): Repository | undefined {
   return { git: gitAt(folder), top, prefix };
 }
 
-// False when Git is not installed; throws when the metadata names anything that is not local.
-function hasLocalMetadata(folder: string): boolean {
+// Throws when the metadata names anything that is not local. Without Git there is nothing to check, and shownByGit
+// finds no repository.
+function assertLocalMetadataWhereGitRuns(folder: string): void {
   try {
     assertLocalMetadata(folder, readConfig);
   } catch (error) {
-    if (notInstalled(error)) {
-      return false;
+    if (!notInstalled(error)) {
+      throw error;
     }
-
-    throw error;
   }
-
-  return true;
 }
 
 // The top folder and prefix Git shows for the folder, or undefined when Git is not installed or finds no repository.
