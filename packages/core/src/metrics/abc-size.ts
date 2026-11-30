@@ -28,8 +28,8 @@ const branching = new Set<string>([
 
 /**
  * ABC size: assignments, sends (calls and `new`) and conditions, per function; a nested function's counts are its own.
- * Conditions are the constructs 99 Bottles of OOP scores, then the ones it never scores, counted as RuboCop's
- * Metrics/AbcSize does. A node that is two kinds of condition (`p && q` as an `if` test) counts twice.
+ * Conditions are comparisons, the tests of branches and loops that are not comparisons, and `else` branches, plus the
+ * constructs RuboCop's Metrics/AbcSize also counts as conditions, counted as it does. A node that is two kinds of condition (`p && q` as an `if` test) counts twice.
  */
 export const abcSize = defineMetric({
   name: 'abc-size',

@@ -6,8 +6,7 @@ import { sizeRemedy } from '../wrap-rule.ts';
 type Options = [{ readonly max: number }];
 
 /**
- * ABC size as 99 Bottles of OOP counts it: assignments, sends (calls and `new`) and conditions, combined as the length
- * of the vector. Each function is scored alone; a nested function's counts are its own.
+ * ABC size: assignments, sends (calls and `new`) and conditions, combined as the length of the vector. Each function is scored alone; a nested function's counts are its own.
  */
 export const abcSize = defineMetricRule<
   Options,
