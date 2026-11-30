@@ -285,21 +285,44 @@ export function main(args: readonly string[]): void {
     throw new Error(usage);
   }
 
-  const iteration = iterationDir.replaceAll('\\', '/');
-
-  if (command === 'blind') {
-    blind(
-      iteration,
+  runCommand(
+    command,
+    {
+      iteration: forwardSlashes(iterationDir),
       evalCase,
-      Number(judge),
-      runDirs.map((runDir) => runDir.replaceAll('\\', '/')),
-    );
-  } else if (command === 'unblind' && runDirs.length === 0) {
-    unblind(iteration, evalCase, Number(judge));
-  } else {
-    throw new Error(usage);
-  }
+      judge: Number(judge),
+    },
+    runDirs.map(forwardSlashes),
+  );
 }
+
+interface JudgeTarget {
+  readonly iteration: string;
+  readonly evalCase: string;
+  readonly judge: number;
+}
+
+function runCommand(
+  command: string | undefined,
+  target: JudgeTarget,
+  runDirs: readonly string[],
+): void {
+  if (command === 'blind') {
+    blind(target.iteration, target.evalCase, target.judge, runDirs);
+
+    return;
+  }
+
+  if (command === 'unblind' && runDirs.length === 0) {
+    unblind(target.iteration, target.evalCase, target.judge);
+
+    return;
+  }
+
+  throw new Error(usage);
+}
+
+const forwardSlashes = (path: string): string => path.replaceAll('\\', '/');
 
 // Stryker disable all: only a command-line run of this file reaches these lines, and no unit test runs it as a script
 if (import.meta.main) {

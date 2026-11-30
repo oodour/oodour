@@ -476,17 +476,19 @@ export function stats(values: readonly number[]): Stats {
 
 // The command line: the iteration folder and the skill name, with the time stamped to the second.
 export function main(args: readonly string[], now: Date): void {
-  // Stryker disable next-line StringLiteral: without an iteration argument, neither the working folder nor a folder named by any other default holds an iteration.json, so both refuse alike
-  const iteration = args[0] ?? '';
-  const skillName = args[1] ?? '';
+  const [iteration, skillName] = args;
 
-  if (!existsSync(join(iteration, 'iteration.json')) || skillName === '') {
+  if (skillName === undefined || !isIteration(iteration)) {
     throw new Error(
       'usage: eval-benchmark.ts <iteration dir with iteration.json> <skill name>',
     );
   }
 
   writeBenchmark(iteration, skillName, `${now.toISOString().slice(0, 19)}Z`);
+}
+
+function isIteration(folder: string | undefined): folder is string {
+  return folder !== undefined && existsSync(join(folder, 'iteration.json'));
 }
 
 // Stryker disable all: only a command-line run of this file reaches these lines, and no unit test runs it as a script
