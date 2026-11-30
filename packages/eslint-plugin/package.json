@@ -16,6 +16,7 @@
   "engines": {
     "node": ">=22.18"
   },
+  "main": "./dist/src/index.js",
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",
