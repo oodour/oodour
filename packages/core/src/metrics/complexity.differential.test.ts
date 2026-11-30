@@ -25,16 +25,9 @@ function corpus(): string[] {
 
 /** What ESLint's own `complexity` rule reports, the first report per node, as the rule's consumers keep it. */
 function eslintUnits(file: string, text: string): string[] {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- ESLint 10 has no other route to a core rule's module
-  const rule = builtinRules.get('complexity');
-
-  if (!rule?.meta) {
-    throw new Error("ESLint's complexity rule could not be loaded.");
-  }
-
   const units: string[] = [];
   const reported = new Set<unknown>();
-  const count = (descriptor: Rule.ReportDescriptor): void => {
+  const counting = countingRule((descriptor) => {
     const node = 'node' in descriptor ? descriptor.node : undefined;
 
     if (node?.loc && !reported.has(node)) {
@@ -43,24 +36,7 @@ function eslintUnits(file: string, text: string): string[] {
         `${String(node.loc.start.line)}:${String(node.loc.start.column)} ${String(descriptor.data?.['name'])}: ${String(descriptor.data?.['complexity'])}`,
       );
     }
-  };
-  const counting: Rule.RuleModule = {
-    meta: rule.meta,
-    create(context) {
-      // ESLint freezes the context, so an object that inherits from it shadows `report` instead.
-      const listening: unknown = Object.create(context, {
-        report: { value: count },
-      });
-
-      if (!isRuleContext(listening)) {
-        throw new Error(
-          'The listening context lost the rule context it inherits from.',
-        );
-      }
-
-      return rule.create(listening);
-    },
-  };
+  });
   const fatal = new Linter({ cwd: workspace })
     .verify(
       text,
@@ -80,6 +56,56 @@ function eslintUnits(file: string, text: string): string[] {
   return fatal
     ? [`parse error ${String(fatal.line)}:${String(fatal.column)}`]
     : units.sort(byPosition);
+}
+
+/** ESLint's own `complexity` rule, with each report it makes handed to `count` instead. */
+function countingRule(
+  count: (descriptor: Rule.ReportDescriptor) => void,
+): Rule.RuleModule {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- ESLint 10 has no other route to a core rule's module
+  const rule = builtinRules.get('complexity');
+
+  if (!rule?.meta) {
+    throw new Error("ESLint's complexity rule could not be loaded.");
+  }
+
+  return {
+    meta: rule.meta,
+    create(context) {
+      // ESLint freezes the context, so an object that inherits from it shadows `report` instead.
+      const listening: unknown = Object.create(context, {
+        report: { value: count },
+      });
+
+      if (!isRuleContext(listening)) {
+        throw new Error(
+          'The listening context lost the rule context it inherits from.',
+        );
+      }
+
+      return rule.create(listening);
+    },
+  };
+}
+
+/** Each corpus file with the units ESLint and core give it. */
+function compareCorpus(
+  files: readonly string[],
+): { file: string; eslint: string[]; core: string[] }[] {
+  return files.map((file) => {
+    const text = readFileSync(file, 'utf8');
+
+    return {
+      file: relative(workspace, file),
+      eslint: eslintUnits(file, text),
+      core: coreUnits(file, text),
+    };
+  });
+}
+
+/** The unit kinds (`Arrow`, `Method`, ...) the units name. */
+function kindsOf(units: readonly string[]): Set<string | undefined> {
+  return new Set(units.map((unit) => /^\S+ (\S+)/.exec(unit)?.[1]));
 }
 
 function coreUnits(file: string, text: string): string[] {
@@ -117,28 +143,13 @@ function byPosition(a: string, b: string): number {
 describe("complexity against ESLint's complexity rule", () => {
   it('gives every unit of the workspace the same node, name and count', () => {
     const files = corpus();
-    const compared = files.map((file) => {
-      const text = readFileSync(file, 'utf8');
-
-      return {
-        file: relative(workspace, file),
-        eslint: eslintUnits(file, text),
-        core: coreUnits(file, text),
-      };
-    });
-    const units = compared.reduce(
-      (total, { eslint }) => total + eslint.length,
-      0,
-    );
-    const kinds = new Set(
-      compared.flatMap(({ eslint }) =>
-        eslint.map((unit) => /^\S+ (\S+)/.exec(unit)?.[1]),
-      ),
-    );
+    const compared = compareCorpus(files);
+    const eslintAll = compared.flatMap(({ eslint }) => eslint);
+    const kinds = kindsOf(eslintAll);
 
     assert.ok(
-      units > 1000,
-      `ESLint reported ${String(units)} units over ${String(files.length)} files`,
+      eslintAll.length > 1000,
+      `ESLint reported ${String(eslintAll.length)} units over ${String(files.length)} files`,
     );
     assert.ok(
       kinds.has('Arrow') && kinds.has('Method') && kinds.has('Getter'),

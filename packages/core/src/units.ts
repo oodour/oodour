@@ -72,19 +72,30 @@ export function unitsAt(
     return [{ kind: 'file', node, parent }];
   }
 
-  const units: Unit[] =
-    parent?.type === AST_NODE_TYPES.PropertyDefinition && key === 'value'
-      ? [{ kind: 'field-initializer', node, parent }]
-      : [];
+  return [
+    ...fieldInitializerAt(node, { parent, key }),
+    ...classAt(node, parent),
+  ];
+}
 
-  if (
-    node.type === AST_NODE_TYPES.ClassDeclaration ||
+/** A node that is a class field's value opens the field initializer. */
+function fieldInitializerAt(
+  node: TSESTree.Node,
+  { parent, key }: Position,
+): Unit[] {
+  return parent?.type === AST_NODE_TYPES.PropertyDefinition && key === 'value'
+    ? [{ kind: 'field-initializer', node, parent }]
+    : [];
+}
+
+function classAt(
+  node: TSESTree.Node,
+  parent: TSESTree.Node | undefined,
+): Unit[] {
+  return node.type === AST_NODE_TYPES.ClassDeclaration ||
     node.type === AST_NODE_TYPES.ClassExpression
-  ) {
-    units.push({ kind: 'class', node, parent });
-  }
-
-  return units;
+    ? [{ kind: 'class', node, parent }]
+    : [];
 }
 
 function isFunction(node: TSESTree.Node): node is FunctionNode {
@@ -139,6 +150,7 @@ type Member =
   | TSESTree.PropertyDefinition;
 
 function memberOf(parent: TSESTree.Node | undefined): Member | undefined {
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a narrowing over AST_NODE_TYPES where every other parent type is no member; listing them all would bury the three that are
   switch (parent?.type) {
     case AST_NODE_TYPES.MethodDefinition:
     case AST_NODE_TYPES.Property:
@@ -158,76 +170,86 @@ function functionNameWithKind(
   parent: TSESTree.Node | undefined,
 ): string {
   const member = memberOf(parent);
-  const words: string[] = [];
-
-  if (member !== undefined && member.type !== AST_NODE_TYPES.Property) {
-    if (member.static) {
-      words.push('static');
-    }
-
-    if (
-      !member.computed &&
-      member.key.type === AST_NODE_TYPES.PrivateIdentifier
-    ) {
-      words.push('private');
-    }
-  }
-
-  if (node.async) {
-    words.push('async');
-  }
-
-  if (node.generator) {
-    words.push('generator');
-  }
+  const words = [...memberModifiers(member), ...functionModifiers(node)];
 
   if (member === undefined) {
-    if (node.type === AST_NODE_TYPES.ArrowFunctionExpression) {
-      words.push('arrow');
-    }
-
-    words.push('function');
-
-    if (node.id) {
-      words.push(`'${node.id.name}'`);
-    }
-
-    return words.join(' ');
+    return [...words, ...plainFunctionWords(node)].join(' ');
   }
 
-  if (member.type === AST_NODE_TYPES.PropertyDefinition) {
-    words.push('method');
-  } else if (member.kind === 'constructor') {
+  if (
+    member.type === AST_NODE_TYPES.MethodDefinition &&
+    member.kind === 'constructor'
+  ) {
     return 'constructor';
-  } else {
-    words.push(
-      member.kind === 'get'
-        ? 'getter'
-        : member.kind === 'set'
-          ? 'setter'
-          : 'method',
-    );
   }
 
+  return [...words, memberKind(member), ...memberNameWords(member, node)].join(
+    ' ',
+  );
+}
+
+/** `static` and `private` for a class member; an object's property has neither. */
+function memberModifiers(member: Member | undefined): string[] {
+  if (member === undefined || member.type === AST_NODE_TYPES.Property) {
+    return [];
+  }
+
+  return [
+    ...(member.static ? ['static'] : []),
+    ...(isPrivate(member) ? ['private'] : []),
+  ];
+}
+
+function functionModifiers(node: FunctionNode): string[] {
+  return [
+    ...(node.async ? ['async'] : []),
+    ...(node.generator ? ['generator'] : []),
+  ];
+}
+
+/** `arrow function` or `function`, with the function's own name. */
+function plainFunctionWords(node: FunctionNode): string[] {
+  return [
+    ...(node.type === AST_NODE_TYPES.ArrowFunctionExpression ? ['arrow'] : []),
+    'function',
+    ...(node.id ? [`'${node.id.name}'`] : []),
+  ];
+}
+
+function memberKind(member: Member): string {
+  if (member.type === AST_NODE_TYPES.PropertyDefinition) {
+    return 'method';
+  }
+
+  if (member.kind === 'get') {
+    return 'getter';
+  }
+
+  return member.kind === 'set' ? 'setter' : 'method';
+}
+
+/** The member's `#name`, its static name, or else the function's own name. */
+function memberNameWords(member: Member, node: FunctionNode): string[] {
   if (
     !member.computed &&
     member.key.type === AST_NODE_TYPES.PrivateIdentifier
   ) {
-    words.push(`#${member.key.name}`);
-  } else {
-    const name = staticPropertyName(member);
-
-    if (name !== undefined) {
-      words.push(`'${name}'`);
-    } else if (node.id) {
-      words.push(`'${node.id.name}'`);
-    }
+    return [`#${member.key.name}`];
   }
 
-  return words.join(' ');
+  const name = staticPropertyName(member) ?? node.id?.name;
+
+  return name === undefined ? [] : [`'${name}'`];
+}
+
+function isPrivate(member: Member): boolean {
+  return (
+    !member.computed && member.key.type === AST_NODE_TYPES.PrivateIdentifier
+  );
 }
 
 function staticPropertyName({ key, computed }: Member): string | undefined {
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a member key can be any expression; every kind but these three has no static name, and listing them all would bury the three
   switch (key.type) {
     case AST_NODE_TYPES.Identifier: {
       return computed ? undefined : key.name;

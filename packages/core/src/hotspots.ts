@@ -59,7 +59,31 @@ export function rankHotSpots(
   files: readonly FileMeasures[],
   limit: number,
 ): Ranked {
-  const thresholds = {
+  const thresholds = thresholdsOf(files);
+  const ranked = files
+    .map((measured) => ({
+      ...measured,
+      quadrant: quadrantOf(measured, thresholds),
+    }))
+    .sort((a, b) => b.commits - a.commits || complexityOf(b) - complexityOf(a));
+  const auditFirst = auditFirstQuadrants.flatMap((quadrant) =>
+    ranked.filter((row) => row.quadrant === quadrant),
+  );
+  const rest = ranked.filter(
+    (row) => !auditFirstQuadrants.includes(row.quadrant),
+  );
+
+  return {
+    thresholds,
+    rows: [
+      ...auditFirst,
+      ...rest.slice(0, Math.max(0, limit - auditFirst.length)),
+    ],
+  };
+}
+
+function thresholdsOf(files: readonly FileMeasures[]): Thresholds {
+  return {
     commits: Math.max(
       hotSpotPolicy.leastCommits,
       percentileOf(
@@ -77,43 +101,29 @@ export function rankHotSpots(
       Math.ceil(files.length / hotSpotPolicy.dependentsShare),
     ),
   };
-  const complexityOf = (measured: FileMeasures): number =>
-    // Stryker disable next-line LzJsNumericLiteral: a function's complexity is 1 at least, so any value below 1 ranks a file with no function after the others
-    measured.largest?.complexity ?? 0;
-  const quadrantOf = (measured: FileMeasures): Quadrant => {
-    const often = measured.commits >= thresholds.commits;
-    const complex = complexityOf(measured) >= thresholds.complexity;
+}
 
-    if (often && complex) {
-      return 'changed and complex';
-    }
+function complexityOf(measured: FileMeasures): number {
+  // Stryker disable next-line LzJsNumericLiteral: a function's complexity is 1 at least, so any value below 1 ranks a file with no function after the others
+  return measured.largest?.complexity ?? 0;
+}
 
-    if (
-      measured.dependents.production >= thresholds.dependents &&
-      (often || measured.exportsConcreteClass)
-    ) {
-      return 'depended on';
-    }
+function quadrantOf(measured: FileMeasures, thresholds: Thresholds): Quadrant {
+  const often = measured.commits >= thresholds.commits;
+  const complex = complexityOf(measured) >= thresholds.complexity;
 
-    return complex ? 'complex, seldom changed' : 'simple';
-  };
-  const ranked = files
-    .map((measured) => ({ ...measured, quadrant: quadrantOf(measured) }))
-    .sort((a, b) => b.commits - a.commits || complexityOf(b) - complexityOf(a));
-  const auditFirst = auditFirstQuadrants.flatMap((quadrant) =>
-    ranked.filter((row) => row.quadrant === quadrant),
-  );
-  const rest = ranked.filter(
-    (row) => !auditFirstQuadrants.includes(row.quadrant),
-  );
+  if (often && complex) {
+    return 'changed and complex';
+  }
 
-  return {
-    thresholds,
-    rows: [
-      ...auditFirst,
-      ...rest.slice(0, Math.max(0, limit - auditFirst.length)),
-    ],
-  };
+  if (
+    measured.dependents.production >= thresholds.dependents &&
+    (often || measured.exportsConcreteClass)
+  ) {
+    return 'depended on';
+  }
+
+  return complex ? 'complex, seldom changed' : 'simple';
 }
 
 function percentileOf(values: readonly number[]): number {

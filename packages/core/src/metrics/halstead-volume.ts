@@ -91,21 +91,13 @@ function isTypeOnly(node: TSESTree.Node, { parent, key }: Position): boolean {
 // Stryker restore ConditionalExpression
 function countsOf(
   range: Range,
-  { functions, types }: Skipped,
-  { ast, file }: Source,
+  skipped: Skipped,
+  source: Source,
 ): HalsteadCounts {
-  if (ast.tokens === undefined) {
-    throw new Error(
-      `halstead-volume needs the tokens of ${file}, which its parse left out.`,
-    );
-  }
-
-  const skip = [
-    ...within(functions, range).filter((nested) => nested.range !== range),
-    ...within(types, range),
-  ];
+  const tokens = tokensOf(source);
+  const skip = skippedWithin(range, skipped);
   // A token's type keeps an operand apart from an operator of the same text, such as a property named delete.
-  const used = within(ast.tokens, range)
+  const used = within(tokens, range)
     .filter(
       ({ range: [start, end] }) =>
         !skip.some(({ range: [from, to] }) => start >= from && end <= to),
@@ -116,6 +108,24 @@ function countsOf(
   const vocabulary = new Set(used).size;
 
   return { length, vocabulary, volume: length * Math.log2(vocabulary) };
+}
+
+function tokensOf({ ast, file }: Source): NonNullable<Source['ast']['tokens']> {
+  if (ast.tokens === undefined) {
+    throw new Error(
+      `halstead-volume needs the tokens of ${file}, which its parse left out.`,
+    );
+  }
+
+  return ast.tokens;
+}
+
+/** The nested functions and type-only nodes inside `range`, whose tokens are not counted. */
+function skippedWithin(range: Range, { functions, types }: Skipped): Ranged[] {
+  return [
+    ...within(functions, range).filter((nested) => nested.range !== range),
+    ...within(types, range),
+  ];
 }
 
 /**

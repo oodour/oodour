@@ -82,12 +82,8 @@ export const flagArgument = defineMetric({
   },
 });
 
-function checkParameters(
-  fn: FunctionNode,
-  { returns, proven, unproven }: State,
-  source: Source,
-): void {
-  const ownReturns = returns.pop() ?? [];
+function checkParameters(fn: FunctionNode, state: State, source: Source): void {
+  const ownReturns = state.returns.pop() ?? [];
 
   if (isCallbackArgument(fn) || isFactory(ownReturns)) {
     return;
@@ -96,28 +92,43 @@ function checkParameters(
   const declared = scopesOf(source).getDeclaredVariables(fn);
 
   fn.params.forEach((param, index) => {
-    const binding = param.type === T.AssignmentPattern ? param.left : param;
-    const variable = declared.find(({ identifiers }) =>
-      identifiers.some((identifier) => identifier === binding),
-    );
+    const binding = branchedOnBinding(fn, param, declared);
 
-    if (
-      binding.type !== T.Identifier ||
-      variable === undefined ||
-      !isBranchedOn(variable) ||
-      isAsserted(fn, binding.name)
-    ) {
+    if (binding === undefined) {
       return;
     }
 
     const candidate = { param, fn, name: binding.name, index };
 
     if (isFlagTyped(param) || hasFlagType(binding, source)) {
-      proven.push(candidate);
+      state.proven.push(candidate);
     } else {
-      unproven.push(candidate);
+      state.unproven.push(candidate);
     }
   });
+}
+
+/** The parameter's name, when it is a plain name the body branches on and no assertion checks. */
+function branchedOnBinding(
+  fn: FunctionNode,
+  param: TSESTree.Parameter,
+  declared: readonly Variable[],
+): TSESTree.Identifier | undefined {
+  const binding = param.type === T.AssignmentPattern ? param.left : param;
+  const variable = declared.find(({ identifiers }) =>
+    identifiers.some((identifier) => identifier === binding),
+  );
+
+  if (
+    binding.type !== T.Identifier ||
+    variable === undefined ||
+    !isBranchedOn(variable) ||
+    isAsserted(fn, binding.name)
+  ) {
+    return undefined;
+  }
+
+  return binding;
 }
 
 const isFunction = (node: TSESTree.Node): node is FunctionNode =>
@@ -265,6 +276,7 @@ const equalityOperators = new Set(['===', '!==', '==', '!=']);
 function isTest(node: TSESTree.Node): boolean {
   const { parent } = node;
 
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a predicate over AST_NODE_TYPES: every other parent type is no test, and listing them all would bury the few that are
   switch (parent?.type) {
     case T.ConditionalExpression:
     case T.DoWhileStatement:

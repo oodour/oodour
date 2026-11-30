@@ -76,6 +76,7 @@ function augmentedModules(
 }
 
 function specifiersNamedBy(node: TSESTree.Node): string[] {
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a lookup over AST_NODE_TYPES where every other node type names no module; listing them all would bury the few that do
   switch (node.type) {
     case AST_NODE_TYPES.ImportDeclaration:
     case AST_NODE_TYPES.ExportAllDeclaration:
@@ -93,20 +94,25 @@ function specifiersNamedBy(node: TSESTree.Node): string[] {
     }
 
     case AST_NODE_TYPES.CallExpression: {
-      const [argument] = node.arguments;
-
-      return node.callee.type === AST_NODE_TYPES.Identifier &&
-        node.callee.name === 'require' &&
-        node.arguments.length === 1 &&
-        argument !== undefined
-        ? stringOf(argument)
-        : [];
+      return requiredSpecifier(node);
     }
 
     default: {
       return [];
     }
   }
+}
+
+/** The module a `require('…')` call names. */
+function requiredSpecifier(call: TSESTree.CallExpression): string[] {
+  const [argument] = call.arguments;
+
+  return call.callee.type === AST_NODE_TYPES.Identifier &&
+    call.callee.name === 'require' &&
+    call.arguments.length === 1 &&
+    argument !== undefined
+    ? stringOf(argument)
+    : [];
 }
 
 /** The class a statement declares, also behind `export` or `export default`. */
@@ -151,6 +157,7 @@ function classNamesByExportName(
   const exportedWhereDeclared = concrete.flatMap(({ statement, declared }) => {
     const name = declared.id?.name ?? 'default';
 
+    // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- the statement declares a class, so only a plain ClassDeclaration reaches the default; the type does not narrow, and listing every statement type would hide that
     switch (statement.type) {
       case AST_NODE_TYPES.ExportDefaultDeclaration: {
         return [['default', name] as const];
@@ -244,7 +251,7 @@ function importedNamesOf(
         ];
       }
 
-      default: {
+      case AST_NODE_TYPES.ImportNamespaceSpecifier: {
         return [];
       }
     }

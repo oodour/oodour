@@ -37,62 +37,13 @@ export function linkModules(
   shapes: ReadonlyMap<string, ModuleShape>,
   resolve: ResolveImport,
 ): ReadonlyMap<string, ModuleFacts> {
-  const linked = new Map(
-    [...shapes].map(([file, shape]) => [
-      file,
-      {
-        shape,
-        reexports: shape.reexports.flatMap(
-          ({ specifier, originalNameByExportName }) =>
-            present(resolve(specifier, file)).map((from) => ({
-              from,
-              originalNameByExportName,
-            })),
-        ),
-      },
-    ]),
-  );
-
-  // Each file and name is looked at once per search, so files that re-export each other cost no more than a chain.
-  const classExported = (file: string, name: string): string | undefined => {
-    const seen = new Set<string>();
-    const search = (at: string, wanted: string): string | undefined => {
-      const facts = linked.get(at);
-      const key = `${at}\n${wanted}`;
-
-      if (facts === undefined || seen.has(key)) {
-        return undefined;
-      }
-
-      seen.add(key);
-
-      const own = facts.shape.classNameByExportName.get(wanted);
-
-      if (own !== undefined) {
-        return own;
-      }
-
-      for (const { from, originalNameByExportName } of facts.reexports) {
-        const original = passedOnAs(originalNameByExportName, wanted);
-        const found =
-          original === undefined ? undefined : search(from, original);
-
-        if (found !== undefined) {
-          return found;
-        }
-      }
-
-      return undefined;
-    };
-
-    return search(file, name);
-  };
+  const linked = linkReexports(shapes, resolve);
 
   return new Map(
     [...shapes].map(([file, shape]) => {
       const imported = shape.importedNames.flatMap(({ specifier, name }) =>
         present(resolve(specifier, file)).flatMap((from) =>
-          present(classExported(from, name)),
+          present(classExported(linked, from, name)),
         ),
       );
 
@@ -111,6 +62,82 @@ export function linkModules(
       ];
     }),
   );
+}
+
+/** A shape with the files its re-exports resolve to. */
+interface Linked {
+  readonly shape: ModuleShape;
+  readonly reexports: readonly {
+    readonly from: string;
+    readonly originalNameByExportName: ModuleShape['reexports'][number]['originalNameByExportName'];
+  }[];
+}
+
+function linkReexports(
+  shapes: ReadonlyMap<string, ModuleShape>,
+  resolve: ResolveImport,
+): ReadonlyMap<string, Linked> {
+  return new Map(
+    [...shapes].map(([file, shape]) => [
+      file,
+      {
+        shape,
+        reexports: shape.reexports.flatMap(
+          ({ specifier, originalNameByExportName }) =>
+            present(resolve(specifier, file)).map((from) => ({
+              from,
+              originalNameByExportName,
+            })),
+        ),
+      },
+    ]),
+  );
+}
+
+/**
+ * The concrete class `file` exports as `name`, through any re-exports. Each file and name is looked at once per
+ * search, so files that re-export each other cost no more than a chain.
+ */
+function classExported(
+  linked: ReadonlyMap<string, Linked>,
+  file: string,
+  name: string,
+): string | undefined {
+  const seen = new Set<string>();
+  const search = (at: string, wanted: string): string | undefined => {
+    const facts = linked.get(at);
+    const key = `${at}\n${wanted}`;
+
+    if (facts === undefined || seen.has(key)) {
+      return undefined;
+    }
+
+    seen.add(key);
+
+    return (
+      facts.shape.classNameByExportName.get(wanted) ??
+      searchReexports(facts, wanted, search)
+    );
+  };
+
+  return search(file, name);
+}
+
+function searchReexports(
+  { reexports }: Linked,
+  wanted: string,
+  search: (at: string, wanted: string) => string | undefined,
+): string | undefined {
+  for (const { from, originalNameByExportName } of reexports) {
+    const original = passedOnAs(originalNameByExportName, wanted);
+    const found = original === undefined ? undefined : search(from, original);
+
+    if (found !== undefined) {
+      return found;
+    }
+  }
+
+  return undefined;
 }
 
 /** Who imports each file, counting an import of a file that only re-exports as an import of what it re-exports. */

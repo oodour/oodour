@@ -48,15 +48,10 @@ export const privateAccess = defineMetric({
 });
 
 function nonPublicName(
-  { object, property, computed }: TSESTree.MemberExpression,
+  node: TSESTree.MemberExpression,
   source: Source,
 ): string | undefined {
-  const name =
-    !computed && property.type === T.Identifier
-      ? property.name
-      : property.type === T.Literal && typeof property.value === 'string'
-        ? property.value
-        : undefined;
+  const name = staticName(node);
 
   if (!isTyped(source) || name === undefined) {
     return undefined;
@@ -65,12 +60,8 @@ function nonPublicName(
   const { types } = source;
   const checker = types.program.getTypeChecker();
   const type = checker.getNonNullableType(
-    checker.getTypeAtLocation(types.esTreeNodeToTSNodeMap.get(object)),
+    checker.getTypeAtLocation(types.esTreeNodeToTSNodeMap.get(node.object)),
   );
-  const isNonPublic = (declaration: ts.Declaration): boolean =>
-    (ts.getCombinedModifierFlags(declaration) &
-      (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !==
-    0;
 
   return (type.isUnion() ? type.types : [type]).some(
     (member) =>
@@ -78,6 +69,28 @@ function nonPublicName(
   )
     ? name
     : undefined;
+}
+
+/** The property name the access spells out: `a.name` or `a['name']`. */
+function staticName({
+  property,
+  computed,
+}: TSESTree.MemberExpression): string | undefined {
+  if (!computed && property.type === T.Identifier) {
+    return property.name;
+  }
+
+  return property.type === T.Literal && typeof property.value === 'string'
+    ? property.value
+    : undefined;
+}
+
+function isNonPublic(declaration: ts.Declaration): boolean {
+  return (
+    (ts.getCombinedModifierFlags(declaration) &
+      (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !==
+    0
+  );
 }
 
 function underscoreName({

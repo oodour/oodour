@@ -104,30 +104,35 @@ function callWeight({
   callee,
 }: TSESTree.CallExpression | TSESTree.NewExpression): number {
   if (callee.type === T.Identifier) {
-    if (callee.name === 'eval' || callee.name === 'Function') {
-      return 5;
-    }
-
-    return callee.name === 'Proxy' ? 2 : 1;
+    return functionCallWeight(callee.name);
   }
 
-  if (callee.type !== T.MemberExpression) {
-    return 1;
+  return callee.type === T.MemberExpression ? methodCallWeight(callee) : 1;
+}
+
+function functionCallWeight(name: string): number {
+  if (name === 'eval' || name === 'Function') {
+    return 5;
   }
 
+  return name === 'Proxy' ? 2 : 1;
+}
+
+function methodCallWeight(callee: TSESTree.MemberExpression): number {
   const name = callee.computed ? undefined : callee.property.name;
-  const owner =
-    callee.object.type === T.Identifier ? callee.object.name : undefined;
 
   if (name === undefined || sends.has(name)) {
     return 3;
   }
 
-  return name === 'reduce' ||
-    owner === 'Reflect' ||
-    (owner === 'Object' && reflection.has(name))
-    ? 2
-    : 1;
+  return name === 'reduce' || isReflection(callee.object, name) ? 2 : 1;
+}
+
+/** A call on `Reflect`, or one of `Object`'s methods that define properties or set a prototype. */
+function isReflection(object: TSESTree.Expression, name: string): boolean {
+  const owner = object.type === T.Identifier ? object.name : undefined;
+
+  return owner === 'Reflect' || (owner === 'Object' && reflection.has(name));
 }
 
 /** A number literal other than 0 and -1, outside a `const` initializer. */
@@ -185,16 +190,31 @@ function eventOf(node: TSESTree.Node): Event {
     return { parts: [] };
   }
 
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a dispatch over AST_NODE_TYPES whose default hands every other node type to branchEvent; listing them all would bury the few scored here
   switch (node.type) {
     case T.CallExpression:
     case T.NewExpression: {
       return callEvent(node);
     }
     case T.BlockStatement: {
-      const deeper = node.body.length > 1 && !isFunction(node.parent) ? 0.1 : 0;
-
-      return { parts: node.body.map((statement): Part => [statement, deeper]) };
+      return blockEvent(node);
     }
+    case T.AssignmentExpression: {
+      return assignmentEvent(node);
+    }
+    case T.BinaryExpression: {
+      return binaryEvent(node);
+    }
+    default: {
+      return leafEvent(node);
+    }
+  }
+}
+
+/** A declaration or an update assigns, and a magic number costs a little; any other node may be a branch. */
+function leafEvent(node: TSESTree.Node): Event {
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a dispatch over AST_NODE_TYPES whose default hands every other node type to branchEvent; listing them all would bury the few scored here
+  switch (node.type) {
     case T.VariableDeclarator: {
       return { a: node.init === null ? 0 : 1 };
     }
@@ -204,33 +224,43 @@ function eventOf(node: TSESTree.Node): Event {
     case T.Literal: {
       return { c: isMagicNumber(node) ? 0.25 : 0 };
     }
-    case T.AssignmentExpression: {
-      if (node.operator !== '=' && !logicalAssignment.has(node.operator)) {
-        return {
-          a: 1,
-          c: 1,
-          parts: [
-            [node.left, 0],
-            [node.right, 0.2],
-          ],
-        };
-      }
-
-      return { a: 1, b: logicalAssignment.has(node.operator) ? 1 : 0 };
-    }
-    case T.BinaryExpression: {
-      return {
-        c: 1,
-        parts: [
-          [node.left, 0.2],
-          [node.right, 0.2],
-        ],
-      };
-    }
     default: {
       return branchEvent(node);
     }
   }
+}
+
+/** A block of two or more statements, other than a function's body, puts them one step deeper. */
+function blockEvent(node: TSESTree.BlockStatement): Event {
+  const deeper = node.body.length > 1 && !isFunction(node.parent) ? 0.1 : 0;
+
+  return { parts: node.body.map((statement): Part => [statement, deeper]) };
+}
+
+/** A compound assignment other than a logical one is also an operation; a logical one branches. */
+function assignmentEvent(node: TSESTree.AssignmentExpression): Event {
+  if (node.operator !== '=' && !logicalAssignment.has(node.operator)) {
+    return {
+      a: 1,
+      c: 1,
+      parts: [
+        [node.left, 0],
+        [node.right, 0.2],
+      ],
+    };
+  }
+
+  return { a: 1, b: logicalAssignment.has(node.operator) ? 1 : 0 };
+}
+
+function binaryEvent(node: TSESTree.BinaryExpression): Event {
+  return {
+    c: 1,
+    parts: [
+      [node.left, 0.2],
+      [node.right, 0.2],
+    ],
+  };
 }
 
 const branch = (
@@ -246,6 +276,7 @@ const branch = (
 
 /** A branch counts B 1 and puts its bodies one step deeper; Flog's `else` of a `case` stays at the case's depth. */
 function branchEvent(node: TSESTree.Node): Event {
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a dispatch over AST_NODE_TYPES whose default hands every other node type to loopEvent; listing them all would bury the branches scored here
   switch (node.type) {
     case T.IfStatement:
     case T.ConditionalExpression: {
@@ -260,6 +291,16 @@ function branchEvent(node: TSESTree.Node): Event {
     case T.SwitchCase: {
       return node.test === null ? {} : branch([node.test], node.consequent);
     }
+    default: {
+      return loopEvent(node);
+    }
+  }
+}
+
+/** A loop, or a `catch`, counts B 1 and puts its body one step deeper. */
+function loopEvent(node: TSESTree.Node): Event {
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a dispatch over AST_NODE_TYPES where every other node type is no event; listing them all would bury the loops scored here
+  switch (node.type) {
     case T.WhileStatement:
     case T.DoWhileStatement: {
       return branch([], [node.test, node.body]);

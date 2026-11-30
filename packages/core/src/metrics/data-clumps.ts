@@ -131,61 +131,82 @@ function parameterNames(fn: TSESTree.FunctionLike): readonly string[] {
  * reported the same function more than once.
  */
 function largestClumps(functions: readonly ClumpHolder[]): DataClump[] {
-  // Functions with the same names are compared once, and a name leads to the lists that hold it, so only lists that
-  // share a name meet.
-  const lists = [
-    ...Map.groupBy(
-      functions.map((fn) => ({ fn, names: [...new Set(fn.names)].toSorted() })),
-      ({ names }) => names.join(','),
-    ).values(),
-  ].map((holders) => ({ names: new Set(holders[0]?.names), holders }));
-  const listsHolding = new Map<string, number[]>();
-
-  lists.forEach(({ names }, index) => {
-    names.forEach((name) => {
-      append(listsHolding, name, index);
-    });
-  });
-
-  const sharedWith = (names: Iterable<string>): Map<number, string[]> => {
-    const shared = new Map<number, string[]>();
-
-    for (const name of names) {
-      // Stryker disable next-line ArrayDeclaration: every name searched comes from a list, so the map always holds it
-      for (const index of listsHolding.get(name) ?? []) {
-        append(shared, index, name);
-      }
-    }
-
-    return shared;
-  };
-  const pairs = new Map<string, string[]>();
-  const candidates = new Map<string, string[]>();
-  const collect = (into: Map<string, string[]>, names: string[]) => {
-    if (names.length >= 2) {
-      into.set(names.join(', '), names);
-    }
-  };
-
-  lists.forEach(({ names, holders }, first) => {
-    sharedWith(names).forEach((shared, second) => {
-      // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator,LzJsNumericLiteral: it only skips pairs met from both sides, which give the same names; it changes no report, and on 3,000 random functions it measured about a fifth less time
-      if (second > first || (second === first && holders.length >= 2)) {
-        collect(pairs, shared);
-      }
-    });
-  });
+  const index = new NameLists(functions);
   // Each pair meets its own two lists among the thirds, so the pair itself is collected there.
-  pairs.forEach((pair) => {
-    sharedWith(pair).forEach((shared) => {
-      collect(candidates, shared);
-    });
-  });
+  const candidates = index.sharedWithEach(index.pairs().values());
+  const clumps = [...candidates.values()].flatMap((names) =>
+    index.clumpOf(names),
+  );
 
-  const clumps = [...candidates.values()].flatMap((names): DataClump[] => {
+  return withoutContained(clumps);
+}
+
+/** A function's parameter names, without repeats and sorted, with the function. */
+interface Holding {
+  readonly fn: ClumpHolder;
+  readonly names: readonly string[];
+}
+
+/** The functions grouped into lists by the names they take, and for each name the lists that hold it. */
+class NameLists {
+  readonly #lists: readonly {
+    readonly names: ReadonlySet<string>;
+    readonly holders: readonly Holding[];
+  }[];
+  readonly #listsHolding = new Map<string, number[]>();
+
+  constructor(functions: readonly ClumpHolder[]) {
+    // Functions with the same names are compared once, and a name leads to the lists that hold it, so only lists that
+    // share a name meet.
+    this.#lists = [
+      ...Map.groupBy(
+        functions.map(
+          (fn): Holding => ({ fn, names: [...new Set(fn.names)].toSorted() }),
+        ),
+        ({ names }) => names.join(','),
+      ).values(),
+    ].map((holders) => ({ names: new Set(holders[0]?.names), holders }));
+    this.#lists.forEach(({ names }, index) => {
+      names.forEach((name) => {
+        append(this.#listsHolding, name, index);
+      });
+    });
+  }
+
+  /** The names each pair of lists shares, two or more, by their joined names. */
+  pairs(): Map<string, string[]> {
+    const pairs = new Map<string, string[]>();
+
+    this.#lists.forEach(({ names, holders }, first) => {
+      this.#sharedWith(names).forEach((shared, second) => {
+        // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator,LzJsNumericLiteral: it only skips pairs met from both sides, which give the same names; it changes no report, and on 3,000 random functions it measured about a fifth less time
+        if (second > first || (second === first && holders.length >= 2)) {
+          collect(pairs, shared);
+        }
+      });
+    });
+
+    return pairs;
+  }
+
+  /** The names each of the groups shares with each list, two or more, by their joined names. */
+  sharedWithEach(groups: Iterable<string[]>): Map<string, string[]> {
+    const candidates = new Map<string, string[]>();
+
+    for (const group of groups) {
+      this.#sharedWith(group).forEach((shared) => {
+        collect(candidates, shared);
+      });
+    }
+
+    return candidates;
+  }
+
+  /** The clump of the names, when three or more functions take them all. */
+  clumpOf(names: readonly string[]): DataClump[] {
     // Stryker disable next-line StringLiteral,LzJsNumericLiteral: a candidate has two or more names, and the lists holding any one of them include every list the filter below keeps
-    const holders = (listsHolding.get(names[0] ?? '') ?? [])
-      .flatMap((index) => lists[index] ?? [])
+    const holders = (this.#listsHolding.get(names[0] ?? '') ?? [])
+      .flatMap((index) => this.#lists[index] ?? [])
       .filter((list) => names.every((name) => list.names.has(name)))
       .flatMap((list) => list.holders.map(({ fn }) => fn));
     const [first, ...others] = holders;
@@ -193,7 +214,30 @@ function largestClumps(functions: readonly ClumpHolder[]): DataClump[] {
     return first && holders.length >= 3
       ? [{ names, holders: [first, ...others] }]
       : [];
-  });
+  }
+
+  #sharedWith(names: Iterable<string>): Map<number, string[]> {
+    const shared = new Map<number, string[]>();
+
+    for (const name of names) {
+      // Stryker disable next-line ArrayDeclaration: every name searched comes from a list, so the map always holds it
+      for (const index of this.#listsHolding.get(name) ?? []) {
+        append(shared, index, name);
+      }
+    }
+
+    return shared;
+  }
+}
+
+function collect(into: Map<string, string[]>, names: string[]): void {
+  if (names.length >= 2) {
+    into.set(names.join(', '), names);
+  }
+}
+
+/** The clumps that no larger clump holds. */
+function withoutContained(clumps: readonly DataClump[]): DataClump[] {
   // A larger clump that holds a clump holds its first name too.
   const clumpsHolding = Map.groupBy(
     clumps.flatMap(({ names }) => {

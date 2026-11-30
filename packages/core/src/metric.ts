@@ -251,16 +251,7 @@ function walk(
     run.enter(node, at);
   }
 
-  // Stryker disable next-line ArrayDeclaration: a key no node has yields no children, so a seeded fallback walks nothing
-  for (const key of visitorKeys[node.type] ?? []) {
-    const child: unknown = Reflect.get(node, key);
-
-    for (const item of Array.isArray(child) ? child : [child]) {
-      if (isNode(item)) {
-        walk(item, { parent: node, key }, runs);
-      }
-    }
-  }
+  walkChildren(node, runs);
 
   for (const run of runs) {
     run.leave(node, at);
@@ -269,6 +260,22 @@ function walk(
   for (const unit of units.toReversed()) {
     for (const run of runs) {
       run.close(unit);
+    }
+  }
+}
+
+function walkChildren(
+  node: TSESTree.Node,
+  runs: readonly Run<unknown, UnitKind>[],
+): void {
+  // Stryker disable next-line ArrayDeclaration: a key no node has yields no children, so a seeded fallback walks nothing
+  for (const key of visitorKeys[node.type] ?? []) {
+    const child: unknown = Reflect.get(node, key);
+
+    for (const item of Array.isArray(child) ? child : [child]) {
+      if (isNode(item)) {
+        walk(item, { parent: node, key }, runs);
+      }
     }
   }
 }

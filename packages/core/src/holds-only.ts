@@ -26,14 +26,28 @@ export function holdsOnly(
   variable: Pick<Variable, 'defs' | 'references'>,
   test: (value: HeldValue) => boolean,
 ): boolean {
+  const declared = declaredValues(variable.defs);
+  const assigned = assignedValues(variable.references);
+
+  if (declared === undefined || assigned === undefined) {
+    return false;
+  }
+
+  const values = [...declared, ...assigned];
+
+  return values.length > 0 && values.every(test);
+}
+
+/** The values the declarations give, or `undefined` when one of them gives a value the source does not show. */
+function declaredValues(defs: Variable['defs']): HeldValue[] | undefined {
   const values: HeldValue[] = [];
 
-  for (const { node } of variable.defs) {
+  for (const { node } of defs) {
     if (
       node.type !== AST_NODE_TYPES.VariableDeclarator ||
       isLoopVariable(node)
     ) {
-      return false;
+      return undefined;
     }
 
     if (node.init) {
@@ -44,7 +58,16 @@ export function holdsOnly(
     }
   }
 
-  for (const reference of variable.references) {
+  return values;
+}
+
+/** The values the writes after the declaration give, or `undefined` when one is written any way other than assigned. */
+function assignedValues(
+  references: Variable['references'],
+): HeldValue[] | undefined {
+  const values: HeldValue[] = [];
+
+  for (const reference of references) {
     if (reference.isWrite() && reference.init !== true) {
       const { parent } = reference.identifier;
 
@@ -52,14 +75,14 @@ export function holdsOnly(
         parent.type !== AST_NODE_TYPES.AssignmentExpression ||
         !givesItsValue(parent.operator)
       ) {
-        return false;
+        return undefined;
       }
 
       values.push({ expressions: sameValue(parent.right), part: false });
     }
   }
 
-  return values.length > 0 && values.every(test);
+  return values;
 }
 
 function isLoopVariable({ parent }: TSESTree.VariableDeclarator): boolean {

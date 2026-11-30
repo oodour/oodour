@@ -36,6 +36,7 @@ export const abcSize = defineMetric({
   needs: 'syntax',
   units: ['function'],
   open: () => ({ assignments: 0, sends: 0, conditions: 0 }),
+  // eslint-disable-next-line @oodour/max-params -- `counts` is the mutable tally this hook adds to, not an options object; the three parameters are fixed by defineMetric for every metric
   enter: (node, counts, at) => {
     counts.assignments += isAssignment(node) ? 1 : 0;
     counts.sends +=
@@ -49,6 +50,7 @@ export const abcSize = defineMetric({
 });
 
 function isAssignment(node: TSESTree.Node): boolean {
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a predicate over AST_NODE_TYPES: listing the ~170 node types that are not assignments would bury the three that are
   switch (node.type) {
     case AST_NODE_TYPES.VariableDeclarator: {
       return node.init !== null;
@@ -65,23 +67,38 @@ function isAssignment(node: TSESTree.Node): boolean {
   }
 }
 
-function conditionsOf(node: TSESTree.Node, { parent, key }: Position): number {
+function conditionsOf(node: TSESTree.Node, at: Position): number {
   const comparison = isComparison(node);
-  const fromPosition =
-    (key === 'test' &&
+
+  return (
+    (comparison ? 1 : 0) +
+    (isUncomparedTest(comparison, at) ? 1 : 0) +
+    (isElse(node, at) ? 1 : 0) +
+    conditionsOfType(node)
+  );
+}
+
+/** A test of an `if`, `?:` or loop that is not itself a comparison, which counts as one. */
+function isUncomparedTest(
+  comparison: boolean,
+  { parent, key }: Position,
+): boolean {
+  return (
+    key === 'test' &&
     parent !== undefined &&
     tested.has(parent.type) &&
     !comparison
-      ? 1
-      : 0) +
-    (key === 'alternate' &&
+  );
+}
+
+/** The `else` of an `if` or `?:`; an `else if` counts as the `if` it is. */
+function isElse(node: TSESTree.Node, { parent, key }: Position): boolean {
+  return (
+    key === 'alternate' &&
     parent !== undefined &&
     branching.has(parent.type) &&
     node.type !== AST_NODE_TYPES.IfStatement
-      ? 1
-      : 0);
-
-  return (comparison ? 1 : 0) + fromPosition + conditionsOfType(node);
+  );
 }
 
 function isComparison(node: TSESTree.Node): boolean {
@@ -92,6 +109,7 @@ function isComparison(node: TSESTree.Node): boolean {
 }
 
 function conditionsOfType(node: TSESTree.Node): number {
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- a count over AST_NODE_TYPES where every other node type counts 0; listing them all would bury the few that count
   switch (node.type) {
     case AST_NODE_TYPES.SwitchCase:
     case AST_NODE_TYPES.LogicalExpression:
