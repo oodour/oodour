@@ -381,18 +381,18 @@ test('a file is not its own dependent, and files that re-export each other are p
   assert.deepEqual(dependentsThroughReexports(modules).get('lib.ts'), ['a.ts']);
 });
 
-test('the dependents of a file are the files that import it, directly or through files that only re-export it', (context) => {
+test('the dependents of a file are the files that import it, directly or through files that only re-export it, by name', (context) => {
   const modules = modulesOf(context, {
     'lib.ts': 'export const lib = 1;',
     'index.ts': "export * from './lib';",
     'barrel.ts': "export * from './index';",
-    'a.ts': "import { lib } from './lib';",
+    'z.ts': "import { lib } from './lib';",
     'b.ts': "import { lib } from './barrel';",
-    'c.ts': "import { a } from './a';",
+    'c.ts': "import { z } from './z';",
   });
 
   assert.deepEqual(dependentsThroughReexports(modules).get('lib.ts'), [
-    'a.ts',
     'b.ts',
+    'z.ts',
   ]);
 });

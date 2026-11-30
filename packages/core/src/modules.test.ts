@@ -317,19 +317,19 @@ describe('dependentsThroughReexports', () => {
     ]);
   });
 
-  it('counts the files that import a file, directly or through files that only re-export it', () => {
+  it('lists by name the files that import a file, directly or through files that only re-export it', () => {
     const modules = modulesOf({
       'lib.ts': 'export const lib = 1;',
       'index.ts': "export * from './lib';",
       'barrel.ts': "export * from './index';",
-      'a.ts': "import { lib } from './lib';",
+      'z.ts': "import { lib } from './lib';",
       'b.ts': "import { lib } from './barrel';",
-      'c.ts': "import { a } from './a';",
+      'c.ts': "import { z } from './z';",
     });
 
     assert.deepEqual(dependentsThroughReexports(modules).get('lib.ts'), [
-      'a.ts',
       'b.ts',
+      'z.ts',
     ]);
   });
 });
