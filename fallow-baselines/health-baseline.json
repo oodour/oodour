@@ -1,0 +1,1159 @@
+{
+  "kind": "health",
+  "scope_reasons": ["production"],
+  "finding_counts": {
+    "packages/cli/src/below.ts": {
+      "complexity_moderate": {
+        "count": 3
+      }
+    },
+    "packages/cli/src/churn.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/command.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/cli/src/files.ts": {
+      "complexity_moderate": {
+        "count": 5
+      }
+    },
+    "packages/cli/src/fixtures.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/cli/src/git-text.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/cli/src/git.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/gitignore.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/hotspots.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/cli/src/metadata-config.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/cli/src/metadata-paths.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/metadata.ts": {
+      "complexity_moderate": {
+        "count": 3
+      }
+    },
+    "packages/core/src/holds-only.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/core/src/hotspots.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/core/src/metric.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/core/src/metrics/abc-size.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/complexity.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/data-clumps.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/core/src/metrics/feature-envy.ts": {
+      "complexity_moderate": {
+        "count": 3
+      }
+    },
+    "packages/core/src/metrics/flag-argument.ts": {
+      "complexity_moderate": {
+        "count": 6
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts": {
+      "complexity_moderate": {
+        "count": 8
+      }
+    },
+    "packages/core/src/metrics/halstead-volume.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/max-params.ts": {
+      "complexity_moderate": {
+        "count": 4
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts": {
+      "complexity_moderate": {
+        "count": 8
+      }
+    },
+    "packages/core/src/metrics/private-access.ts": {
+      "complexity_moderate": {
+        "count": 7
+      }
+    },
+    "packages/core/src/metrics/type-hopping-chain.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/core/src/modules.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/core/src/property-name.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/core/src/source.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/units.ts": {
+      "complexity_moderate": {
+        "count": 6
+      }
+    },
+    "packages/core/src/without-type-assertions.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/define-metric-rule.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/define-selector-rule.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/rules/max-class-lines.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/rules/private-access.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/testing/rule-testers.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "packages/eslint-plugin/src/wrap-rule.ts": {
+      "complexity_moderate": {
+        "count": 5
+      }
+    },
+    "packages/fallow-config/fixtures/consumer/classify.js": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/test-metrics/src/functions.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/test-metrics/src/istanbul.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/test-metrics/src/node-test.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/test-metrics/src/report.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/below.ts": {
+      "complexity_moderate": {
+        "count": 3
+      }
+    },
+    "plugins/oodour/scripts/churn.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "plugins/oodour/scripts/command.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/complexity.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/files.ts": {
+      "complexity_moderate": {
+        "count": 5
+      }
+    },
+    "plugins/oodour/scripts/fixtures.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "plugins/oodour/scripts/git-text.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "plugins/oodour/scripts/git.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/gitignore.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/hotspots.ts": {
+      "complexity_moderate": {
+        "count": 4
+      }
+    },
+    "plugins/oodour/scripts/metadata-config.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "plugins/oodour/scripts/metadata-paths.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/metadata.ts": {
+      "complexity_moderate": {
+        "count": 3
+      }
+    },
+    "plugins/oodour/scripts/modules.ts": {
+      "complexity_moderate": {
+        "count": 4
+      }
+    },
+    "plugins/oodour/scripts/trust-gate.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "tools/citations.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/eval-summary.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-benchmark.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-cases.ts": {
+      "complexity_moderate": {
+        "count": 4
+      }
+    },
+    "tools/evals/eval-grade.ts": {
+      "complexity_moderate": {
+        "count": 4
+      }
+    },
+    "tools/evals/eval-layout.ts": {
+      "complexity_moderate": {
+        "count": 3
+      }
+    },
+    "tools/evals/eval-transcript.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/slim-output.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/flatten-coverage.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/source-overlap.ts": {
+      "complexity_moderate": {
+        "count": 8
+      }
+    }
+  },
+  "identity_finding_counts": {
+    "packages/cli/src/below.ts\u0000#stepInto": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/below.ts\u0000<arrow>": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/below.ts\u0000readEntry": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/churn.ts\u0000churn": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/command.ts\u0000parseCommand": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/command.ts\u0000runCommand": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/files.ts\u0000#enter": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/files.ts\u0000#sort": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/files.ts\u0000constructor": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/files.ts\u0000listed": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/files.ts\u0000plainFileText": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/fixtures.ts\u0000gitAtLeast": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/fixtures.ts\u0000installedGit": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/git-text.ts\u0000fourAt": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/git-text.ts\u0000threeOrFourAt": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/git.ts\u0000repositoryTop": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/gitignore.ts\u0000verdictOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/hotspots.ts\u0000ignoredLines": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/hotspots.ts\u0000measuredFile": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/metadata-config.ts\u0000assertLocalConfigReading": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/metadata-config.ts\u0000assertLocalPath": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/metadata-paths.ts\u0000from": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/metadata.ts\u0000assertLocalAlternates": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/metadata.ts\u0000assertLocalLinks": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/cli/src/metadata.ts\u0000gitFoldersIn": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/holds-only.ts\u0000assignedValues": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/holds-only.ts\u0000declaredValues": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/hotspots.ts\u0000commitsPerCurrentPath": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/hotspots.ts\u0000quadrantOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metric.ts\u0000walk": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metric.ts\u0000walkChildren": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/abc-size.ts\u0000conditionsOfType": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/complexity.ts\u0000pathsAdded": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/data-clumps.ts\u0000clumpOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/data-clumps.ts\u0000memberFunction": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/feature-envy.ts\u0000countUse": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/feature-envy.ts\u0000createsCollection": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/feature-envy.ts\u0000enter": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flag-argument.ts\u0000branchedOnBinding": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flag-argument.ts\u0000carriesTruth": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flag-argument.ts\u0000functionName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flag-argument.ts\u0000isAsserted": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flag-argument.ts\u0000isFlagTyped": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flag-argument.ts\u0000isTest": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts\u0000branchEvent": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts\u0000eventOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts\u0000isCallback": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts\u0000isMagicNumber": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts\u0000isTypeOnly": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts\u0000leafEvent": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts\u0000loopEvent": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/flog-score.ts\u0000methodCallWeight": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/halstead-volume.ts\u0000firstAtOrAfter": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/max-params.ts\u0000destructuringTarget": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/max-params.ts\u0000isCallbackArgument": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/max-params.ts\u0000keysReadBy": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/max-params.ts\u0000weightOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts\u0000classDeclaredBy": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts\u0000exportedWhereDeclared": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts\u0000isModuleSyntax": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts\u0000localNameByExportName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts\u0000reexportsOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts\u0000requiredSpecifier": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts\u0000specifiersNamedBy": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/module-shape.ts\u0000stringOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/private-access.ts\u0000classNameOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/private-access.ts\u0000enter": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/private-access.ts\u0000isOwnObject": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/private-access.ts\u0000nonPublicName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/private-access.ts\u0000staticName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/private-access.ts\u0000thisOwner": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/private-access.ts\u0000underscoreName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/type-hopping-chain.ts\u0000isOutermost": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/metrics/type-hopping-chain.ts\u0000receiversOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/modules.ts\u0000dependents": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/modules.ts\u0000searchReexports": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/property-name.ts\u0000constantString": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/property-name.ts\u0000propertyName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/source.ts\u0000parseSource": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/units.ts\u0000memberModifiers": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/units.ts\u0000memberNameWords": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/units.ts\u0000memberOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/units.ts\u0000staticPropertyName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/units.ts\u0000unitName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/units.ts\u0000unitsAt": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/without-type-assertions.ts\u0000withoutTypeAssertions": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/define-metric-rule.ts\u0000Program:exit": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/define-selector-rule.ts\u0000check": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/rules/max-class-lines.ts\u0000check": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/rules/private-access.ts\u0000check": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/testing/rule-testers.ts\u0000cureContractProblem": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/testing/rule-testers.ts\u0000testConfiguredRule": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/wrap-rule.ts\u0000create": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/wrap-rule.ts\u0000hasSchema": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/wrap-rule.ts\u0000isRuleContext": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/wrap-rule.ts\u0000isUpstreamRule": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/eslint-plugin/src/wrap-rule.ts\u0000ownRule": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/fallow-config/fixtures/consumer/classify.js\u0000classify": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/test-metrics/src/functions.ts\u0000isPublicMethod": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/test-metrics/src/istanbul.ts\u0000isFileCoverage": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/test-metrics/src/node-test.ts\u0000testMetrics": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/test-metrics/src/report.ts\u0000reports": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/below.ts\u0000#stepInto": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/below.ts\u0000<arrow>": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/below.ts\u0000readEntry": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/churn.ts\u0000churn": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/churn.ts\u0000commitsPerCurrentPath": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/command.ts\u0000parseCommand": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/complexity.ts\u0000<arrow>": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/files.ts\u0000#enter": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/files.ts\u0000#sort": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/files.ts\u0000constructor": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/files.ts\u0000listed": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/files.ts\u0000plainFileText": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/fixtures.ts\u0000gitAtLeast": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/fixtures.ts\u0000installedGit": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/git-text.ts\u0000fourAt": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/git-text.ts\u0000threeOrFourAt": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/git.ts\u0000repositoryTop": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/gitignore.ts\u0000verdictOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/hotspots.ts\u0000ignoredLines": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/hotspots.ts\u0000measureFile": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/hotspots.ts\u0000quadrantOf": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/hotspots.ts\u0000tableRow": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/metadata-config.ts\u0000assertLocalConfigReading": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/metadata-config.ts\u0000assertLocalPath": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/metadata-paths.ts\u0000from": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/metadata.ts\u0000assertLocalAlternates": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/metadata.ts\u0000assertLocalLinks": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/metadata.ts\u0000gitFoldersIn": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/modules.ts\u0000<arrow>": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/modules.ts\u0000dependents": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/modules.ts\u0000localNameByExportName": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/modules.ts\u0000search": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/trust-gate.ts\u0000trustDecision": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/trust-gate.ts\u0000writtenScriptPath": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/citations.ts\u0000main": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/eval-summary.ts\u0000formatReport": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-benchmark.ts\u0000evalMetadata": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-cases.ts\u0000frontMatter": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-cases.ts\u0000optionalCount": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-cases.ts\u0000scaffoldScript": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-cases.ts\u0000toolCall": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-grade.ts\u0000isGrading": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-grade.ts\u0000matching": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-grade.ts\u0000toolUsedVerdict": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-grade.ts\u0000verdict": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-layout.ts\u0000isAssertion": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-layout.ts\u0000isToolUsedCheck": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-layout.ts\u0000readIteration": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/eval-transcript.ts\u0000<arrow>": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/evals/slim-output.ts\u0000slimOutput": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/flatten-coverage.ts\u0000flattenCoverage": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/source-overlap.ts\u0000<arrow>": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "tools/source-overlap.ts\u0000checkDrafts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/source-overlap.ts\u0000findRuns": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/source-overlap.ts\u0000main": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/source-overlap.ts\u0000maskedPositions": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/source-overlap.ts\u0000parseArgs": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "tools/source-overlap.ts\u0000readArgs": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    }
+  },
+  "runtime_coverage_findings": [],
+  "target_keys": [
+    "packages/cli/src/files.ts:dead code",
+    "packages/fallow-config/src/readme-values.ts:dead code",
+    "packages/eslint-plugin/src/testing/rule-testers.ts:dead code",
+    "packages/eslint-plugin/src/testing/rule-messages.ts:dead code",
+    "plugins/oodour/scripts/files.ts:dead code",
+    "plugins/oodour/scripts/fixtures.ts:dead code",
+    "packages/cli/src/fixtures.ts:dead code"
+  ]
+}

@@ -74,7 +74,7 @@
       "options": {
         "commands": [
           "node tools/flatten-coverage.ts dist/coverage/v8 dist/coverage/all",
-          "fallow health --coverage dist/coverage/all --baseline .fallow/health-baseline.json --baseline-mode identity"
+          "fallow health --coverage dist/coverage/all --baseline fallow-baselines/health-baseline.json --baseline-mode identity"
         ],
         "parallel": false
       },
