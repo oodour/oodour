@@ -98,14 +98,7 @@ export function blind(
     runDirs.length > 0
       ? runDirs
       : models.flatMap((model) =>
-          globSync('*/run-*', {
-            cwd: evalFolder(iterationDir, evalCase, model),
-          })
-            .sort()
-            .map(
-              (run) =>
-                `${evalFolder(iterationDir, evalCase, model)}/${run.replaceAll('\\', '/')}`,
-            ),
+          modelRuns(evalFolder(iterationDir, evalCase, model)),
         );
 
   if (existsSync(folder)) {
@@ -114,6 +107,39 @@ export function blind(
     );
   }
 
+  assertGraded(runs, evalCase);
+
+  const hide = hider(configs);
+  const key = lettered(runs);
+
+  key.forEach(([name, runDir]) => {
+    writeBlindRun(`${folder}/${name}`, runDir, evalCase, hide);
+  });
+  writeFileSync(
+    `${folder}.key.json`,
+    `${JSON.stringify(Object.fromEntries(key), null, 2)}\n`,
+  );
+}
+
+// Hides the iteration's plugin paths and configuration names in a text.
+function hider(
+  configs: Readonly<Record<string, string | null>>,
+): (text: string) => string {
+  const plugins = Object.values(configs).flatMap((plugin) =>
+    plugin === null ? [] : [plugin],
+  );
+
+  return (text) => blindText(text, plugins, Object.keys(configs));
+}
+
+// Every run folder of an eval folder, across its configurations, in name order.
+function modelRuns(evalDir: string): string[] {
+  return globSync('*/run-*', { cwd: evalDir })
+    .sort()
+    .map((run) => `${evalDir}/${run.replaceAll('\\', '/')}`);
+}
+
+function assertGraded(runs: readonly string[], evalCase: string): void {
   const ungraded = runs.filter(
     (runDir) => !existsSync(`${runDir}/outputs/calls.jsonl`),
   );
@@ -123,39 +149,34 @@ export function blind(
       `grade these runs with eval-grade.ts first: ${ungraded.join(', ') || `no runs of ${evalCase}`}`,
     );
   }
+}
 
-  const plugins = Object.values(configs).flatMap((plugin) =>
-    plugin === null ? [] : [plugin],
+// One letter's folder: the run's calls and final report with the plugin hidden, its case metadata, model and working
+// copy.
+function writeBlindRun(
+  target: string,
+  runDir: string,
+  evalCase: string,
+  hide: (text: string) => string,
+): void {
+  const { cwd } = slimOutput(readJson(`${runDir}/outputs/result.json`));
+  const model = basename(evalFolderOf(runDir)).slice(
+    `eval-${evalCase}-`.length,
   );
-  const hide = (text: string): string =>
-    blindText(text, plugins, Object.keys(configs));
-  const key = lettered(runs);
-
-  key.forEach(([name, runDir]) => {
-    const target = `${folder}/${name}`;
-    const { cwd } = slimOutput(readJson(`${runDir}/outputs/result.json`));
-    const model = basename(evalFolderOf(runDir)).slice(
-      `eval-${evalCase}-`.length,
-    );
-    mkdirSync(target, { recursive: true });
-    ['calls.jsonl', 'final.md'].forEach((file) => {
-      writeFileSync(
-        `${target}/${file}`,
-        hide(readFileSync(`${runDir}/outputs/${file}`, 'utf8')),
-      );
-    });
-    copyFileSync(
-      `${evalFolderOf(runDir)}/eval_metadata.json`,
-      `${target}/eval_metadata.json`,
-    );
+  mkdirSync(target, { recursive: true });
+  ['calls.jsonl', 'final.md'].forEach((file) => {
     writeFileSync(
-      `${target}/run.json`,
-      `${JSON.stringify({ model, workingCopy: cwd }, null, 2)}\n`,
+      `${target}/${file}`,
+      hide(readFileSync(`${runDir}/outputs/${file}`, 'utf8')),
     );
   });
+  copyFileSync(
+    `${evalFolderOf(runDir)}/eval_metadata.json`,
+    `${target}/eval_metadata.json`,
+  );
   writeFileSync(
-    `${folder}.key.json`,
-    `${JSON.stringify(Object.fromEntries(key), null, 2)}\n`,
+    `${target}/run.json`,
+    `${JSON.stringify({ model, workingCopy: cwd }, null, 2)}\n`,
   );
 }
 
@@ -189,24 +210,29 @@ function judgedInFull(letterFolder: string): boolean {
   );
 }
 
-export function unblind(
-  iterationDir: string,
-  evalCase: string,
-  judge: number,
-): void {
-  const folder = judgeName(iterationDir, evalCase, judge);
+// The letter-to-run key that blind wrote beside the judge's folder.
+function readKey(folder: string): (readonly [string, string])[] {
   const key = readJson(`${folder}.key.json`);
   const entries = isRecord(key) ? Object.entries(key) : [];
   const runs = entries.flatMap(([name, runDir]) =>
     typeof runDir === 'string' ? [[name, runDir] as const] : [],
   );
-  const missing = runs.filter(
-    ([name]) => !existsSync(`${folder}/${name}/llm-grades.json`),
-  );
 
   if (runs.length === 0 || runs.length !== entries.length) {
     throw new Error(`${folder}.key.json is not a letter-to-run key`);
   }
+
+  return runs;
+}
+
+// Every letter has a verdict file with one verdict for each judged assertion.
+function assertJudged(
+  folder: string,
+  runs: readonly (readonly [string, string])[],
+): void {
+  const missing = runs.filter(
+    ([name]) => !existsSync(`${folder}/${name}/llm-grades.json`),
+  );
 
   if (missing.length > 0) {
     throw new Error(
@@ -221,6 +247,17 @@ export function unblind(
       `${unmatched.map(([name]) => name).join(', ')}: the verdicts are not the judged assertions of eval_metadata.json, one each with its exact text`,
     );
   }
+}
+
+export function unblind(
+  iterationDir: string,
+  evalCase: string,
+  judge: number,
+): void {
+  const folder = judgeName(iterationDir, evalCase, judge);
+  const runs = readKey(folder);
+
+  assertJudged(folder, runs);
 
   runs.forEach(([name, runDir]) => {
     copyFileSync(

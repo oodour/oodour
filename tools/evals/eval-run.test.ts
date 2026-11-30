@@ -166,34 +166,30 @@ test('setup writes the metadata and prompt, scaffolds each missing working copy 
   const first = setup(`${root}/iteration-1`, [withScript], plan, record);
   const second = setup(`${root}/iteration-1`, [withScript], plan, record);
   const folder = `${root}/iteration-1/eval-demeter-chain-claude-opus-5-5`;
+
+  assert.deepEqual(
+    [first.length, second, scaffolded.length, ...evalFolderFiles(folder)],
+    [4, [], 4, 'Review this.\n', demeterChainMetadata],
+  );
+});
+
+// The prompt and the parsed metadata that setup wrote to an eval folder.
+function evalFolderFiles(folder: string): [string, unknown] {
   const metadata: unknown = JSON.parse(
     readFileSync(`${folder}/eval_metadata.json`, 'utf8'),
   );
 
-  assert.deepEqual(
-    [
-      first.length,
-      second,
-      scaffolded.length,
-      readFileSync(`${folder}/prompt.md`, 'utf8'),
-      metadata,
-    ],
-    [
-      4,
-      [],
-      4,
-      'Review this.\n',
-      {
-        eval_id: 1,
-        eval_name: 'demeter-chain',
-        prompt: 'Review this.',
-        allowed_tools: ['Read', 'Glob', 'Grep', 'Skill'],
-        max_turns: 6,
-        assertions: [],
-      },
-    ],
-  );
-});
+  return [readFileSync(`${folder}/prompt.md`, 'utf8'), metadata];
+}
+
+const demeterChainMetadata = {
+  eval_id: 1,
+  eval_name: 'demeter-chain',
+  prompt: 'Review this.',
+  allowed_tools: ['Read', 'Glob', 'Grep', 'Skill'],
+  max_turns: 6,
+  assertions: [],
+};
 
 test('setup refuses a scaffold that writes .claude/settings.json into the working copy', () => {
   const root = temp();

@@ -156,9 +156,7 @@ function summariseArm(runs: readonly Run[]): ArmSummary {
     (grader) => !grader.withOnly && !isIndicator(grader),
   );
   const indicator = (name: string): number | undefined => {
-    const results = all
-      .filter((grader) => grader.name === name)
-      .map((grader) => grader.passed);
+    const results = passesOf(all, name);
 
     return results.length > 0 ? rate(results) : undefined;
   };
@@ -170,18 +168,17 @@ function summariseArm(runs: readonly Run[]): ArmSummary {
     errored: runs.filter((run) => run.errored).length,
     meanScore: runs.reduce((sum, run) => sum + run.score, 0) / runs.length,
     criteria: Object.fromEntries(
-      names.map((name) => [
-        name,
-        rate(
-          scored
-            .filter((grader) => grader.name === name)
-            .map((grader) => grader.passed),
-        ),
-      ]),
+      names.map((name) => [name, rate(passesOf(scored, name))]),
     ),
     skillFired: indicator('skill-fired'),
     leafRead: indicator('leaf-read'),
   };
+}
+
+function passesOf(graders: readonly Grader[], name: string): boolean[] {
+  return graders
+    .filter((grader) => grader.name === name)
+    .map((grader) => grader.passed);
 }
 
 function parseCase(
@@ -245,14 +242,80 @@ function mean(values: readonly number[]): number | undefined {
     : values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
+// The figures of one report row: its run counts and the rates shown as percentages.
+interface RowFigures {
+  readonly counts: Pick<ArmSummary, 'runs' | 'passed' | 'errored'>;
+  readonly rates: readonly (number | undefined)[];
+}
+
 function row(
   name: string,
   arm: string,
-  counts: Pick<ArmSummary, 'runs' | 'passed' | 'errored'>,
-  rates: readonly (number | undefined)[],
+  figures: RowFigures,
   weak: string,
 ): string {
-  return `| ${name} | ${arm} | ${String(counts.runs)} | ${String(counts.passed)} | ${String(counts.errored)} | ${rates.map(percent).join(' | ')} | ${weak} |`;
+  const { runs, passed, errored } = figures.counts;
+
+  return `| ${name} | ${arm} | ${String(runs)} | ${String(passed)} | ${String(errored)} | ${figures.rates.map(percent).join(' | ')} | ${weak} |`;
+}
+
+function weakCriteria(stats: ArmSummary): string {
+  const weak = Object.entries(stats.criteria)
+    .filter(([, value]) => value < 1)
+    .map(([name, value]) => `${name} ${percent(value)}`)
+    .join(', ');
+
+  return weak === '' ? '-' : weak;
+}
+
+function caseRow(name: string, arm: string, stats: ArmSummary): string {
+  const ran = stats.runs > 0;
+
+  return row(
+    name,
+    arm,
+    {
+      counts: stats,
+      rates: [
+        ran ? stats.meanScore : undefined,
+        ran ? passAtK(stats.runs, stats.passed, 1) : undefined,
+        ran ? passHatK(stats.runs, stats.passed, stats.runs) : undefined,
+        stats.skillFired,
+        stats.leafRead,
+      ],
+    },
+    weakCriteria(stats),
+  );
+}
+
+function overallRow(arm: string, arms: readonly ArmSummary[]): string {
+  const ran = arms.filter((stats) => stats.runs > 0);
+  const total = (key: 'runs' | 'passed' | 'errored'): number =>
+    arms.reduce((sum, stats) => sum + stats[key], 0);
+  const indicatorMean = (key: 'skillFired' | 'leafRead'): number | undefined =>
+    mean(arms.flatMap((stats) => stats[key] ?? []));
+
+  return row(
+    'overall',
+    arm,
+    {
+      counts: {
+        runs: total('runs'),
+        passed: total('passed'),
+        errored: total('errored'),
+      },
+      rates: [
+        mean(ran.map((stats) => stats.meanScore)),
+        mean(ran.map((stats) => passAtK(stats.runs, stats.passed, 1))),
+        mean(
+          ran.map((stats) => passHatK(stats.runs, stats.passed, stats.runs)),
+        ),
+        indicatorMean('skillFired'),
+        indicatorMean('leafRead'),
+      ],
+    },
+    '-',
+  );
 }
 
 export function formatReport(summary: Summary): string {
@@ -266,60 +329,13 @@ export function formatReport(summary: Summary): string {
 
   for (const item of summary.cases) {
     for (const [arm, stats] of Object.entries(item.arms)) {
-      const ran = stats.runs > 0;
-      const weak = Object.entries(stats.criteria)
-        .filter(([, value]) => value < 1)
-        .map(([name, value]) => `${name} ${percent(value)}`)
-        .join(', ');
-
       byArm.set(arm, [...(byArm.get(arm) ?? []), stats]);
-      lines.push(
-        row(
-          item.name,
-          arm,
-          stats,
-          [
-            ran ? stats.meanScore : undefined,
-            ran ? passAtK(stats.runs, stats.passed, 1) : undefined,
-            ran ? passHatK(stats.runs, stats.passed, stats.runs) : undefined,
-            stats.skillFired,
-            stats.leafRead,
-          ],
-          weak === '' ? '-' : weak,
-        ),
-      );
+      lines.push(caseRow(item.name, arm, stats));
     }
   }
 
   for (const [arm, arms] of byArm) {
-    const ran = arms.filter((stats) => stats.runs > 0);
-    const total = (key: 'runs' | 'passed' | 'errored'): number =>
-      arms.reduce((sum, stats) => sum + stats[key], 0);
-    const indicatorMean = (
-      key: 'skillFired' | 'leafRead',
-    ): number | undefined => mean(arms.flatMap((stats) => stats[key] ?? []));
-
-    lines.push(
-      row(
-        'overall',
-        arm,
-        {
-          runs: total('runs'),
-          passed: total('passed'),
-          errored: total('errored'),
-        },
-        [
-          mean(ran.map((stats) => stats.meanScore)),
-          mean(ran.map((stats) => passAtK(stats.runs, stats.passed, 1))),
-          mean(
-            ran.map((stats) => passHatK(stats.runs, stats.passed, stats.runs)),
-          ),
-          indicatorMean('skillFired'),
-          indicatorMean('leafRead'),
-        ],
-        '-',
-      ),
-    );
+    lines.push(overallRow(arm, arms));
   }
 
   return lines.join('\n');

@@ -29,7 +29,16 @@ function writeTree(
   }
 }
 
-test('assemble copies the plugin, puts its eval cases under evals/ without past results, and drops stale files', () => {
+function readText(root: string, path: string): string {
+  return readFileSync(join(root, path), 'utf8');
+}
+
+// A plugin, its eval cases with a past result, and an output folder holding a stale file.
+function assembleWorkspace(): {
+  readonly plugin: string;
+  readonly evals: string;
+  readonly out: string;
+} {
   const workspace = tempDir('assemble-');
   const plugin = join(workspace, 'plugin');
   const evals = join(workspace, 'evals');
@@ -44,22 +53,23 @@ test('assemble copies the plugin, puts its eval cases under evals/ without past 
   });
   writeTree(out, { 'stale.md': 'old' });
 
+  return { plugin, evals, out };
+}
+
+test('assemble copies the plugin, puts its eval cases under evals/ without past results, and drops stale files', () => {
+  const { plugin, evals, out } = assembleWorkspace();
+
   assemble(plugin, evals, out);
 
-  assert.equal(readFileSync(join(out, 'skills/a/SKILL.md'), 'utf8'), 'skill');
-  assert.equal(
-    readFileSync(join(out, '.claude-plugin/plugin.json'), 'utf8'),
-    '{}',
-  );
-  assert.equal(
-    readFileSync(join(out, 'evals/case-a/prompt.md'), 'utf8'),
-    'prompt',
-  );
+  assert.equal(readText(out, 'skills/a/SKILL.md'), 'skill');
+  assert.equal(readText(out, '.claude-plugin/plugin.json'), '{}');
+  assert.equal(readText(out, 'evals/case-a/prompt.md'), 'prompt');
   assert.equal(existsSync(join(out, 'evals/results')), false);
   assert.equal(existsSync(join(out, 'stale.md')), false);
 });
 
-test('useCli leaves the trust gate, hands the command to the CLI package and pins the packed tarballs', () => {
+// An assembled plugin whose scripts still run the command from source, with its own package manifest and lock.
+function assembledCopy(): string {
   const out = tempDir('use-cli-');
   writeTree(out, {
     'package.json': '{"dependencies":{"eslint":"10.13.0"}}',
@@ -70,36 +80,46 @@ test('useCli leaves the trust gate, hands the command to the CLI package and pin
     'scripts/tsconfig.json': '{}',
   });
 
+  return out;
+}
+
+test('useCli leaves the trust gate, hands the command to the CLI package and pins the packed tarballs', () => {
+  const out = assembledCopy();
+
   useCli(out, {
     '@oodour/core': 'dist/packages/oodour-core-1.2.3.tgz',
     '@oodour/cli': 'dist/packages/oodour-cli-1.2.3.tgz',
   });
 
-  assert.deepEqual(readdirSync(join(out, 'scripts')).sort(), [
-    'oodour.ts',
-    'trust-gate.ts',
-  ]);
-  assert.equal(
-    readFileSync(join(out, 'scripts/trust-gate.ts'), 'utf8'),
-    'gate',
-  );
+  assert.deepEqual(scriptNames(out), ['oodour.ts', 'trust-gate.ts']);
+  assert.equal(readText(out, 'scripts/trust-gate.ts'), 'gate');
   assert.match(
-    readFileSync(join(out, 'scripts/oodour.ts'), 'utf8'),
+    readText(out, 'scripts/oodour.ts'),
     /await import\('@oodour\/cli'\)/,
   );
-  assert.deepEqual(
-    JSON.parse(readFileSync(join(out, 'package.json'), 'utf8')),
-    {
-      private: true,
-      type: 'module',
-      dependencies: {
-        '@oodour/core': `file:${resolve('dist/packages/oodour-core-1.2.3.tgz')}`,
-        '@oodour/cli': `file:${resolve('dist/packages/oodour-cli-1.2.3.tgz')}`,
-      },
-    },
-  );
+  assert.deepEqual(readJsonAt(out, 'package.json'), pinnedManifest('1.2.3'));
   assert.equal(existsSync(join(out, 'package-lock.json')), false);
 });
+
+function scriptNames(out: string): string[] {
+  return readdirSync(join(out, 'scripts')).sort();
+}
+
+function readJsonAt(root: string, path: string): unknown {
+  return JSON.parse(readText(root, path));
+}
+
+// The package.json useCli writes for tarballs packed at the version.
+function pinnedManifest(version: string): unknown {
+  return {
+    private: true,
+    type: 'module',
+    dependencies: {
+      '@oodour/core': `file:${resolve(`dist/packages/oodour-core-${version}.tgz`)}`,
+      '@oodour/cli': `file:${resolve(`dist/packages/oodour-cli-${version}.tgz`)}`,
+    },
+  };
+}
 
 test('packedTarballs names the tarballs npm pack writes for the core and the CLI at their manifest versions', () => {
   const workspace = tempDir('packed-');
@@ -262,11 +282,6 @@ test("a plugin's scripts are type-checked, linted and tested, the tests cached o
     'eslint',
     'typescript',
   ]);
-  const files = [
-    '{workspaceRoot}/plugins/demo/scripts/**/*',
-    '{projectRoot}/package.json',
-    'sharedGlobals',
-  ];
 
   assert.deepEqual(targets['typecheck'], {
     command: 'tsc -p plugins/demo/scripts/tsconfig.json',
@@ -282,7 +297,9 @@ test("a plugin's scripts are type-checked, linted and tested, the tests cached o
   });
   assert.equal(targets['test'].cache, true);
   assert.deepEqual(targets['test'].inputs, [
-    ...files,
+    '{workspaceRoot}/plugins/demo/scripts/**/*',
+    '{projectRoot}/package.json',
+    'sharedGlobals',
     { externalDependencies: ['eslint', 'typescript'] },
     { runtime: 'node --version' },
   ]);

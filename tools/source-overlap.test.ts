@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import {
   describeRuns,
   findRuns,
@@ -488,16 +488,41 @@ test('a --corpus with no folder after it is refused, not read as the store', () 
   assert.equal(parseArgs(['a.md', '--corpus']), undefined);
 });
 
-test('the command exits 0 when clean, 1 on overlap and 2 on bad usage', (t) => {
-  const store = syntheticStore();
-  const dir = tempDir('oracle-drafts-');
-  const clean = join(dir, 'clean.md');
-  const copy = join(dir, 'copy.md');
-  writeFileSync(clean, 'A fox leaps a sleepy hound.');
-  writeFileSync(copy, 'the quick brown fox jumps over the lazy dog');
+// Collects what the command prints to stdout and stderr, in order.
+function capturedOutput(t: TestContext): string[] {
   const printed: string[] = [];
   t.mock.method(console, 'log', (line: string) => printed.push(line));
   t.mock.method(console, 'error', (line: string) => printed.push(line));
+
+  return printed;
+}
+
+function writtenFile(dir: string, name: string, text: string): string {
+  const file = join(dir, name);
+  writeFileSync(file, text);
+
+  return file;
+}
+
+// A copy of the synthetic store in a folder of its own, so a test can name the folder that holds it.
+function heldStore(): { readonly parent: string; readonly store: string } {
+  const parent = tempDir('oracle-drafts-');
+  const store = join(parent, 'store');
+  cpSync(syntheticStore(), store, { recursive: true });
+
+  return { parent, store };
+}
+
+test('the command exits 0 when clean, 1 on overlap and 2 on bad usage', (t) => {
+  const store = syntheticStore();
+  const dir = tempDir('oracle-drafts-');
+  const clean = writtenFile(dir, 'clean.md', 'A fox leaps a sleepy hound.');
+  const copy = writtenFile(
+    dir,
+    'copy.md',
+    'the quick brown fox jumps over the lazy dog',
+  );
+  const printed = capturedOutput(t);
 
   assert.equal(main([clean], store), 0);
   assert.equal(main(['--min-words', '6', copy], store), 1);
@@ -575,15 +600,14 @@ test('a folder named as a draft checks every text file below it', (t) => {
 });
 
 test('a draft folder inside the store or holding it is refused, so no file name inside an entry is printed', (t) => {
-  const parent = tempDir('oracle-drafts-');
-  const store = join(parent, 'store');
-  cpSync(syntheticStore(), store, { recursive: true });
-  const printed: string[] = [];
-  t.mock.method(console, 'log', (line: string) => printed.push(line));
-  t.mock.method(console, 'error', (line: string) => printed.push(line));
+  const { parent, store } = heldStore();
+  const printed = capturedOutput(t);
 
-  const draft = join(tempDir('oracle-draft-'), 'draft.md');
-  writeFileSync(draft, 'a plain draft');
+  const draft = writtenFile(
+    tempDir('oracle-draft-'),
+    'draft.md',
+    'a plain draft',
+  );
 
   assert.equal(main([join(store, 'book')], store), 2);
   assert.equal(main([parent], store), 2);
@@ -596,15 +620,11 @@ test('a draft folder inside the store or holding it is refused, so no file name 
 });
 
 test('a draft folder that is a link to the store or to a folder holding it is refused too', (t) => {
-  const parent = tempDir('oracle-drafts-');
-  const store = join(parent, 'store');
-  cpSync(syntheticStore(), store, { recursive: true });
+  const { parent, store } = heldStore();
   const links = tempDir('oracle-links-');
   symlinkSync(store, join(links, 'to-store'), 'junction');
   symlinkSync(parent, join(links, 'to-parent'), 'junction');
-  const printed: string[] = [];
-  t.mock.method(console, 'log', (line: string) => printed.push(line));
-  t.mock.method(console, 'error', (line: string) => printed.push(line));
+  const printed = capturedOutput(t);
 
   assert.equal(main([join(links, 'to-store')], store), 2);
   assert.equal(main([join(links, 'to-parent')], store), 2);
@@ -665,17 +685,24 @@ test('a corpus folder that holds the store is checked, not refused as inside it'
   assert.equal(main(['--corpus', parent, draft], store), 0);
 });
 
-test('with --corpus the command checks against that folder instead of the store', (t) => {
+// A corpus folder outside the store with one entry, guide.
+function guideCorpus(): string {
   const other = tempDir('open-corpus-');
   mkdirSync(join(other, 'guide'));
-  writeFileSync(
-    join(other, 'guide', 'page.md'),
+  writtenFile(
+    join(other, 'guide'),
+    'page.md',
     'every class should own one reason to change in the code base',
   );
-  const dir = tempDir('oracle-drafts-');
-  const copy = join(dir, 'copy.md');
-  writeFileSync(
-    copy,
+
+  return other;
+}
+
+test('with --corpus the command checks against that folder instead of the store', (t) => {
+  const other = guideCorpus();
+  const copy = writtenFile(
+    tempDir('oracle-drafts-'),
+    'copy.md',
     'They said every class should own one reason to change in practice.',
   );
   const printed: string[] = [];

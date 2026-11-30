@@ -8,6 +8,13 @@ import { checkEntry, describe, indexedPaths, main } from './store-check.ts';
 
 function store(): string {
   const dir = tempDir('oracle-store-check-');
+  writeCollection(dir);
+  writeBook(dir, 'ch1-a-chapter-heading.md');
+
+  return dir;
+}
+
+function writeCollection(dir: string): void {
   mkdirSync(join(dir, 'metz-written', 'github', 'poodr'), { recursive: true });
   writeFileSync(join(dir, 'metz-written', 'a.md'), 'body');
   writeFileSync(join(dir, 'metz-written', 'empty.md'), '');
@@ -26,14 +33,15 @@ function store(): string {
       '| Link | `https://example.com/x` |',
     ].join('\n'),
   );
+}
+
+function writeBook(dir: string, file: string): void {
   mkdirSync(join(dir, 'book'));
-  writeFileSync(join(dir, 'book', 'ch1-a-chapter-heading.md'), 'text');
+  writeFileSync(join(dir, 'book', file), 'text');
   writeFileSync(
     join(dir, 'book', 'index.md'),
-    '| Ch | File |\n| --- | --- |\n| 1 | `ch1-a-chapter-heading.md` |\n',
+    `| Ch | File |\n| --- | --- |\n| 1 | \`${file}\` |\n`,
   );
-
-  return dir;
 }
 
 test('index cells are the backticked paths of table rows only', () => {
@@ -272,14 +280,20 @@ test('run as a command, it prints a report', () => {
   assert.notEqual(`${run.stdout}${run.stderr}`, '');
 });
 
-test('the command exits 0 when consistent, 1 on a problem and 2 with no store', (t) => {
-  const printed: string[] = [];
-  t.mock.method(console, 'log', (line: string) => printed.push(line));
-  t.mock.method(console, 'error', (line: string) => printed.push(line));
+function consistentStore(): string {
   const clean = tempDir('oracle-store-check-');
   mkdirSync(join(clean, 'book'));
   writeFileSync(join(clean, 'book', 'a.md'), 'text');
   writeFileSync(join(clean, 'book', 'index.md'), '| `a.md` |');
+
+  return clean;
+}
+
+test('the command exits 0 when consistent, 1 on a problem and 2 with no store', (t) => {
+  const printed: string[] = [];
+  t.mock.method(console, 'log', (line: string) => printed.push(line));
+  t.mock.method(console, 'error', (line: string) => printed.push(line));
+  const clean = consistentStore();
 
   assert.equal(main(clean), 0);
   assert.equal(main(store()), 1);

@@ -201,46 +201,66 @@ export function grading(
   const expectations = graded.filter(
     (expectation) => expectation !== undefined && expectation !== 'split',
   );
+
+  return {
+    expectations,
+    summary: gradingSummary(expectations),
+    execution_metrics: executionMetrics(calls),
+    user_notes_summary: {
+      uncertainties: [],
+      needs_review: assertions.flatMap(({ text }, index) =>
+        reviewNote(text, graded[index]),
+      ),
+      workarounds: [],
+    },
+    session_error: sessionError,
+  };
+}
+
+function gradingSummary(
+  expectations: readonly GradedExpectation[],
+): Grading['summary'] {
   const passed = expectations.filter(
     (expectation) => expectation.passed,
   ).length;
+
+  return {
+    passed,
+    failed: expectations.length - passed,
+    total: expectations.length,
+    pass_rate:
+      expectations.length === 0
+        ? 0
+        : Math.round((passed / expectations.length) * 100) / 100,
+  };
+}
+
+function executionMetrics(
+  calls: readonly ToolCall[],
+): Grading['execution_metrics'] {
   const toolCallCounts = calls.reduce<Readonly<Record<string, number>>>(
     (counts, { name }) => ({ ...counts, [name]: (counts[name] ?? 0) + 1 }),
     {},
   );
 
   return {
-    expectations,
-    summary: {
-      passed,
-      failed: expectations.length - passed,
-      total: expectations.length,
-      pass_rate:
-        expectations.length === 0
-          ? 0
-          : Math.round((passed / expectations.length) * 100) / 100,
-    },
-    execution_metrics: {
-      tool_calls: toolCallCounts,
-      total_tool_calls: calls.length,
-      errors_encountered: calls.filter((call) => call.isError).length,
-      permission_denials: calls.filter((call) => call.denied).length,
-    },
-    user_notes_summary: {
-      uncertainties: [],
-      needs_review: assertions.flatMap(({ text }, index) => {
-        const found = graded[index];
-
-        if (found === undefined) {
-          return [`not judged: ${text}`];
-        }
-
-        return found === 'split' ? [`judges split: ${text}`] : [];
-      }),
-      workarounds: [],
-    },
-    session_error: sessionError,
+    tool_calls: toolCallCounts,
+    total_tool_calls: calls.length,
+    errors_encountered: calls.filter((call) => call.isError).length,
+    permission_denials: calls.filter((call) => call.denied).length,
   };
+}
+
+// Why a grader needs a person to look at it: the judges gave no verdict, or split evenly.
+function reviewNote(
+  text: string,
+  found: GradedExpectation | 'split' | undefined,
+): string[] {
+  if (found === undefined) {
+    return [`not judged: ${text}`];
+  }
+
+  return found === 'split' ? [`judges split: ${text}`] : [];
 }
 
 export function isExpectation(value: unknown): value is Expectation {
@@ -300,6 +320,14 @@ function isGrading(value: unknown): value is Grading {
     Array.isArray(expectations) &&
     expectations.every(isGradedExpectation) &&
     numbers(summary, ['passed', 'failed', 'total', 'pass_rate']) &&
+    isExecutionMetrics(metrics) &&
+    isUserNotes(notes) &&
+    (sessionError === null || typeof sessionError === 'string')
+  );
+}
+
+function isExecutionMetrics(metrics: unknown): boolean {
+  return (
     numbers(metrics, [
       'total_tool_calls',
       'errors_encountered',
@@ -309,12 +337,16 @@ function isGrading(value: unknown): value is Grading {
     isRecord(metrics['tool_calls']) &&
     Object.values(metrics['tool_calls']).every(
       (count) => typeof count === 'number',
-    ) &&
+    )
+  );
+}
+
+function isUserNotes(notes: unknown): boolean {
+  return (
     isRecord(notes) &&
     ['uncertainties', 'needs_review', 'workarounds'].every((key) =>
       strings(notes[key]),
-    ) &&
-    (sessionError === null || typeof sessionError === 'string')
+    )
   );
 }
 
@@ -368,18 +400,59 @@ function sessionError(output: SlimOutput): string | null {
 // it, and sits in its eval folder beside `eval_metadata.json`, in a configuration folder iteration.json names.
 // With-only graders are left out for a configuration that runs without a plugin.
 export function gradeRunDir(runDir: string, projects: string): void {
+  const output = runOutput(runDir);
+  const assertions = runAssertions(runDir);
+  const judges = runJudges(runDir);
+  const calls = sessionCalls(output, projects);
+
+  writeRunOutputs(runDir, output, calls);
+  writeJson(
+    join(runDir, 'grading.json'),
+    grading(calls, assertions, judges, sessionError(output)),
+  );
+}
+
+function runOutput(runDir: string): SlimOutput {
   const resultFile = join(runDir, 'outputs', 'result.json');
 
   if (!existsSync(resultFile)) {
     throw new Error(`${resultFile} is missing; run the case first`);
   }
 
-  const output = slimOutput(readJson(resultFile));
-  const { result } = output;
-  const final =
-    typeof result['result'] === 'string'
-      ? result['result']
-      : '(no result: the session printed none)';
+  return slimOutput(readJson(resultFile));
+}
+
+// The final report, the calls the judges read and the timing.
+function writeRunOutputs(
+  runDir: string,
+  output: SlimOutput,
+  calls: readonly ToolCall[],
+): void {
+  writeFileSync(join(runDir, 'outputs', 'final.md'), `${finalText(output)}\n`);
+  writeFileSync(join(runDir, 'outputs', 'calls.jsonl'), callsJsonl(calls));
+  writeJson(join(runDir, 'timing.json'), timing(output));
+}
+
+function writeJson(file: string, value: unknown): void {
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+// The verdicts of each judge that has graded the run.
+function runJudges(runDir: string): Expectation[][] {
+  return judgeFiles
+    .map((name) => join(runDir, name))
+    .filter((file) => existsSync(file))
+    .map((file) => listed(readJson(file), isExpectation, file));
+}
+
+function finalText({ result }: SlimOutput): string {
+  return typeof result['result'] === 'string'
+    ? result['result']
+    : '(no result: the session printed none)';
+}
+
+// The graders of the run's case, without the with-only ones for a configuration that runs without a plugin.
+function runAssertions(runDir: string): Assertion[] {
   const { configs } = readIteration(iterationOf(runDir));
   const config = configOf(runDir);
 
@@ -390,56 +463,48 @@ export function gradeRunDir(runDir: string, projects: string): void {
   }
 
   const metadata = readJson(join(evalFolderOf(runDir), 'eval_metadata.json'));
-  const assertions = listed(
+
+  return listed(
     isRecord(metadata) ? metadata['assertions'] : undefined,
     isAssertion,
     'eval_metadata.json assertions',
   ).filter(({ withOnly }) => !withOnly || configs[config] !== null);
-  const judges = judgeFiles
-    .map((name) => join(runDir, name))
-    .filter((file) => existsSync(file))
-    .map((file) => listed(readJson(file), isExpectation, file));
-  const error = sessionError(output);
+}
+
+// The tool calls of the session and its subagents, read from their transcripts.
+function sessionCalls(output: SlimOutput, projects: string): ToolCall[] {
   const { cwd, session } = output;
-  const calls =
-    cwd === null || session === null
-      ? []
-      : sessionTranscripts(projects, cwd, session).flatMap(
-          ({ agent, file }) => {
-            if (!existsSync(file)) {
-              throw new Error(
-                `no transcript for session ${session} at ${file}`,
-              );
-            }
 
-            return toolCalls(
-              readFileSync(file, 'utf8').split('\n').filter(Boolean),
-              agent,
-            );
-          },
-        );
-  // The judge reads the calls, not the transcripts, with each result cut short.
-  const callLines = calls.map((call, index) =>
-    JSON.stringify({
-      index: index + 1,
-      ...call,
-      result: call.result.slice(0, 2000),
-    }),
-  );
+  if (cwd === null || session === null) {
+    return [];
+  }
 
-  writeFileSync(join(runDir, 'outputs', 'final.md'), `${final}\n`);
-  writeFileSync(
-    join(runDir, 'outputs', 'calls.jsonl'),
-    callLines.map((line) => `${line}\n`).join(''),
+  return sessionTranscripts(projects, cwd, session).flatMap(
+    ({ agent, file }) => {
+      if (!existsSync(file)) {
+        throw new Error(`no transcript for session ${session} at ${file}`);
+      }
+
+      return toolCalls(
+        readFileSync(file, 'utf8').split('\n').filter(Boolean),
+        agent,
+      );
+    },
   );
-  writeFileSync(
-    join(runDir, 'timing.json'),
-    `${JSON.stringify(timing(output), null, 2)}\n`,
-  );
-  writeFileSync(
-    join(runDir, 'grading.json'),
-    `${JSON.stringify(grading(calls, assertions, judges, error), null, 2)}\n`,
-  );
+}
+
+// The judge reads the calls, not the transcripts, with each result cut short.
+function callsJsonl(calls: readonly ToolCall[]): string {
+  return calls
+    .map(
+      (call, index) =>
+        `${JSON.stringify({
+          index: index + 1,
+          ...call,
+          result: call.result.slice(0, 2000),
+        })}\n`,
+    )
+    .join('');
 }
 
 // Grades each run folder against the transcripts in ~/.claude/projects.

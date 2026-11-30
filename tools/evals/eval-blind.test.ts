@@ -40,6 +40,20 @@ test('blindText replaces each plugin path, however a call spelled it, and the co
 
 const judgedText = 'Judged.';
 
+// A with-only tool_used grader and one judged grader.
+const demeterChainMetadata = {
+  eval_id: 1,
+  assertions: [
+    {
+      name: 'skill-fired',
+      text: 'It fired.',
+      withOnly: true,
+      toolUsed: { tool: 'Skill', inputMatch: null, min: 1, max: null },
+    },
+    { name: 'c1', text: judgedText, withOnly: false, toolUsed: null },
+  ],
+};
+
 // An iteration with one graded run of demeter-chain per configuration on Sonnet: one with a plugin, one without.
 function gradedIteration(): string {
   const iteration = mkdtempSync(join(tmpdir(), 'eval-blind-')).replaceAll(
@@ -60,18 +74,7 @@ function gradedIteration(): string {
   mkdirSync(evalFolder, { recursive: true });
   writeFileSync(
     `${evalFolder}/eval_metadata.json`,
-    JSON.stringify({
-      eval_id: 1,
-      assertions: [
-        {
-          name: 'skill-fired',
-          text: 'It fired.',
-          withOnly: true,
-          toolUsed: { tool: 'Skill', inputMatch: null, min: 1, max: null },
-        },
-        { name: 'c1', text: judgedText, withOnly: false, toolUsed: null },
-      ],
-    }),
+    JSON.stringify(demeterChainMetadata),
   );
   ['with_plugin', 'without_plugin'].forEach((config, index) => {
     const outputs = `${evalFolder}/${config}/run-1/outputs`;
@@ -87,6 +90,21 @@ function gradedIteration(): string {
   return iteration;
 }
 
+// The text of every file blind wrote for each letter.
+function blindTexts(judgeFolder: string, letters: readonly string[]): string[] {
+  return letters.flatMap((letter) =>
+    ['calls.jsonl', 'final.md', 'run.json', 'eval_metadata.json'].map((file) =>
+      readFileSync(`${judgeFolder}/${letter}/${file}`, 'utf8'),
+    ),
+  );
+}
+
+function keyEntries(keyFile: string): [string, unknown][] {
+  const key: unknown = JSON.parse(readFileSync(keyFile, 'utf8'));
+
+  return isRecord(key) ? Object.entries(key) : [];
+}
+
 test('blind gives the judge each run under a letter with its calls, report, metadata and working copy, and no configuration', () => {
   const iteration = gradedIteration();
 
@@ -94,15 +112,8 @@ test('blind gives the judge each run under a letter with its calls, report, meta
 
   const judgeFolder = `${iteration}/judge-demeter-chain-1`;
   const letters = readdirSync(judgeFolder).sort();
-  const texts = letters.flatMap((letter) =>
-    ['calls.jsonl', 'final.md', 'run.json', 'eval_metadata.json'].map((file) =>
-      readFileSync(`${judgeFolder}/${letter}/${file}`, 'utf8'),
-    ),
-  );
-  const key: unknown = JSON.parse(
-    readFileSync(`${iteration}/judge-demeter-chain-1.key.json`, 'utf8'),
-  );
-  const keyed = isRecord(key) ? Object.entries(key) : [];
+  const texts = blindTexts(judgeFolder, letters);
+  const keyed = keyEntries(`${iteration}/judge-demeter-chain-1.key.json`);
   const runJson = (letter: string): unknown =>
     JSON.parse(readFileSync(`${judgeFolder}/${letter}/run.json`, 'utf8'));
   const workingCopy = (runDir: unknown): string =>

@@ -210,31 +210,47 @@ function indexTitles(dir: string, files: readonly string[]): readonly string[] {
     .filter(isTitle);
 }
 
-export function loadCorpus(minWords: number, dir: string = storeDir): Corpus {
+function fileTokens(file: string): readonly string[] {
+  const text = readFileSync(file, 'utf8');
+
+  // A NUL byte marks a binary file whatever its extension.
+  // Stryker disable next-line ArrayDeclaration: one token is below the six-word floor, so it adds no gram
+  return text.includes('\u0000') ? [] : tokenize(text);
+}
+
+// Records each gram of minWords words in tokens under entry, unless an earlier file holds it.
+function addGrams(
+  grams: Map<string, string>,
+  tokens: readonly string[],
+  entry: string,
+  minWords: number,
+): void {
+  // Stryker disable next-line ArithmeticOperator,LzJsNumericLiteral: a gram past the end, or one from before the start, has fewer words than every window findRuns looks up, so it matches none
+  for (let i = 0; i + minWords <= tokens.length; i++) {
+    const gram = tokens.slice(i, i + minWords).join(' ');
+
+    if (!grams.has(gram)) {
+      grams.set(gram, entry);
+    }
+  }
+}
+
+function assertMinWords(minWords: number): void {
   if (!(Number.isInteger(minWords) && minWords >= handBackMinWords)) {
     throw new Error(
       `source-overlap: a run must be at least ${String(handBackMinWords)} words, got ${String(minWords)}`,
     );
   }
+}
+
+export function loadCorpus(minWords: number, dir: string = storeDir): Corpus {
+  assertMinWords(minWords);
 
   const grams = new Map<string, string>();
   const files = listTextFiles(dir);
 
   for (const file of files.filter((path) => !isIndex(dir, path))) {
-    const entry = entryOf(dir, file);
-    const text = readFileSync(file, 'utf8');
-    // A NUL byte marks a binary file whatever its extension.
-    // Stryker disable next-line ArrayDeclaration: one token is below the six-word floor, so it adds no gram
-    const tokens = text.includes('\u0000') ? [] : tokenize(text);
-
-    // Stryker disable next-line ArithmeticOperator,LzJsNumericLiteral: a gram past the end, or one from before the start, has fewer words than every window findRuns looks up, so it matches none
-    for (let i = 0; i + minWords <= tokens.length; i++) {
-      const gram = tokens.slice(i, i + minWords).join(' ');
-
-      if (!grams.has(gram)) {
-        grams.set(gram, entry);
-      }
-    }
+    addGrams(grams, fileTokens(file), entryOf(dir, file), minWords);
   }
 
   const corpus: Corpus = { minWords };
@@ -266,24 +282,33 @@ function maskedPositions(
 }
 
 // Runs are word offsets into the text (1-based), never the words.
-export function findRuns(text: string, corpus: Corpus): readonly Run[] {
+function contentsOf(corpus: Corpus): Contents {
   const loaded = contents.get(corpus);
 
   if (loaded === undefined) {
     throw new Error('source-overlap: not a corpus that loadCorpus returned');
   }
 
+  return loaded;
+}
+
+export function findRuns(text: string, corpus: Corpus): readonly Run[] {
+  const loaded = contentsOf(corpus);
   const tokens = tokenize(text);
   const masked = maskedPositions(tokens, loaded.phrases);
+  const entryAt = (i: number): string | undefined => {
+    const window = tokens.slice(i, i + corpus.minWords);
+
+    return window.some((_, k) => masked.has(i + k))
+      ? undefined
+      : loaded.grams.get(window.join(' '));
+  };
   const runs: { start: number; words: number; entry: string }[] = [];
   let current: { start: number; words: number; entry: string } | undefined;
 
   // Stryker disable next-line ArithmeticOperator,LzJsNumericLiteral: a window past the end, or one from before the start, has fewer words than any gram, so it matches none
   for (let i = 0; i + corpus.minWords <= tokens.length; i++) {
-    const window = tokens.slice(i, i + corpus.minWords);
-    const entry = window.some((_, k) => masked.has(i + k))
-      ? undefined
-      : loaded.grams.get(window.join(' '));
+    const entry = entryAt(i);
 
     if (entry === undefined) {
       current = undefined;
@@ -315,7 +340,8 @@ interface Options {
   readonly corpus?: string;
 }
 
-export function parseArgs(args: readonly string[]): Options | undefined {
+// The options as written, before any check: a --corpus with no folder after it reads as ''.
+function readArgs(args: readonly string[]): Options {
   let minWords = draftMinWords;
   let corpus: string | undefined;
   const files: string[] = [];
@@ -331,18 +357,24 @@ export function parseArgs(args: readonly string[]): Options | undefined {
     }
   }
 
+  return corpus === undefined
+    ? { minWords, files }
+    : { minWords, files, corpus };
+}
+
+export function parseArgs(args: readonly string[]): Options | undefined {
+  const options = readArgs(args);
+
   if (
-    files.length === 0 ||
-    corpus === '' ||
-    !Number.isInteger(minWords) ||
-    minWords < handBackMinWords
+    options.files.length === 0 ||
+    options.corpus === '' ||
+    !Number.isInteger(options.minWords) ||
+    options.minWords < handBackMinWords
   ) {
     return undefined;
   }
 
-  return corpus === undefined
-    ? { minWords, files }
-    : { minWords, files, corpus };
+  return options;
 }
 
 // Undefined, with the reason on stderr, when the file cannot be read.
@@ -396,48 +428,63 @@ export function main(args: readonly string[], dir: string = storeDir): number {
     return 2;
   }
 
-  if (options.corpus !== undefined && isWithin(dir, options.corpus)) {
-    console.error(
-      '[ERROR] --corpus names the store or a folder inside it; leave --corpus out to check against the store',
-    );
+  const refused =
+    corpusRefusal(options.corpus, dir) ?? draftRefusal(options.files, dir);
+
+  if (refused !== undefined) {
+    console.error(refused);
 
     return 2;
   }
 
-  if (options.corpus !== undefined && !hasTextFiles(options.corpus)) {
-    console.error(
-      `[ERROR] ${options.corpus}: not a folder with text files to compare against`,
-    );
+  return checkDrafts(
+    options,
+    loadCorpus(options.minWords, options.corpus ?? dir),
+  );
+}
 
-    return 2;
+// Why the --corpus folder may not be compared against, or undefined when it may.
+function corpusRefusal(
+  corpus: string | undefined,
+  dir: string,
+): string | undefined {
+  if (corpus === undefined) {
+    return undefined;
   }
 
+  if (isWithin(dir, corpus)) {
+    return '[ERROR] --corpus names the store or a folder inside it; leave --corpus out to check against the store';
+  }
+
+  return hasTextFiles(corpus)
+    ? undefined
+    : `[ERROR] ${corpus}: not a folder with text files to compare against`;
+}
+
+// Why the drafts may not be checked, or undefined when they may.
+function draftRefusal(
+  files: readonly string[],
+  dir: string,
+): string | undefined {
   // Expanding such a folder would print the names of the store's files.
   if (
-    options.files.some(
+    files.some(
       (path) => isFolder(path) && (isWithin(dir, path) || isWithin(path, dir)),
     )
   ) {
-    console.error(
-      '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it',
-    );
-
-    return 2;
+    return '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it';
   }
 
-  const emptyFolder = options.files.find(
+  const emptyFolder = files.find(
     (path) => isFolder(path) && !hasTextFiles(path),
   );
 
-  if (emptyFolder !== undefined) {
-    console.error(
-      `[ERROR] ${emptyFolder}: a draft folder with no text files to check`,
-    );
+  return emptyFolder === undefined
+    ? undefined
+    : `[ERROR] ${emptyFolder}: a draft folder with no text files to check`;
+}
 
-    return 2;
-  }
-
-  const corpus = loadCorpus(options.minWords, options.corpus ?? dir);
+function checkDrafts(options: Options, corpus: Corpus): number {
   let found = 0;
   let unreadable = 0;
 

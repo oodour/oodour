@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse } from 'yaml';
-import { isRecord, type Assertion } from './eval-layout.ts';
+import { isRecord, type Assertion, type ToolUsedCheck } from './eval-layout.ts';
 
 export interface EvalCase {
   readonly name: string;
@@ -88,6 +88,34 @@ export function parseGrader(file: string, text: string): Assertion {
     throw new Error(`${file}: type must be tool_used or llm`);
   }
 
+  const call = toolCall(tool, inputMatch, file);
+
+  return {
+    name,
+    text: body,
+    withOnly: withOnly(arm, call.tool, file),
+    toolUsed: { ...call, ...callCounts(min, max, file) },
+  };
+}
+
+// How many matching calls a tool_used grader accepts: from min (default 1) to max (default no limit).
+function callCounts(
+  min: unknown,
+  max: unknown,
+  file: string,
+): Pick<ToolUsedCheck, 'min' | 'max'> {
+  return {
+    min: optionalCount(min, 'min', file) ?? 1,
+    max: optionalCount(max, 'max', file),
+  };
+}
+
+// The tool a tool_used grader counts calls of, and the pattern their input must match, or null for any input.
+function toolCall(
+  tool: unknown,
+  inputMatch: unknown,
+  file: string,
+): Pick<ToolUsedCheck, 'tool' | 'inputMatch'> {
   if (typeof tool !== 'string' || tool === '') {
     throw new Error(`${file}: a tool_used grader needs a tool`);
   }
@@ -96,17 +124,7 @@ export function parseGrader(file: string, text: string): Assertion {
     throw new Error(`${file}: input_match must be a string`);
   }
 
-  return {
-    name,
-    text: body,
-    withOnly: withOnly(arm, tool, file),
-    toolUsed: {
-      tool,
-      inputMatch: inputMatch ?? null,
-      min: optionalCount(min, 'min', file) ?? 1,
-      max: optionalCount(max, 'max', file),
-    },
-  };
+  return { tool, inputMatch: inputMatch ?? null };
 }
 
 function scaffoldScript(folder: string): string | null {
@@ -145,24 +163,49 @@ export function readCase(folder: string): EvalCase {
     timeout_seconds: timeoutSeconds,
   } = data;
 
+  const tools = toolNames(allowedTools, promptFile);
+  const minutes = timeoutMinutes(timeoutSeconds, promptFile);
+  const assertions = readGraders(join(folder, 'graders'));
+
+  return {
+    name: basename(folder),
+    folder: folder.replaceAll('\\', '/'),
+    prompt: body,
+    allowedTools: tools,
+    maxTurns: optionalCount(maxTurns, 'max_turns', promptFile),
+    timeoutMinutes: minutes,
+    scaffold: scaffoldScript(folder),
+    assertions,
+  };
+}
+
+function toolNames(value: unknown, promptFile: string): string[] {
   if (
-    !Array.isArray(allowedTools) ||
-    !allowedTools.every((tool) => typeof tool === 'string')
+    !Array.isArray(value) ||
+    !value.every((tool) => typeof tool === 'string')
   ) {
     throw new Error(
       `${promptFile}: allowed_tools must be a list of tool names`,
     );
   }
 
-  if (
-    timeoutSeconds !== undefined &&
-    (typeof timeoutSeconds !== 'number' || timeoutSeconds <= 0)
-  ) {
+  return value;
+}
+
+function timeoutMinutes(timeoutSeconds: unknown, promptFile: string): number {
+  if (timeoutSeconds === undefined) {
+    return defaultTimeoutMinutes;
+  }
+
+  if (typeof timeoutSeconds !== 'number' || timeoutSeconds <= 0) {
     throw new Error(`${promptFile}: timeout_seconds must be a positive number`);
   }
 
-  const graders = join(folder, 'graders');
-  const assertions = readdirSync(graders)
+  return timeoutSeconds / 60;
+}
+
+function readGraders(graders: string): Assertion[] {
+  return readdirSync(graders)
     .filter((name) => name.endsWith('.md'))
     .sort()
     .map((name) =>
@@ -171,18 +214,4 @@ export function readCase(folder: string): EvalCase {
         readFileSync(join(graders, name), 'utf8'),
       ),
     );
-
-  return {
-    name: basename(folder),
-    folder: folder.replaceAll('\\', '/'),
-    prompt: body,
-    allowedTools,
-    maxTurns: optionalCount(maxTurns, 'max_turns', promptFile),
-    timeoutMinutes:
-      timeoutSeconds === undefined
-        ? defaultTimeoutMinutes
-        : timeoutSeconds / 60,
-    scaffold: scaffoldScript(folder),
-    assertions,
-  };
 }

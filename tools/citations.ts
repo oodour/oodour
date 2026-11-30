@@ -36,25 +36,35 @@ export function attributedTitles(text: string): string[] {
     .replace(/\n {2,}/g, ' ')
     .split('\n')
     .flatMap((line) => {
-      const books = [...line.matchAll(/_([^_]+)_/g)].map(
-        (
-          // Stryker disable next-line StringLiteral: the group always takes part in a match, so the default never applies
-          [, title = ''],
-        ) => title.replace(/:.*/, ''),
-      );
+      const books = italicTitles(line);
 
       if (books.length > 0) {
         return books;
       }
 
-      const works = line.slice(line.indexOf(': ') + 2).split('; ');
-
-      return works.flatMap(
-        (work) => /(.+) \(\d{4}\)\.?$/.exec(work.trim())?.[1] ?? [],
-      );
+      return datedTitles(line);
     })
     .map((title) => title.trim())
     .filter((title) => /\s/.test(title));
+}
+
+// Titles set in italics, such as _Refactoring: Improving the Design_, without their subtitle.
+function italicTitles(line: string): string[] {
+  return [...line.matchAll(/_([^_]+)_/g)].map(
+    (
+      // Stryker disable next-line StringLiteral: the group always takes part in a match, so the default never applies
+      [, title = ''],
+    ) => title.replace(/:.*/, ''),
+  );
+}
+
+// Titles followed by a year, listed after a colon and separated by semicolons.
+function datedTitles(line: string): string[] {
+  const works = line.slice(line.indexOf(': ') + 2).split('; ');
+
+  return works.flatMap(
+    (work) => /(.+) \(\d{4}\)\.?$/.exec(work.trim())?.[1] ?? [],
+  );
 }
 
 export function sourceMentions(

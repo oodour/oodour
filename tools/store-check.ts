@@ -40,31 +40,40 @@ function decoded(target: string): string {
 // folder (name.md, github/repo/).
 export function indexedPaths(index: string): readonly string[] {
   return index.split('\n').flatMap((line) => {
-    const links = [...line.matchAll(/\]\(([^)\s]+)\)/g)]
-      .flatMap((match) => match.slice(1))
-      .map((target) => decoded(target.replace(/#.*/, '')))
-      .filter((target) => target !== '' && !/^[a-z]+:/i.test(target));
+    const links = linkTargets(line);
 
     if (!line.startsWith('|')) {
       return links;
     }
 
-    const ticked = [...line.matchAll(/`([^`]+)`/g)]
-      .flatMap((match) => match.slice(1))
-      .filter(
-        (cell) =>
-          /[./]/.test(cell) && !/\s/.test(cell) && !cell.startsWith('http'),
-      );
-    const bare = line
-      .split('|')
-      .map((cell) => cell.trim())
-      .filter(
-        (cell) =>
-          /^[^`\s()[\]]+(\.md|\/)$/.test(cell) && !cell.startsWith('http'),
-      );
-
-    return [...links, ...ticked, ...bare];
+    return [...links, ...tickedCells(line), ...bareCells(line)];
   });
+}
+
+function linkTargets(line: string): string[] {
+  return [...line.matchAll(/\]\(([^)\s]+)\)/g)]
+    .flatMap((match) => match.slice(1))
+    .map((target) => decoded(target.replace(/#.*/, '')))
+    .filter((target) => target !== '' && !/^[a-z]+:/i.test(target));
+}
+
+function tickedCells(line: string): string[] {
+  return [...line.matchAll(/`([^`]+)`/g)]
+    .flatMap((match) => match.slice(1))
+    .filter(
+      (cell) =>
+        /[./]/.test(cell) && !/\s/.test(cell) && !cell.startsWith('http'),
+    );
+}
+
+function bareCells(line: string): string[] {
+  return line
+    .split('|')
+    .map((cell) => cell.trim())
+    .filter(
+      (cell) =>
+        /^[^`\s()[\]]+(\.md|\/)$/.test(cell) && !cell.startsWith('http'),
+    );
 }
 
 function size(path: string): number {
@@ -101,10 +110,6 @@ export function checkEntry(
     cell,
     path: resolveCell(entryDir, cell),
   }));
-  const named = new Set(cells.map((cell) => basename(cell)));
-  const topFiles = readdirSync(entryDir).filter(
-    (name) => name.endsWith('.md') && name !== 'index.md',
-  );
 
   return {
     entry,
@@ -115,8 +120,17 @@ export function checkEntry(
     empty: resolved.flatMap(({ cell, path }) =>
       path !== undefined && size(path) === 0 ? [cell] : [],
     ),
-    unindexed: topFiles.filter((name) => !named.has(name)),
+    unindexed: unindexedFiles(entryDir, cells),
   };
+}
+
+// Markdown files at the top of an entry that no index cell names.
+function unindexedFiles(entryDir: string, cells: readonly string[]): string[] {
+  const named = new Set(cells.map((cell) => basename(cell)));
+
+  return readdirSync(entryDir).filter(
+    (name) => name.endsWith('.md') && name !== 'index.md' && !named.has(name),
+  );
 }
 
 export function describe(report: EntryReport): readonly string[] {

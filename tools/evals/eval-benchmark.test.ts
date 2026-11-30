@@ -147,7 +147,8 @@ test('summaryMarkdown prints the plugin-eval summary table once per model', () =
   );
 });
 
-test('writeBenchmark writes benchmark.json, benchmark.md and summary.md from the graded runs of the iteration', () => {
+// An iteration of demeter-chain on Opus, with a plugin arm and a no-plugin arm, holding the graded runs above.
+function gradedIteration(): string {
   const iteration = mkdtempSync(join(tmpdir(), 'eval-benchmark-'));
   writeFileSync(
     join(iteration, 'iteration.json'),
@@ -168,26 +169,38 @@ test('writeBenchmark writes benchmark.json, benchmark.md and summary.md from the
     JSON.stringify({ eval_id: 1, eval_name: 'demeter-chain' }),
   );
   runs.forEach((run) => {
-    const runDir = join(evalDir, run.config, `run-${String(run.runNumber)}`);
-    mkdirSync(runDir, { recursive: true });
-    writeFileSync(join(runDir, 'grading.json'), JSON.stringify(run.grading));
-    writeFileSync(join(runDir, 'timing.json'), JSON.stringify(run.timing));
+    writeRunFolder(evalDir, run);
   });
+
+  return iteration;
+}
+
+function writeRunFolder(evalDir: string, run: (typeof runs)[number]): void {
+  const runDir = join(evalDir, run.config, `run-${String(run.runNumber)}`);
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(join(runDir, 'grading.json'), JSON.stringify(run.grading));
+  writeFileSync(join(runDir, 'timing.json'), JSON.stringify(run.timing));
+}
+
+function writtenRunCount(file: string): number {
+  const written: unknown = JSON.parse(readFileSync(file, 'utf8'));
+
+  return typeof written === 'object' &&
+    written !== null &&
+    'runs' in written &&
+    Array.isArray(written.runs)
+    ? written.runs.length
+    : 0;
+}
+
+test('writeBenchmark writes benchmark.json, benchmark.md and summary.md from the graded runs of the iteration', () => {
+  const iteration = gradedIteration();
 
   writeBenchmark(iteration, 'oodour', '2026-11-30T00:00:00Z');
 
-  const written: unknown = JSON.parse(
-    readFileSync(join(iteration, 'benchmark.json'), 'utf8'),
-  );
-
   assert.deepEqual(
     [
-      typeof written === 'object' &&
-      written !== null &&
-      'runs' in written &&
-      Array.isArray(written.runs)
-        ? written.runs.length
-        : 0,
+      writtenRunCount(join(iteration, 'benchmark.json')),
       readFileSync(join(iteration, 'summary.md'), 'utf8').startsWith(
         'Model opus, judge blind Opus judge agents, cost $1.00',
       ),

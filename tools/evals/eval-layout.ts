@@ -18,6 +18,13 @@ export function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
+// The file's JSON object, or an empty one when the file holds some other JSON value.
+function readRecord(path: string): Readonly<Record<string, unknown>> {
+  const parsed = readJson(path);
+
+  return isRecord(parsed) ? parsed : {};
+}
+
 function absolute(path: string): string {
   return resolve(path).replaceAll('\\', '/');
 }
@@ -59,34 +66,47 @@ function runsPerModel(
     : null;
 }
 
+// A config's name and absolute plugin folder, or null for no plugin; none when the config is malformed.
+function configPlugin(
+  name: string,
+  config: unknown,
+): (readonly [string, string | null])[] {
+  if (!isRecord(config)) {
+    return [];
+  }
+
+  const { plugin } = config;
+
+  if (plugin === null) {
+    return [[name, null]];
+  }
+
+  return typeof plugin === 'string' ? [[name, absolute(plugin)]] : [];
+}
+
+// Each config's plugin, or null when there is no config or any one is malformed.
+function configPlugins(
+  configs: unknown,
+): (readonly [string, string | null])[] | null {
+  const entries = isRecord(configs) ? Object.entries(configs) : [];
+  const plugins = entries.flatMap(([name, config]) =>
+    configPlugin(name, config),
+  );
+
+  return plugins.length === 0 || plugins.length !== entries.length
+    ? null
+    : plugins;
+}
+
 // Relative plugin and case paths resolve against the folder the command runs in, the repository root.
 export function readIteration(iterationDir: string): Iteration {
   const file = `${iterationDir}/iteration.json`;
-  const parsed = readJson(file);
-  const description = isRecord(parsed) ? parsed : {};
-  const { configs, models, runs, cases } = description;
-  const entries = isRecord(configs) ? Object.entries(configs) : [];
-  const plugins = entries.flatMap(
-    ([name, config]): (readonly [string, string | null])[] => {
-      if (!isRecord(config)) {
-        return [];
-      }
-
-      const { plugin } = config;
-
-      if (plugin === null) {
-        return [[name, null]];
-      }
-
-      return typeof plugin === 'string' ? [[name, absolute(plugin)]] : [];
-    },
-  );
-
+  const { configs, models, runs, cases } = readRecord(file);
+  const plugins = configPlugins(configs);
   const counts = isStringList(models) ? runsPerModel(runs, models) : null;
 
   if (
-    plugins.length === 0 ||
-    plugins.length !== entries.length ||
+    plugins === null ||
     !isStringList(models) ||
     counts === null ||
     !isStringList(cases)
@@ -148,14 +168,13 @@ export function evalFolder(
   return `${iterationDir}/eval-${evalCase}-${model}`;
 }
 
+// A run folder below its eval folder, which evalFolder names.
 export function runFolder(
-  iterationDir: string,
-  evalCase: string,
-  model: string,
+  evalDir: string,
   config: string,
   run: number,
 ): string {
-  return `${evalFolder(iterationDir, evalCase, model)}/${config}/run-${String(run)}`;
+  return `${evalDir}/${config}/run-${String(run)}`;
 }
 
 // A run folder's eval folder, two levels up.

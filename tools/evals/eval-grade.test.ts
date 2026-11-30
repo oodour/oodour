@@ -168,9 +168,28 @@ function run({
   const projects = `${root}/projects`;
   const evalDir = `${iteration}/eval-real-audit-measured-opus`;
   const runDir = `${evalDir}/${config}/run-1`;
-  const cwd = 'D:\\work\\abc';
   mkdirSync(`${runDir}/outputs`, { recursive: true });
   mkdirSync(`${projects}/D--work-abc`, { recursive: true });
+  writeIteration(root, iteration, evalDir);
+  writeResult(runDir, stdout);
+
+  if (transcript) {
+    writeTranscript(projects);
+  }
+
+  return { runDir, projects };
+}
+
+// iteration.json with a plugin arm and a no-plugin arm, and the case's eval_metadata.json.
+function writeIteration(
+  root: string,
+  iteration: string,
+  evalDir: string,
+): void {
+  writeFileSync(
+    `${evalDir}/eval_metadata.json`,
+    JSON.stringify({ eval_id: 1, assertions: [hotspots, judged] }),
+  );
   writeFileSync(
     `${iteration}/iteration.json`,
     JSON.stringify({
@@ -183,14 +202,14 @@ function run({
       cases: ['evals/oodour-real/real-audit-measured'],
     }),
   );
-  writeFileSync(
-    `${evalDir}/eval_metadata.json`,
-    JSON.stringify({ eval_id: 1, assertions: [hotspots, judged] }),
-  );
+}
+
+// The run-slim output file of a session s1 in D:\work\abc, with the given stdout or a finished one.
+function writeResult(runDir: string, stdout: string | undefined): void {
   writeFileSync(
     `${runDir}/outputs/result.json`,
     JSON.stringify({
-      cwd,
+      cwd: 'D:\\work\\abc',
       ms: 2000,
       stdout:
         stdout ??
@@ -203,35 +222,34 @@ function run({
         }),
     }),
   );
+}
 
-  if (transcript) {
-    writeFileSync(
-      `${projects}/D--work-abc/s1.jsonl`,
-      [
-        JSON.stringify({
-          type: 'assistant',
-          message: {
-            content: [
-              {
-                type: 'tool_use',
-                id: 't',
-                name: 'Bash',
-                input: { command: 'node "x/oodour.ts" hotspots -- src' },
-              },
-            ],
-          },
-        }),
-        JSON.stringify({
-          type: 'user',
-          message: {
-            content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }],
-          },
-        }),
-      ].join('\n'),
-    );
-  }
-
-  return { runDir, projects };
+// The transcript of session s1: one Bash call to the hot-spot command, and its result.
+function writeTranscript(projects: string): void {
+  writeFileSync(
+    `${projects}/D--work-abc/s1.jsonl`,
+    [
+      JSON.stringify({
+        type: 'assistant',
+        message: {
+          content: [
+            {
+              type: 'tool_use',
+              id: 't',
+              name: 'Bash',
+              input: { command: 'node "x/oodour.ts" hotspots -- src' },
+            },
+          ],
+        },
+      }),
+      JSON.stringify({
+        type: 'user',
+        message: {
+          content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }],
+        },
+      }),
+    ].join('\n'),
+  );
 }
 
 function gradingOf(runDir: string) {
@@ -239,6 +257,19 @@ function gradingOf(runDir: string) {
     JSON.parse(readFileSync(`${runDir}/grading.json`, 'utf8')),
     'grading.json',
   );
+}
+
+function timingOf(runDir: string) {
+  return parseTiming(
+    JSON.parse(readFileSync(`${runDir}/timing.json`, 'utf8')),
+    'timing.json',
+  );
+}
+
+function callCountOf(runDir: string): number {
+  return readFileSync(`${runDir}/outputs/calls.jsonl`, 'utf8')
+    .split('\n')
+    .filter(Boolean).length;
 }
 
 test('gradeRunDir writes timing, calls, final report and grading from the run output and transcript', () => {
@@ -252,14 +283,9 @@ test('gradeRunDir writes timing, calls, final report and grading from the run ou
 
   assert.deepEqual(
     [
-      parseTiming(
-        JSON.parse(readFileSync(`${runDir}/timing.json`, 'utf8')),
-        'timing.json',
-      ),
+      timingOf(runDir),
       gradingOf(runDir).expectations.map(({ name, passed }) => [name, passed]),
-      readFileSync(`${runDir}/outputs/calls.jsonl`, 'utf8')
-        .split('\n')
-        .filter(Boolean).length,
+      callCountOf(runDir),
       readFileSync(`${runDir}/outputs/final.md`, 'utf8'),
     ],
     [

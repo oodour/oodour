@@ -79,37 +79,37 @@ const result = {
   ],
 };
 
+const caseASummary = {
+  name: 'case-a',
+  arms: {
+    with: {
+      runs: 2,
+      passed: 1,
+      errored: 0,
+      meanScore: 0.75,
+      criteria: { c1: 1, c2: 0.5 },
+      skillFired: 0.5,
+      leafRead: undefined,
+    },
+    without: {
+      runs: 2,
+      passed: 0,
+      errored: 0,
+      meanScore: 0.25,
+      criteria: { c1: 0, c2: 0.5 },
+      skillFired: undefined,
+      leafRead: undefined,
+    },
+  },
+};
+
 test('a summary gives each arm its score, passes, criterion rates and how often the skill fired', () => {
   const summary = summarise(result);
 
   assert.equal(summary.model, 'claude-opus-5-5');
   assert.equal(summary.judge, 'claude-sonnet-5-5');
   assert.equal(summary.costUsd, 1.5);
-  assert.deepEqual(summary.cases, [
-    {
-      name: 'case-a',
-      arms: {
-        with: {
-          runs: 2,
-          passed: 1,
-          errored: 0,
-          meanScore: 0.75,
-          criteria: { c1: 1, c2: 0.5 },
-          skillFired: 0.5,
-          leafRead: undefined,
-        },
-        without: {
-          runs: 2,
-          passed: 0,
-          errored: 0,
-          meanScore: 0.25,
-          criteria: { c1: 0, c2: 0.5 },
-          skillFired: undefined,
-          leafRead: undefined,
-        },
-      },
-    },
-  ]);
+  assert.deepEqual(summary.cases, [caseASummary]);
 });
 
 const withLeafRead = (skillFired: boolean, leafRead: boolean) => ({
@@ -443,41 +443,47 @@ test('a result that is not an eval result is refused with the field that is wron
   );
 });
 
-test('each refusal names the full path of the field that is wrong', () => {
-  const refused = (value: unknown, field: string): void => {
-    assert.throws(() => summarise(value), {
-      message: `not an eval result: ${field} is missing or has the wrong type`,
-    });
-  };
-  const withRuns = (runs: unknown): unknown => ({
+function refused(value: unknown, field: string): void {
+  assert.throws(() => summarise(value), {
+    message: `not an eval result: ${field} is missing or has the wrong type`,
+  });
+}
+
+function withRuns(runs: unknown): unknown {
+  return {
     suite: {},
     costUsd: 0,
     cases: [{ name: 'x', arms: { with: runs } }],
-  });
+  };
+}
 
-  refused(null, 'result');
-  refused('text', 'result');
-  refused({ cases: [] }, 'suite');
-  refused({ cases: [], suite: {} }, 'costUsd');
-  refused({ suite: {}, costUsd: 0, cases: [{ arms: {} }] }, 'cases[0].name');
-  refused(withRuns('nope'), 'cases[0].arms.with');
-  refused(
+const refusals: readonly (readonly [unknown, string])[] = [
+  [null, 'result'],
+  ['text', 'result'],
+  [{ cases: [] }, 'suite'],
+  [{ cases: [], suite: {} }, 'costUsd'],
+  [{ suite: {}, costUsd: 0, cases: [{ arms: {} }] }, 'cases[0].name'],
+  [withRuns('nope'), 'cases[0].arms.with'],
+  [
     { suite: {}, costUsd: 0, cases: [{ name: 'x', arms: [] }] },
     'cases[0].arms',
-  );
-  refused(withRuns([{ score: 1 }]), 'cases[0].arms.with[0].passed');
-  refused(
-    withRuns([{ score: 1, passed: true }]),
-    'cases[0].arms.with[0].graders',
-  );
-  refused(
+  ],
+  [withRuns([{ score: 1 }]), 'cases[0].arms.with[0].passed'],
+  [withRuns([{ score: 1, passed: true }]), 'cases[0].arms.with[0].graders'],
+  [
     withRuns([{ score: 1, passed: true, graders: [{ passed: true }] }]),
     'cases[0].arms.with[0].graders[0].name',
-  );
-  refused(
+  ],
+  [
     withRuns([{ score: 1, passed: true, graders: [{ name: 'c1' }] }]),
     'cases[0].arms.with[0].graders[0].passed',
-  );
+  ],
+];
+
+test('each refusal names the full path of the field that is wrong', () => {
+  for (const [value, field] of refusals) {
+    refused(value, field);
+  }
 });
 
 test('a run counts as errored only when its error is set', () => {

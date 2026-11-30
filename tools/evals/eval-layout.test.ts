@@ -39,39 +39,39 @@ test('readIteration gives the configurations in file order with absolute plugin 
   });
 });
 
+function readsIteration(description: unknown): boolean {
+  try {
+    readIteration(iterationWith(description));
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const good = {
+  configs: { a: { plugin: 'p' } },
+  models: ['m'],
+  runs: 1,
+  cases: ['c'],
+};
+
+const broken = [
+  { ...good, configs: {} },
+  { ...good, configs: { a: {} } },
+  { ...good, configs: { a: { plugin: 'p' }, b: { plugin: 3 } } },
+  { ...good, models: [] },
+  { ...good, models: ['m', 4] },
+  { ...good, runs: 0 },
+  { ...good, runs: 1.5 },
+  { ...good, runs: { other: 3 } },
+  { ...good, cases: [] },
+  { configs: good.configs, models: good.models, runs: 1 },
+];
+
 test('readIteration refuses a file without configs, models, whole runs or cases, or a configuration without a plugin key', () => {
-  const good = {
-    configs: { a: { plugin: 'p' } },
-    models: ['m'],
-    runs: 1,
-    cases: ['c'],
-  };
-  const broken = [
-    { ...good, configs: {} },
-    { ...good, configs: { a: {} } },
-    { ...good, configs: { a: { plugin: 'p' }, b: { plugin: 3 } } },
-    { ...good, models: [] },
-    { ...good, models: ['m', 4] },
-    { ...good, runs: 0 },
-    { ...good, runs: 1.5 },
-    { ...good, runs: { other: 3 } },
-    { ...good, cases: [] },
-    { configs: good.configs, models: good.models, runs: 1 },
-  ];
-
   assert.deepEqual(readIteration(iterationWith(good)).runs, { m: 1 });
-  assert.deepEqual(
-    broken.filter((description) => {
-      try {
-        readIteration(iterationWith(description));
-
-        return true;
-      } catch {
-        return false;
-      }
-    }),
-    [],
-  );
+  assert.deepEqual(broken.filter(readsIteration), []);
 });
 
 test('isAssertion takes a named grader text with its arm and a tool_used check or null', () => {

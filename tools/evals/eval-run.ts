@@ -80,7 +80,11 @@ export function planRuns(
           plugin,
           model,
           run,
-          runDir: runFolder(iterationDir, caseName, model, config, run),
+          runDir: runFolder(
+            evalFolder(iterationDir, caseName, model),
+            config,
+            run,
+          ),
           workCopy: `${workRoot}/${label}/${opaque(iterationDir, caseName, config, model, run)}`,
         })),
       ),
@@ -177,42 +181,55 @@ export function setup(
         .filter((run) => run.caseName === evalCase.name)
         .map((run) => run.model),
     ).forEach((model) => {
-      const folder = evalFolder(iterationDir, evalCase.name, model);
-      const metadata = {
-        eval_id: evalCase.id,
-        eval_name: evalCase.name,
-        prompt: evalCase.prompt,
-        allowed_tools: evalCase.allowedTools,
-        max_turns: evalCase.maxTurns,
-        assertions: evalCase.assertions,
-      };
-      mkdirSync(folder, { recursive: true });
-      writeFileSync(
-        `${folder}/eval_metadata.json`,
-        `${JSON.stringify(metadata, null, 2)}\n`,
-      );
-      writeFileSync(`${folder}/prompt.md`, `${evalCase.prompt}\n`);
+      writeEvalFolder(evalFolder(iterationDir, evalCase.name, model), evalCase);
     });
   });
 
   const made = plan.filter((run) => !existsSync(run.workCopy));
 
   made.forEach((run) => {
-    const { scaffold: script } = caseNamed(cases, run.caseName);
-    mkdirSync(run.workCopy, { recursive: true });
-
-    if (script !== null) {
-      scaffold(script, run.workCopy);
-    }
-
-    if (existsSync(join(run.workCopy, '.claude', 'settings.json'))) {
-      throw new Error(
-        `the scaffold of ${run.caseName} wrote ${run.workCopy}/.claude/settings.json, which would apply to the session`,
-      );
-    }
+    makeWorkCopy(run, caseNamed(cases, run.caseName).scaffold, scaffold);
   });
 
   return made.map((run) => run.workCopy);
+}
+
+function writeEvalFolder(
+  folder: string,
+  evalCase: EvalCase & { readonly id: number },
+): void {
+  const metadata = {
+    eval_id: evalCase.id,
+    eval_name: evalCase.name,
+    prompt: evalCase.prompt,
+    allowed_tools: evalCase.allowedTools,
+    max_turns: evalCase.maxTurns,
+    assertions: evalCase.assertions,
+  };
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    `${folder}/eval_metadata.json`,
+    `${JSON.stringify(metadata, null, 2)}\n`,
+  );
+  writeFileSync(`${folder}/prompt.md`, `${evalCase.prompt}\n`);
+}
+
+function makeWorkCopy(
+  run: PlannedRun,
+  script: string | null,
+  scaffold: Scaffold,
+): void {
+  mkdirSync(run.workCopy, { recursive: true });
+
+  if (script !== null) {
+    scaffold(script, run.workCopy);
+  }
+
+  if (existsSync(join(run.workCopy, '.claude', 'settings.json'))) {
+    throw new Error(
+      `the scaffold of ${run.caseName} wrote ${run.workCopy}/.claude/settings.json, which would apply to the session`,
+    );
+  }
 }
 
 function caseNamed<T extends Pick<EvalCase, 'name'>>(
@@ -342,24 +359,11 @@ function heavyLock(lock: Lock, args: readonly string[]): number {
   );
 }
 
-async function withHeavyLock<T>(
-  lock: Lock | null,
-  task: string,
-  minutes: number,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (lock === null) {
-    return work();
-  }
-
-  const slot = [
-    '--owner',
-    lock.owner,
-    '--task',
-    task,
-    '--minutes',
-    String(minutes),
-  ];
+// Waits for the slot, then retries acquiring it every 30 seconds until it is held.
+async function acquireHeavyLock(
+  lock: Lock,
+  slot: readonly string[],
+): Promise<void> {
   const acquire = [...slot, '--pid', String(process.pid)];
   heavyLock(lock, ['wait', ...slot]);
 
@@ -373,6 +377,26 @@ async function withHeavyLock<T>(
     await new Promise((done) => setTimeout(done, 30_000));
     code = heavyLock(lock, ['acquire', ...acquire]);
   }
+}
+
+async function withHeavyLock<T>(
+  lock: Lock | null,
+  task: string,
+  minutes: number,
+  work: () => Promise<T>,
+): Promise<T> {
+  if (lock === null) {
+    return work();
+  }
+
+  await acquireHeavyLock(lock, [
+    '--owner',
+    lock.owner,
+    '--task',
+    task,
+    '--minutes',
+    String(minutes),
+  ]);
 
   try {
     return await work();

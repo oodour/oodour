@@ -23,6 +23,7 @@ import {
   isRecord,
   readIteration,
   readJson,
+  type GradedRunFolder,
 } from './eval-layout.ts';
 
 export interface Stats {
@@ -62,33 +63,35 @@ function signed(value: number, digits: number): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(digits)}`;
 }
 
-function runEntry({ evalId, config, runNumber, grading, timing }: GradedRun) {
-  const {
-    summary,
-    execution_metrics: metrics,
-    user_notes_summary: notes,
-  } = grading;
+function runEntry(run: GradedRun) {
+  const notes = run.grading.user_notes_summary;
 
   return {
-    eval_id: evalId,
-    configuration: config,
-    run_number: runNumber,
-    result: {
-      pass_rate: summary.pass_rate,
-      passed: summary.passed,
-      failed: summary.failed,
-      total: summary.total,
-      time_seconds: timing.total_duration_seconds,
-      tokens: timing.total_tokens,
-      tool_calls: metrics.total_tool_calls,
-      errors: metrics.errors_encountered,
-    },
-    expectations: grading.expectations,
+    eval_id: run.evalId,
+    configuration: run.config,
+    run_number: run.runNumber,
+    result: runResult(run.grading, run.timing),
+    expectations: run.grading.expectations,
     notes: [
       ...notes.uncertainties,
       ...notes.needs_review,
       ...notes.workarounds,
     ],
+  };
+}
+
+function runResult(grading: Grading, timing: Timing) {
+  const { summary, execution_metrics: metrics } = grading;
+
+  return {
+    pass_rate: summary.pass_rate,
+    passed: summary.passed,
+    failed: summary.failed,
+    total: summary.total,
+    time_seconds: timing.total_duration_seconds,
+    tokens: timing.total_tokens,
+    tool_calls: metrics.total_tool_calls,
+    errors: metrics.errors_encountered,
   };
 }
 
@@ -121,44 +124,54 @@ export function benchmark(
   const [primary, baseline] = options.configs.map((config) =>
     configSummary(entries, config),
   );
+
+  return {
+    metadata: benchmarkMetadata(runs, options),
+    runs: entries,
+    run_summary: { ...perConfig, delta: delta(primary, baseline) },
+    notes: [],
+  };
+}
+
+function benchmarkMetadata(
+  runs: readonly GradedRun[],
+  options: BenchmarkOptions,
+) {
+  return {
+    skill_name: options.skillName,
+    skill_path: options.skillPath,
+    executor_model: options.executorModel,
+    analyzer_model: '<model-name>',
+    timestamp: options.timestamp,
+    evals_run: [...new Set(runs.map((run) => run.evalId))].sort(
+      (left, right) => left - right,
+    ),
+    runs_per_configuration: runsPerConfiguration(runs),
+  };
+}
+
+// The most runs any case has in one configuration.
+function runsPerConfiguration(runs: readonly GradedRun[]): number {
   const counts = runs.reduce<ReadonlyMap<string, number>>((found, run) => {
     const key = `${run.evalName}\0${run.config}`;
 
     return new Map([...found, [key, (found.get(key) ?? 0) + 1]]);
   }, new Map());
 
+  return Math.max(0, ...counts.values());
+}
+
+function delta(
+  primary: ConfigSummary | undefined,
+  baseline: ConfigSummary | undefined,
+) {
+  const difference = (metric: keyof ConfigSummary): number =>
+    (primary?.[metric].mean ?? 0) - (baseline?.[metric].mean ?? 0);
+
   return {
-    metadata: {
-      skill_name: options.skillName,
-      skill_path: options.skillPath,
-      executor_model: options.executorModel,
-      analyzer_model: '<model-name>',
-      timestamp: options.timestamp,
-      evals_run: [...new Set(runs.map((run) => run.evalId))].sort(
-        (left, right) => left - right,
-      ),
-      runs_per_configuration: Math.max(0, ...counts.values()),
-    },
-    runs: entries,
-    run_summary: {
-      ...perConfig,
-      delta: {
-        pass_rate: signed(
-          (primary?.pass_rate.mean ?? 0) - (baseline?.pass_rate.mean ?? 0),
-          2,
-        ),
-        time_seconds: signed(
-          (primary?.time_seconds.mean ?? 0) -
-            (baseline?.time_seconds.mean ?? 0),
-          1,
-        ),
-        tokens: signed(
-          (primary?.tokens.mean ?? 0) - (baseline?.tokens.mean ?? 0),
-          0,
-        ),
-      },
-    },
-    notes: [],
+    pass_rate: signed(difference('pass_rate'), 2),
+    time_seconds: signed(difference('time_seconds'), 1),
+    tokens: signed(difference('tokens'), 0),
   };
 }
 
@@ -191,40 +204,56 @@ function share(values: readonly boolean[]): number | undefined {
 
 export function armSummary(gradings: readonly Grading[]): ArmSummary {
   const all = gradings.flatMap((grading) => grading.expectations);
-  const indicator = (name: string): number | undefined =>
-    share(all.filter((item) => item.name === name).map(({ passed }) => passed));
-  const criteria = [
-    ...new Set(
-      all
-        .filter(({ name }) => !indicatorNames.includes(name))
-        .map(({ name }) => name),
-    ),
-  ];
-  const scores = gradings.map(
-    (grading) =>
-      share(scored(grading.expectations).map(({ passed }) => passed)) ?? 0,
-  );
 
   return {
     runs: gradings.length,
     passed: gradings.filter(fullyPassed).length,
     errored: gradings.filter((grading) => grading.session_error !== null)
       .length,
-    meanScore:
-      scores.length === 0
-        ? 0
-        : scores.reduce((sum, score) => sum + score, 0) / scores.length,
-    criteria: Object.fromEntries(
-      criteria.map((name) => [
-        name,
-        share(
-          all.filter((item) => item.name === name).map(({ passed }) => passed),
-        ) ?? 0,
-      ]),
-    ),
-    skillFired: indicator('skill-fired'),
-    leafRead: indicator('leaf-read'),
+    meanScore: meanScore(gradings),
+    criteria: criteriaRates(all),
+    skillFired: passShare(all, 'skill-fired'),
+    leafRead: passShare(all, 'leaf-read'),
   };
+}
+
+function passShare(
+  expectations: readonly GradedExpectation[],
+  name: string,
+): number | undefined {
+  return share(
+    expectations
+      .filter((item) => item.name === name)
+      .map(({ passed }) => passed),
+  );
+}
+
+// The share of scored expectations each run passed, averaged over the runs.
+function meanScore(gradings: readonly Grading[]): number {
+  const scores = gradings.map(
+    (grading) =>
+      share(scored(grading.expectations).map(({ passed }) => passed)) ?? 0,
+  );
+
+  return scores.length === 0
+    ? 0
+    : scores.reduce((sum, score) => sum + score, 0) / scores.length;
+}
+
+function criteriaRates(
+  expectations: readonly GradedExpectation[],
+): Record<string, number> {
+  const criteria = [
+    ...new Set(
+      expectations
+        .filter(({ name }) => !indicatorNames.includes(name))
+        .map(({ name }) => name),
+    ),
+  ];
+
+  return Object.fromEntries(
+    criteria.map((name) => [name, passShare(expectations, name) ?? 0]),
+  );
 }
 
 // One table per model: a row per case and configuration, then the overall rows.
@@ -232,37 +261,50 @@ export function summaryMarkdown(runs: readonly GradedRun[]): string {
   const models = [...new Set(runs.map((run) => run.model))].sort();
 
   return models
-    .map((model) => {
-      const own = runs.filter((run) => run.model === model);
-      const cases: CaseSummary[] = [...new Set(own.map((run) => run.caseName))]
-        .sort()
-        .map((name) => {
-          const ofCase = own.filter((run) => run.caseName === name);
-          const configs = [...new Set(ofCase.map((run) => run.config))];
-
-          return {
-            name,
-            arms: Object.fromEntries(
-              configs.map((config) => [
-                config,
-                armSummary(
-                  ofCase
-                    .filter((run) => run.config === config)
-                    .map((run) => run.grading),
-                ),
-              ]),
-            ),
-          };
-        });
-
-      return formatReport({
+    .map((model) =>
+      modelReport(
         model,
-        judge: 'blind Opus judge agents',
-        costUsd: own.reduce((sum, run) => sum + run.timing.total_cost_usd, 0),
-        cases,
-      });
-    })
+        runs.filter((run) => run.model === model),
+      ),
+    )
     .join('\n\n');
+}
+
+function modelReport(model: string, own: readonly GradedRun[]): string {
+  const cases = [...new Set(own.map((run) => run.caseName))]
+    .sort()
+    .map((name) =>
+      caseSummary(
+        name,
+        own.filter((run) => run.caseName === name),
+      ),
+    );
+
+  return formatReport({
+    model,
+    judge: 'blind Opus judge agents',
+    costUsd: own.reduce((sum, run) => sum + run.timing.total_cost_usd, 0),
+    cases,
+  });
+}
+
+// One case's arms, a summary per configuration its runs ran in.
+function caseSummary(name: string, ofCase: readonly GradedRun[]): CaseSummary {
+  const configs = [...new Set(ofCase.map((run) => run.config))];
+
+  return {
+    name,
+    arms: Object.fromEntries(
+      configs.map((config) => [
+        config,
+        armSummary(
+          ofCase
+            .filter((run) => run.config === config)
+            .map((run) => run.grading),
+        ),
+      ]),
+    ),
+  };
 }
 
 function evalMetadata(evalFolder: string): {
@@ -281,6 +323,48 @@ function evalMetadata(evalFolder: string): {
   return { evalId: id, caseName: name };
 }
 
+function twoConfigs(
+  configs: Readonly<Record<string, unknown>>,
+  iteration: string,
+): readonly [string, string] {
+  const names = Object.keys(configs);
+  const [first, second] = names;
+
+  if (names.length !== 2 || first === undefined || second === undefined) {
+    throw new Error(
+      `iteration.json in ${iteration} must name two configs; it names ${String(names.length)}`,
+    );
+  }
+
+  return [first, second];
+}
+
+function readGradedRun({
+  evalName,
+  config,
+  run,
+  runDir,
+}: GradedRunFolder): GradedRun {
+  const { evalId, caseName } = evalMetadata(evalFolderOf(runDir));
+
+  return {
+    evalName,
+    evalId,
+    caseName,
+    model: basename(evalFolderOf(runDir)).slice(`eval-${caseName}-`.length),
+    config,
+    runNumber: run,
+    grading: parseGrading(
+      readJson(join(runDir, 'grading.json')),
+      join(runDir, 'grading.json'),
+    ),
+    timing: parseTiming(
+      readJson(join(runDir, 'timing.json')),
+      join(runDir, 'timing.json'),
+    ),
+  };
+}
+
 // iteration.json names the two configurations, the one under test first; its `models` name the executors.
 export function writeBenchmark(
   iteration: string,
@@ -288,40 +372,8 @@ export function writeBenchmark(
   timestamp: string,
 ): void {
   const { configs, models } = readIteration(iteration);
-  const [first, second] = Object.keys(configs);
-
-  if (
-    Object.keys(configs).length !== 2 ||
-    first === undefined ||
-    second === undefined
-  ) {
-    throw new Error(
-      `iteration.json in ${iteration} must name two configs; it names ${String(Object.keys(configs).length)}`,
-    );
-  }
-
-  const runs = gradedRuns(iteration).map(
-    ({ evalName, config, run, runDir }) => {
-      const { evalId, caseName } = evalMetadata(evalFolderOf(runDir));
-
-      return {
-        evalName,
-        evalId,
-        caseName,
-        model: basename(evalFolderOf(runDir)).slice(`eval-${caseName}-`.length),
-        config,
-        runNumber: run,
-        grading: parseGrading(
-          readJson(join(runDir, 'grading.json')),
-          join(runDir, 'grading.json'),
-        ),
-        timing: parseTiming(
-          readJson(join(runDir, 'timing.json')),
-          join(runDir, 'timing.json'),
-        ),
-      };
-    },
-  );
+  const [first, second] = twoConfigs(configs, iteration);
+  const runs = gradedRuns(iteration).map(readGradedRun);
   const result = benchmark(runs, {
     configs: [first, second],
     skillName,
@@ -330,6 +382,15 @@ export function writeBenchmark(
     timestamp,
   });
 
+  writeReports(iteration, result, runs);
+}
+
+// benchmark.json and benchmark.md in skill-creator's form, and summary.md with a table per model.
+function writeReports(
+  iteration: string,
+  result: ReturnType<typeof benchmark>,
+  runs: readonly GradedRun[],
+): void {
   writeFileSync(
     join(iteration, 'benchmark.json'),
     `${JSON.stringify(result, null, 2)}\n`,
@@ -348,22 +409,7 @@ function titled(config: string): string {
 export function benchmarkMarkdown(
   result: ReturnType<typeof benchmark>,
 ): string {
-  const { metadata, run_summary: summary } = result;
-  const [first = '', second = ''] = Object.keys(summary).filter(
-    (key) => key !== 'delta',
-  );
-  const measure = (
-    config: string,
-    metric: 'pass_rate' | 'time_seconds' | 'tokens',
-    format: (value: number) => string,
-  ): string => {
-    const { mean, stddev } = configSummary(result.runs, config)[metric];
-
-    return `${format(mean)} ± ${format(stddev)}`;
-  };
-  const percent = (value: number): string => `${(value * 100).toFixed(0)}%`;
-  const seconds = (value: number): string => `${value.toFixed(1)}s`;
-  const count = (value: number): string => value.toFixed(0);
+  const { metadata } = result;
   const runs = metadata.runs_per_configuration;
 
   return [
@@ -375,13 +421,40 @@ export function benchmarkMarkdown(
     '',
     '## Summary',
     '',
-    `| Metric | ${titled(first)} | ${titled(second)} | Delta |`,
-    '|--------|------------|---------------|-------|',
-    `| Pass Rate | ${measure(first, 'pass_rate', percent)} | ${measure(second, 'pass_rate', percent)} | ${summary.delta.pass_rate} |`,
-    `| Time | ${measure(first, 'time_seconds', seconds)} | ${measure(second, 'time_seconds', seconds)} | ${summary.delta.time_seconds}s |`,
-    `| Tokens | ${measure(first, 'tokens', count)} | ${measure(second, 'tokens', count)} | ${summary.delta.tokens} |`,
+    ...summaryTable(result),
     '',
   ].join('\n');
+}
+
+const percent = (value: number): string => `${(value * 100).toFixed(0)}%`;
+const seconds = (value: number): string => `${value.toFixed(1)}s`;
+const count = (value: number): string => value.toFixed(0);
+
+// The two configurations' means and standard deviations, each metric on a row, with the delta between them.
+function summaryTable(result: ReturnType<typeof benchmark>): string[] {
+  const summary = result.run_summary;
+  const [first = '', second = ''] = Object.keys(summary).filter(
+    (key) => key !== 'delta',
+  );
+  const measure = (
+    metric: keyof ConfigSummary,
+    format: (value: number) => string,
+  ): string =>
+    [first, second]
+      .map((config) => {
+        const { mean, stddev } = configSummary(result.runs, config)[metric];
+
+        return `${format(mean)} ± ${format(stddev)}`;
+      })
+      .join(' | ');
+
+  return [
+    `| Metric | ${titled(first)} | ${titled(second)} | Delta |`,
+    '|--------|------------|---------------|-------|',
+    `| Pass Rate | ${measure('pass_rate', percent)} | ${summary.delta.pass_rate} |`,
+    `| Time | ${measure('time_seconds', seconds)} | ${summary.delta.time_seconds}s |`,
+    `| Tokens | ${measure('tokens', count)} | ${summary.delta.tokens} |`,
+  ];
 }
 
 function rounded(value: number): number {

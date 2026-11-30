@@ -36,52 +36,41 @@ test('frontMatter splits the YAML mapping from the trimmed body, and refuses a f
   assert.throws(() => frontMatter('---\n- a\n---\nB', 'f.md'), /not a mapping/);
 });
 
-test('a tool_used grader takes its tool, input pattern, bounds from 1 with no maximum by default, and its arm', () => {
-  const grader = (front: string): ReturnType<typeof parseGrader> =>
-    parseGrader(
-      'graders/g.md',
-      `---\ntype: tool_used\n${front}\n---\n\nIt ran.\n`,
-    );
+function toolUsedGrader(front: string): ReturnType<typeof parseGrader> {
+  return parseGrader(
+    'graders/g.md',
+    `---\ntype: tool_used\n${front}\n---\n\nIt ran.\n`,
+  );
+}
 
+// The grader g.md, whose body is "It ran.", with its arm and tool_used check.
+function ranGrader(
+  withOnly: boolean,
+  toolUsed: NonNullable<ReturnType<typeof parseGrader>['toolUsed']>,
+): ReturnType<typeof parseGrader> {
+  return { name: 'g', text: 'It ran.', withOnly, toolUsed };
+}
+
+test('a tool_used grader takes its tool, input pattern, bounds from 1 with no maximum by default, and its arm', () => {
   assert.deepEqual(
     [
-      grader(
+      toolUsedGrader(
         "tool: Bash\ninput_match: 'oodour\\.ts\\\\?\"? hotspots -- '\narm: with-only",
       ),
-      grader('tool: Agent\nmin: 0\nmax: 0\narm: both'),
-      grader('tool: Skill'),
-      grader('tool: Read'),
+      toolUsedGrader('tool: Agent\nmin: 0\nmax: 0\narm: both'),
+      toolUsedGrader('tool: Skill'),
+      toolUsedGrader('tool: Read'),
     ],
     [
-      {
-        name: 'g',
-        text: 'It ran.',
-        withOnly: true,
-        toolUsed: {
-          tool: 'Bash',
-          inputMatch: 'oodour\\.ts\\\\?"? hotspots -- ',
-          min: 1,
-          max: null,
-        },
-      },
-      {
-        name: 'g',
-        text: 'It ran.',
-        withOnly: false,
-        toolUsed: { tool: 'Agent', inputMatch: null, min: 0, max: 0 },
-      },
-      {
-        name: 'g',
-        text: 'It ran.',
-        withOnly: true,
-        toolUsed: { tool: 'Skill', inputMatch: null, min: 1, max: null },
-      },
-      {
-        name: 'g',
-        text: 'It ran.',
-        withOnly: false,
-        toolUsed: { tool: 'Read', inputMatch: null, min: 1, max: null },
-      },
+      ranGrader(true, {
+        tool: 'Bash',
+        inputMatch: 'oodour\\.ts\\\\?"? hotspots -- ',
+        min: 1,
+        max: null,
+      }),
+      ranGrader(false, { tool: 'Agent', inputMatch: null, min: 0, max: 0 }),
+      ranGrader(true, { tool: 'Skill', inputMatch: null, min: 1, max: null }),
+      ranGrader(false, { tool: 'Read', inputMatch: null, min: 1, max: null }),
     ],
   );
 });

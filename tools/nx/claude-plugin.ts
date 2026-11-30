@@ -202,8 +202,25 @@ export function pluginTargets(
 ): Record<string, TargetConfiguration> {
   const evals = `evals/${name}`;
   const assembled = `dist/eval/${name}`;
-  const evalFolders = [evals, `${evals}-real`].filter(exists);
 
+  return {
+    ...evalTargets(root, evals, assembled),
+    'cli-copy': cliCopyTarget(root, evals, assembled),
+    validate: {
+      command: `claude plugin validate --strict ${root}`,
+      cache: true,
+      inputs: ['default', { runtime: 'claude --version' }],
+      outputs: [],
+    },
+    ...sourceTargets(markdown, [evals, `${evals}-real`].filter(exists)),
+  };
+}
+
+function evalTargets(
+  root: string,
+  evals: string,
+  assembled: string,
+): Record<string, TargetConfiguration> {
   return {
     'pre-eval': assembleTarget(root, evals, assembled),
     'pre-eval-real': assembleTarget(root, `${evals}-real`, `${assembled}-real`),
@@ -219,27 +236,37 @@ export function pluginTargets(
       dependsOn: ['pre-eval-real'],
       cache: false,
     },
-    // Until the packages are published: the plugin as it will call the CLI package, installed from the packed tarballs,
-    // for slim `claude -p` runs. A plugin loaded from a folder gets no automatic install of its dependencies.
-    'cli-copy': {
-      executor: 'nx:run-commands',
-      options: {
-        commands: [
-          `node tools/nx/claude-plugin.ts assemble ${root} ${evals} ${assembled}-cli`,
-          `node tools/nx/claude-plugin.ts use-cli ${assembled}-cli`,
-          `npm install --prefix ${assembled}-cli --ignore-scripts --no-audit --no-fund`,
-        ],
-        parallel: false,
-      },
-      dependsOn: [{ projects: ['core', 'cli'], target: 'pack' }],
-      cache: false,
+  };
+}
+
+// Until the packages are published: the plugin as it will call the CLI package, installed from the packed tarballs,
+// for slim `claude -p` runs. A plugin loaded from a folder gets no automatic install of its dependencies.
+function cliCopyTarget(
+  root: string,
+  evals: string,
+  assembled: string,
+): TargetConfiguration {
+  return {
+    executor: 'nx:run-commands',
+    options: {
+      commands: [
+        `node tools/nx/claude-plugin.ts assemble ${root} ${evals} ${assembled}-cli`,
+        `node tools/nx/claude-plugin.ts use-cli ${assembled}-cli`,
+        `npm install --prefix ${assembled}-cli --ignore-scripts --no-audit --no-fund`,
+      ],
+      parallel: false,
     },
-    validate: {
-      command: `claude plugin validate --strict ${root}`,
-      cache: true,
-      inputs: ['default', { runtime: 'claude --version' }],
-      outputs: [],
-    },
+    dependsOn: [{ projects: ['core', 'cli'], target: 'pack' }],
+    cache: false,
+  };
+}
+
+// The checks that the plugin's prose and eval cases quote and cite no source.
+function sourceTargets(
+  markdown: readonly string[],
+  evalFolders: readonly string[],
+): Record<string, TargetConfiguration> {
+  return {
     // The store is git-ignored, so Nx cannot hash it: a cached pass could hide a source added since.
     // Each eval folder that exists goes in whole: listing its files would pass the Windows command-line limit.
     overlap: {
