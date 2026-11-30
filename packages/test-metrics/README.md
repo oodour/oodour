@@ -18,9 +18,11 @@ so they need no ESLint.
 The package is private and unpublished for now. Measured with Vitest 5.1.0 (both coverage providers) and Node.js 22.23.1
 and 24.22.0. Inside this repository, run Node.js with `--conditions=@oodour/source` so the core loads from its source.
 
-The package ships its TypeScript source, and Node.js refuses to strip types from a file under `node_modules`. An
-installed copy stops with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, so for now import the reporters by path from a
-checkout of this repository, as the examples below do.
+The package ships JavaScript with type declarations. Install it as a dev dependency:
+
+```sh
+npm install --save-dev @oodour/test-metrics
+```
 
 ## Use it with Vitest
 
@@ -29,7 +31,7 @@ reads the coverage that Vitest holds in memory, so the coverage `reporter` list 
 
 ```ts
 import { defineConfig } from 'vitest/config';
-import { TestMetricsReporter } from './path/to/oodour/packages/test-metrics/src/vitest.ts';
+import { TestMetricsReporter } from '@oodour/test-metrics/vitest';
 
 export default defineConfig({
   test: {
@@ -49,14 +51,14 @@ Run the tests with coverage and add the reporter beside your usual one. Each rep
 ```sh
 node --test --experimental-test-coverage \
   --test-reporter=spec --test-reporter-destination=stdout \
-  --test-reporter=./path/to/oodour/packages/test-metrics/src/node-test.ts --test-reporter-destination=stdout
+  --test-reporter=@oodour/test-metrics/node-test --test-reporter-destination=stdout
 ```
 
 A `node:test` reporter module takes no options, so the module above runs with the defaults. For other options, export
 a reporter of your own from a module and name that module in `--test-reporter`:
 
 ```ts
-import { createTestMetricsReporter } from './path/to/oodour/packages/test-metrics/src/node-test.ts';
+import { createTestMetricsReporter } from '@oodour/test-metrics/node-test';
 
 export default createTestMetricsReporter({ limit: 20, uncalledPublicMethods: false });
 ```
