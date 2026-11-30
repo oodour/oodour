@@ -2,6 +2,7 @@ import {
   AST_NODE_TYPES,
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
+import { isFunction } from '../functions.ts';
 import { defineMetric, type UnitOf } from '../metric.ts';
 
 /** A function of a scope and the names of its parameters. */
@@ -67,7 +68,7 @@ function memberFunction(
 
   return member.type === AST_NODE_TYPES.PropertyDefinition &&
     member.value &&
-    isFunctionExpression(member.value)
+    isFunction(member.value)
     ? member.value
     : undefined;
 }
@@ -85,30 +86,18 @@ function moduleFunctions(
         : statement,
     )
     .flatMap<TSESTree.FunctionLike>((statement) => {
-      if (
-        statement.type === AST_NODE_TYPES.FunctionDeclaration ||
-        isFunctionExpression(statement)
-      ) {
+      if (isFunction(statement)) {
         return [statement];
       }
 
       if (statement.type === AST_NODE_TYPES.VariableDeclaration) {
         return statement.declarations.flatMap(({ init }) =>
-          init && isFunctionExpression(init) ? [init] : [],
+          init && isFunction(init) ? [init] : [],
         );
       }
 
       return [];
     });
-}
-
-function isFunctionExpression(
-  node: TSESTree.Node,
-): node is TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression {
-  return (
-    node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    node.type === AST_NODE_TYPES.FunctionExpression
-  );
 }
 
 function parameterNames(fn: TSESTree.FunctionLike): readonly string[] {
