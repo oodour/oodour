@@ -263,7 +263,7 @@ const expectedReport = [
   'Left out, not parsed: src/x.ts:1:9 Oops.; src/y.ts:2:1 Oops.',
   'Left out, not entered (links, folders it may not list, names ending in a dot or a space, other repositories): linked, other.',
   '',
-  '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
+  '| File | Commits | Dependents in scope (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
   '| --- | ---: | --- | --- | --- | --- | --- |',
   "| src/store.ts | 3 | 1, 2 | Method 'get', line 2: 7 | yes | Clock, Ledger | changed and complex |",
   '| src/port.ts | 0 | 0, 0 | none | no | Clock | simple |',
@@ -305,7 +305,7 @@ test('without counted history the report names no period, no commit threshold an
       'Thresholds: complex at a largest function of 7 or more (the 75th percentile, at least 5); ' +
         'many dependents at 2 production files or more (one in 10, at least 2).',
       '',
-      '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
+      '| File | Commits | Dependents in scope (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
       '| --- | ---: | --- | --- | --- | --- | --- |',
       "| src/store.ts | - | 0, 0 | Method 'get', line 2: 7 | no | none | complex |",
       '',

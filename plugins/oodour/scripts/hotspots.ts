@@ -206,7 +206,7 @@ export function renderHotspots(
     ...ignoredLines(measured),
     ...leftOutLines(measured),
     '',
-    '| File | Commits | Dependents (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
+    '| File | Commits | Dependents in scope (production, test) | Largest function | Exports a concrete class | Concrete classes it names | Quadrant |',
     '| --- | ---: | --- | --- | --- | --- | --- |',
     ...ranked.rows.map((row) => `| ${tableRow(row, measured.history)} |`),
     '',

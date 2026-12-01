@@ -75,9 +75,11 @@ repository's top folder:
 - **Commits**: commits in the period, a renamed file counted with its old paths. The history line says when an untrusted
   repository, a shallow clone, a partial clone (renames not followed), a treeless clone or a missing repository (no
   counts) limits this measure; say so in the report, and say so too when the period is longer than the history.
-- **Dependents**: the production and test files that import it, by any form of import, path alias or package name,
-  counted through files that only re-export it. Files that only re-export are left out of the rows, since their commits
-  and dependents belong to the code they pass on.
+- **Dependents in scope**: the production and test files inside the scope that import it, by any form of import, path
+  alias or package name, counted through files that only re-export it. Files outside the scope are not counted, so when
+  the scope is less than the repository, say so beside any dependent count you report and before calling a file unused
+  or safe to change alone. Files that only re-export are left out of the rows, since their commits and dependents
+  belong to the code they pass on.
 - **Largest function**: the count ESLint's `complexity` rule gives the file's most complex function. Treat it as a
   fallible fact that starts a judgement, not one that ends it. It is also the least number of tests that covers the
   function's paths, so a hot spot with fewer tests than its count has untested logic; say so in the report. Where the
@@ -115,8 +117,9 @@ Then weigh the table:
     likelihood of change against dependents, and a concrete class with many dependents is suspect even when it has been
     stable. Judge which way its dependencies point rather than its complexity; the cures are in
     `${CLAUDE_PLUGIN_ROOT}/references/dependencies-and-messages.md`, Which way a dependency points. Where classes are
-    not the house style, a module whose exported functions hold rules that change belongs here too. A steady abstraction
-    that many files depend on is the healthy case, not a finding;
+    not the house style, a module whose exported functions hold rules that change belongs here too. An interface or
+    abstract class that many files depend on, with no concrete class and no changing rule in it, is the healthy case,
+    not a finding. Say how often it changes only from commits the history counted;
   - complex, seldom changed: usually leave it. Ugly code that nothing depends on, that depends on nothing, and that
     hides behind one message costs nothing until it has to change;
   - complex: shown in place of complex, seldom changed when no commits were counted. How often it changes is unknown,
@@ -125,12 +128,13 @@ Then weigh the table:
 
 ## 3. Judge the hot spots
 
-For the top hot spots, at most about ten, read the code, its callers and its tests, and judge each with
-`${CLAUDE_PLUGIN_ROOT}/references/judging-design.md`. Look across files too: the same type switch in several places
-(including a `switch` on one union's `kind` field), the same parameters passed together, the same collaborator created
-in many classes, two callers that read one result in different ways, and a value written in one module and read back in
-another (across a file or process boundary) with nothing that ties the writer to the reader are findings about the
-package, not about one file. Use `${CLAUDE_PLUGIN_ROOT}/references/javascript-and-typescript.md` where an idea needs its
+For the top hot spots, at most about ten, read the code and the callers and tests of it that lie inside the scope; in
+an untrusted audit, read none outside it and say in the report that callers and tests outside the scope were not read.
+Judge each with `${CLAUDE_PLUGIN_ROOT}/references/judging-design.md`. Look across files too: the same type switch in
+several places (including a `switch` on one union's `kind` field), the same parameters passed together, the same
+collaborator created in many classes, two callers that read one result in different ways, and a value written in one
+module and read back in another (across a file or process boundary) with nothing that ties the writer to the reader are
+findings about the package, not about one file. Use `${CLAUDE_PLUGIN_ROOT}/references/javascript-and-typescript.md` where an idea needs its
 JavaScript or TypeScript form.
 
 Before you report a choice as a smell, look for why it was made: an ADR, a comment, or the commit that introduced it
