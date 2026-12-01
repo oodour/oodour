@@ -99,18 +99,18 @@ jobs:
           - target: eslint-plugin-rules-a-i
             project: eslint-plugin
             mutate: packages/eslint-plugin/src/rules/[a-i]*.ts,!packages/eslint-plugin/src/**/*.test.ts
-          # The core took 19 minutes as one job. About 13 minutes.
+          # The core took 19 minutes as one job. About 12 minutes.
           - target: core-metrics-g-z
             project: core
-            mutate: packages/core/src/metrics/**/*.ts,packages/core/src/[a-b]*.ts,!packages/core/src/metrics/[a-f]*.ts,!packages/core/src/**/*.test.ts
+            mutate: packages/core/src/metrics/**/*.ts,!packages/core/src/metrics/[a-f]*.ts,!packages/core/src/**/*.test.ts
           # About 12 minutes.
           - target: core-metrics-a-f
             project: core
             mutate: packages/core/src/metrics/[a-f]*.ts,packages/core/src/[f-h]*.ts,!packages/core/src/**/*.test.ts
-          # About 10 minutes.
+          # built-in-constructors.ts alone takes about 6.5 minutes: every metric's tests cover it. About 12 minutes.
           - target: core-rest
             project: core
-            mutate: packages/core/src/**/*.ts,!packages/core/src/metrics/**,!packages/core/src/[a-b]*.ts,!packages/core/src/[f-h]*.ts,!packages/core/src/**/*.test.ts
+            mutate: packages/core/src/**/*.ts,!packages/core/src/metrics/**,!packages/core/src/[f-h]*.ts,!packages/core/src/**/*.test.ts
           # The eval harness under tools/evals takes about 800 mutants. About 11 minutes.
           - target: tooling-evals-b-g-l
             project: tooling
