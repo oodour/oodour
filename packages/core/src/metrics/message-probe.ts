@@ -26,19 +26,8 @@ export const messageProbe = defineMetric({
   units: ['file'],
   open: (): MessageProbe[] => [],
   enter(node, probes, _at, { text }) {
-    if (node.type !== T.CallExpression || !isCallee(node.callee)) {
-      return;
-    }
-
-    const textOf = (part: TSESTree.Node): string =>
-      text.slice(...part.range).replaceAll(/\s/gu, '');
-    const subject = textOf(node.callee);
-
-    if (
-      (node.optional || isGuarded(node, subject, textOf)) &&
-      !inTypePredicate(node)
-    ) {
-      probes.push({ node, subject });
+    if (node.type === T.CallExpression && isCallee(node.callee)) {
+      probes.push(...probeOf(node, node.callee, text));
     }
   },
   close: (probes): readonly MessageProbe[] | undefined =>
@@ -54,49 +43,82 @@ function isCallee(callee: TSESTree.Node): callee is Callee {
   );
 }
 
+/** The call as a probed send, or nothing when the code sends it without asking. */
+function probeOf(
+  call: TSESTree.CallExpression,
+  callee: Callee,
+  text: string,
+): MessageProbe[] {
+  const textOf = (part: TSESTree.Node): string =>
+    text.slice(...part.range).replaceAll(/\s/gu, '');
+  const subject = textOf(callee);
+  const asked = call.optional || isGuarded(call, subject, textOf);
+
+  return asked && !inTypePredicate(call) ? [{ node: call, subject }] : [];
+}
+
 /** Whether a guard on the path up to the nearest function asks whether `subject` is there. */
 function isGuarded(
   call: TSESTree.Node,
   subject: string,
   textOf: (part: TSESTree.Node) => string,
 ): boolean {
+  return stepsUp(call).some(({ parent, child }) =>
+    guardOver(parent, child).some((test) =>
+      probed(test, textOf).includes(subject),
+    ),
+  );
+}
+
+/** Each parent and child pair from the call up to the nearest function. */
+function stepsUp(
+  call: TSESTree.Node,
+): { readonly parent: TSESTree.Node; readonly child: TSESTree.Node }[] {
+  const steps = [];
+
   for (
     let child = call, parent = parentOf(call);
     parent !== undefined && !isFunction(child);
     child = parent, parent = parentOf(parent)
   ) {
-    const test = guardOver(parent, child);
-
-    if (test !== undefined && probed(test, textOf).includes(subject)) {
-      return true;
-    }
+    steps.push({ parent, child });
   }
 
-  return false;
+  return steps;
 }
 
-/** The test that guards `child` when `parent` runs it only on that test passing. */
+/** The test that guards `child` when `parent` runs it only on that test passing; none for any other parent. */
 function guardOver(
   parent: TSESTree.Node,
   child: TSESTree.Node,
-): TSESTree.Node | undefined {
-  if (
-    (parent.type === T.IfStatement ||
-      parent.type === T.ConditionalExpression) &&
-    parent.consequent === child
-  ) {
-    return parent.test;
-  }
+): TSESTree.Node[] {
+  const test = branchGuard(parent, child) ?? andGuard(parent, child);
 
-  if (
-    parent.type === T.LogicalExpression &&
+  return test === undefined ? [] : [test];
+}
+
+/** The test of an `if` or a ternary whose first branch is `child`. */
+function branchGuard(
+  parent: TSESTree.Node,
+  child: TSESTree.Node,
+): TSESTree.Node | undefined {
+  return (parent.type === T.IfStatement ||
+    parent.type === T.ConditionalExpression) &&
+    parent.consequent === child
+    ? parent.test
+    : undefined;
+}
+
+/** The left side of an `&&` whose right side is `child`. */
+function andGuard(
+  parent: TSESTree.Node,
+  child: TSESTree.Node,
+): TSESTree.Node | undefined {
+  return parent.type === T.LogicalExpression &&
     parent.operator === '&&' &&
     parent.right === child
-  ) {
-    return parent.left;
-  }
-
-  return undefined;
+    ? parent.left
+    : undefined;
 }
 
 /** The callee texts a test asks about, through every condition joined by `&&`. */
@@ -104,15 +126,23 @@ function probed(
   test: TSESTree.Node,
   textOf: (part: TSESTree.Node) => string,
 ): string[] {
-  if (test.type === T.LogicalExpression && test.operator === '&&') {
-    return [...probed(test.left, textOf), ...probed(test.right, textOf)];
+  return test.type === T.LogicalExpression && test.operator === '&&'
+    ? [...probed(test.left, textOf), ...probed(test.right, textOf)]
+    : asked(test, textOf);
+}
+
+/** The callee texts one condition asks about. */
+function asked(
+  test: TSESTree.Node,
+  textOf: (part: TSESTree.Node) => string,
+): string[] {
+  if (test.type === T.BinaryExpression) {
+    return compared(test, textOf);
   }
 
-  if (test.type === T.Identifier || test.type === T.MemberExpression) {
-    return [textOf(test)];
-  }
-
-  return test.type === T.BinaryExpression ? compared(test, textOf) : [];
+  return test.type === T.Identifier || test.type === T.MemberExpression
+    ? [textOf(test)]
+    : [];
 }
 
 /** The callee texts a comparison asks about. */
@@ -147,11 +177,22 @@ function typeofFunction(
   operator: string,
   textOf: (part: TSESTree.Node) => string,
 ): string[] {
-  return (operator === '===' || operator === '==') &&
-    probe.type === T.UnaryExpression &&
-    probe.operator === 'typeof' &&
+  return isEquality(operator) &&
     kind.type === T.Literal &&
     kind.value === 'function'
+    ? typeofArgument(probe, textOf)
+    : [];
+}
+
+const isEquality = (operator: string): boolean =>
+  operator === '===' || operator === '==';
+
+/** The text `typeof` asks about. */
+function typeofArgument(
+  probe: TSESTree.Node,
+  textOf: (part: TSESTree.Node) => string,
+): string[] {
+  return probe.type === T.UnaryExpression && probe.operator === 'typeof'
     ? [textOf(probe.argument)]
     : [];
 }
@@ -161,20 +202,25 @@ function presentComparison(
   test: TSESTree.BinaryExpression,
   textOf: (part: TSESTree.Node) => string,
 ): string[] {
-  const nothing =
-    test.operator === '!=='
-      ? isUndefined(test.right)
-      : test.operator === '!=' &&
-        (isUndefined(test.right) || isNull(test.right));
+  const isAbsent = absentFor.get(test.operator) ?? isNever;
 
-  return nothing ? [textOf(test.left)] : [];
+  return isAbsent(test.right) ? [textOf(test.left)] : [];
 }
+
+const isNever = (): boolean => false;
 
 const isUndefined = (node: TSESTree.Node): boolean =>
   node.type === T.Identifier && node.name === 'undefined';
 
 const isNull = (node: TSESTree.Node): boolean =>
   node.type === T.Literal && node.value === null;
+
+/** For each inequality, which right-hand sides mean the left one is present. */
+const absentFor: ReadonlyMap<string, (node: TSESTree.Node) => boolean> =
+  new Map([
+    ['!==', isUndefined],
+    ['!=', (node: TSESTree.Node) => isUndefined(node) || isNull(node)],
+  ]);
 
 /** The node's parent; ESLint gives the root a parent of `null` where the parser leaves it out. */
 function parentOf(node: TSESTree.Node): TSESTree.Node | undefined {

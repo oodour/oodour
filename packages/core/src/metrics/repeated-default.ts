@@ -72,15 +72,16 @@ export const repeatedDefault = defineMetric({
 
 /** The object and key a default is given for, or undefined when the node gives none. */
 function defaulted(node: TSESTree.Node): KeyRead | undefined {
-  if (
-    node.type === T.LogicalExpression &&
-    (node.operator === '??' || node.operator === '||')
-  ) {
-    return readWithFallback(node);
+  if (node.type === T.LogicalExpression) {
+    return fallbackOperators.has(node.operator)
+      ? readWithFallback(node)
+      : undefined;
   }
 
   return node.type === T.Property ? destructuredWithDefault(node) : undefined;
 }
+
+const fallbackOperators: ReadonlySet<string> = new Set(['??', '||']);
 
 interface KeyRead {
   readonly object: TSESTree.Node;
@@ -142,12 +143,20 @@ function namedType(
   const { checker, type } = typeAt(types, object);
   const present = checker.getNonNullableType(type);
   const symbol = present.aliasSymbol ?? present.getSymbol();
-  const declaration = symbol?.declarations?.[0];
 
-  return symbol === undefined ||
-    declaration === undefined ||
-    symbol.name.startsWith('__') ||
-    isLibrary(declaration, types.program)
+  return symbol === undefined || symbol.name.startsWith('__')
+    ? undefined
+    : ownDeclaration(symbol, types.program);
+}
+
+/** The symbol's name and first declaration, when the program's own code declares it. */
+function ownDeclaration(
+  symbol: ts.Symbol,
+  program: ts.Program,
+): { readonly type: string; readonly declaration: ts.Declaration } | undefined {
+  const declaration = symbol.declarations?.[0];
+
+  return declaration === undefined || isLibrary(declaration, program)
     ? undefined
     : { type: symbol.name, declaration };
 }
