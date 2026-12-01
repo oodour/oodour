@@ -13,13 +13,28 @@ export interface ModuleFacts {
 // TypeScript's own defaults resolve an import as a bundler does, to a JavaScript file too.
 const withoutConfig: ts.CompilerOptions = {};
 
+/** The names one re-export passes on: some names, each by its original name, or with `export *` every name but the default. */
+type ReexportedNames = ReadonlyMap<string, string> | 'all';
+
+/** The name a re-export takes `name` from, or undefined when it does not pass `name` on. */
+function passedOnAs(
+  originals: ReexportedNames,
+  name: string,
+): string | undefined {
+  if (originals !== 'all') {
+    return originals.get(name);
+  }
+
+  return name === 'default' ? undefined : name;
+}
+
 interface Parsed {
   readonly imports: readonly string[];
   readonly reexportsOnly: boolean;
   readonly classNameByExportName: ReadonlyMap<string, string>;
   readonly reexports: readonly {
     readonly from: string;
-    readonly originalNameByExportName: ReadonlyMap<string, string> | 'all';
+    readonly originalNameByExportName: ReexportedNames;
   }[];
   readonly importedNames: readonly {
     readonly from: string;
@@ -144,18 +159,6 @@ export function dependentsThroughReexports(
   };
 
   return new Map([...modules.keys()].map((file) => [file, dependents(file)]));
-}
-
-/** The name a re-export takes `name` from, or undefined when it does not pass `name` on. */
-function passedOnAs(
-  originals: ReadonlyMap<string, string> | 'all',
-  name: string,
-): string | undefined {
-  if (originals !== 'all') {
-    return originals.get(name);
-  }
-
-  return name === 'default' ? undefined : name;
 }
 
 function parse(

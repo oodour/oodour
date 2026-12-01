@@ -4,6 +4,21 @@ import {
 } from '@typescript-eslint/typescript-estree';
 import { defineMetric } from '../metric.ts';
 
+/** The names one re-export passes on: some names, each by its original name, or with `export *` every name but the default. */
+export type ReexportedNames = ReadonlyMap<string, string> | 'all';
+
+/** The name a re-export takes `name` from, or undefined when it does not pass `name` on. */
+export function passedOnAs(
+  originals: ReexportedNames,
+  name: string,
+): string | undefined {
+  if (originals !== 'all') {
+    return originals.get(name);
+  }
+
+  return name === 'default' ? undefined : name;
+}
+
 /** What one file says about modules, read from its own tree. Specifiers are as written, not yet resolved. */
 export interface ModuleShape {
   /**
@@ -15,10 +30,10 @@ export interface ModuleShape {
   readonly reexportsOnly: boolean;
   /** The classes declared here that are not abstract, by the name each is exported under. */
   readonly classNameByExportName: ReadonlyMap<string, string>;
-  /** What the file passes on from other modules: some names, or with `export *` every name but the default. */
+  /** What the file passes on from other modules. */
   readonly reexports: readonly {
     readonly specifier: string;
-    readonly originalNameByExportName: ReadonlyMap<string, string> | 'all';
+    readonly originalNameByExportName: ReexportedNames;
   }[];
   /** The names the file imports from each module, `default` for a default import; namespace imports name none. */
   readonly importedNames: readonly {

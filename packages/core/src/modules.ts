@@ -1,4 +1,8 @@
-import type { ModuleShape } from './metrics/module-shape.ts';
+import {
+  passedOnAs,
+  type ModuleShape,
+  type ReexportedNames,
+} from './metrics/module-shape.ts';
 
 /** The caller's resolver, which may read the disk: a specifier from a file to a file in the set, or undefined. */
 export type ResolveImport = (
@@ -19,18 +23,6 @@ export interface ModuleFacts {
 
 const present = <TValue>(value: TValue | undefined): TValue[] =>
   value === undefined ? [] : [value];
-
-/** The name a re-export takes `name` from, or undefined when it does not pass `name` on. */
-function passedOnAs(
-  originals: ModuleShape['reexports'][number]['originalNameByExportName'],
-  name: string,
-): string | undefined {
-  if (originals !== 'all') {
-    return originals.get(name);
-  }
-
-  return name === 'default' ? undefined : name;
-}
 
 /** Resolves every shape's specifiers once, through `resolve`, and follows re-exports to the concrete classes each file names. */
 export function linkModules(
@@ -69,7 +61,7 @@ interface Linked {
   readonly shape: ModuleShape;
   readonly reexports: readonly {
     readonly from: string;
-    readonly originalNameByExportName: ModuleShape['reexports'][number]['originalNameByExportName'];
+    readonly originalNameByExportName: ReexportedNames;
   }[];
 }
 
