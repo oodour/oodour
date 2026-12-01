@@ -121,6 +121,9 @@ export interface Metric<
   ) => readonly Measurement<TValue, TKind>[] | undefined;
 }
 
+/** The hook a metric leaves out: it has nothing to do at that node. */
+const ignore = (): void => undefined;
+
 /** The one way to make a metric. */
 export function defineMetric<
   TValue,
@@ -130,7 +133,15 @@ export function defineMetric<
 >(
   definition: MetricDefinition<TValue, TState, TKind, TNeeds>,
 ): Metric<TValue, TKind, TNeeds> {
-  const { name, needs, units, open, enter, leave, close } = definition;
+  const {
+    name,
+    needs,
+    units,
+    open,
+    enter = ignore,
+    leave = ignore,
+    close,
+  } = definition;
   const reached =
     definition.reach === 'every'
       ? <TOpen>(open: readonly TOpen[]): readonly TOpen[] => open
@@ -162,12 +173,12 @@ export function defineMetric<
         },
         enter(node, at) {
           for (const { state } of reached(states)) {
-            enter?.(node, state, at, source);
+            enter(node, state, at, source);
           }
         },
         leave(node, at) {
           for (const { state } of reached(states)) {
-            leave?.(node, state, at, source);
+            leave(node, state, at, source);
           }
         },
         close(unit) {

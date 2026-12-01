@@ -203,7 +203,7 @@ export function ownerFromMeta(text: string): string | undefined {
 
 function readsOracleTranscript(
   call: GuardCall,
-  agentTypeOf?: (path: string) => string | undefined,
+  agentTypeOf: (path: string) => string | undefined,
 ): boolean {
   const searched =
     call.toolName !== undefined && searchTools.has(call.toolName);
@@ -211,7 +211,7 @@ function readsOracleTranscript(
   return (
     (searched && subagentsFolder.test(targets(call).join('/'))) ||
     transcriptPaths(call).some((path) => {
-      const owner = agentTypeOf?.(path);
+      const owner = agentTypeOf(path);
 
       return owner === undefined || oracleAgents.has(owner);
     })
@@ -248,10 +248,13 @@ export interface DecideOptions {
   readonly projectDir?: string | undefined;
 }
 
+// Without a reader of transcript owners, no owner is known.
+const ownerUnknown = (): undefined => undefined;
+
 // The reason to deny the call, or undefined to let it run.
 export function decide(
   call: GuardCall,
-  { agentTypeOf, projectDir }: DecideOptions = {},
+  { agentTypeOf = ownerUnknown, projectDir }: DecideOptions = {},
 ): string | undefined {
   // Stryker disable next-line StringLiteral: no tool set holds the fallback name, so a missing tool name is judged alike
   const toolName = call.toolName ?? '';
