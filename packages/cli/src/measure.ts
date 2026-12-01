@@ -16,6 +16,7 @@ import {
   measure,
   type Measurements,
   messageProbe,
+  repeatedDefault,
   type Metric,
   type Needs,
   parseSource,
@@ -142,6 +143,12 @@ const typedFileMetrics = [
   fileMetric(typeHoppingChain, ({ node, count }) => ({
     line: lineOf(node),
     count,
+  })),
+  fileMetric(repeatedDefault, ({ type, key, sites }) => ({
+    line: lineOf(sites[0]),
+    type,
+    key,
+    lines: sites.map(lineOf),
   })),
 ];
 

@@ -48,6 +48,10 @@ export {
   manualDispatch,
 } from './metrics/manual-dispatch.ts';
 export { type MessageProbe, messageProbe } from './metrics/message-probe.ts';
+export {
+  type RepeatedDefault,
+  repeatedDefault,
+} from './metrics/repeated-default.ts';
 export { type PrivateAccess, privateAccess } from './metrics/private-access.ts';
 export {
   type RepeatedSwitch,

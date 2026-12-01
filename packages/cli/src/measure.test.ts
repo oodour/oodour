@@ -188,6 +188,9 @@ const typedProject = {
     '  private balance = 0;',
     '}',
     'export const peek = (a: Account) => a.balance;',
+    'interface Spec { limit?: number }',
+    'export const first = (s: Spec) => s.limit ?? 1;',
+    'export const again = (s: Spec) => s.limit ?? 1;',
   ].join('\n'),
   'other/b.ts': 'export const b = (o: { a: { b: 1 } }) => o.a.b;',
 };
@@ -231,11 +234,26 @@ test('a trusted repository adds the types, and names a file no project holds as 
     ]),
     [
       ['other/b.ts', []],
-      ['src/a.ts', ['type-hopping-chain', 'private-access']],
+      [
+        'src/a.ts',
+        ['type-hopping-chain', 'private-access', 'repeated-default'],
+      ],
     ],
   );
   assertTypedAccount(typed);
+  assertTypedSpec(typed);
 });
+
+// The typed src/a.ts sees that both defaults belong to Spec's limit.
+function assertTypedSpec(typed: MeasuredFile): void {
+  assert.deepEqual(typed.fileMetrics[2], {
+    metric: 'repeated-default',
+    line: 11,
+    type: 'Spec',
+    key: 'limit',
+    lines: [11, 12],
+  });
+}
 
 test('a repository not trusted gets no types, so no type-hopping chain, and reads no tsconfig.json', (context) => {
   const root = repositoryWith(context, [

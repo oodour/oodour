@@ -16,6 +16,7 @@ import { maxParams } from './max-params.ts';
 import { maxStatements } from './max-statements.ts';
 import { messageProbe } from './message-probe.ts';
 import { privateAccess } from './private-access.ts';
+import { repeatedDefault } from './repeated-default.ts';
 import { repeatedSwitches } from './repeated-switches.ts';
 import { selectorRules } from './selector-rules.ts';
 import { typeHoppingChain } from './type-hopping-chain.ts';
@@ -38,6 +39,7 @@ const ruleModules: readonly OopRuleModule[] = [
   maxStatements,
   messageProbe,
   privateAccess,
+  repeatedDefault,
   repeatedSwitches,
   typeHoppingChain,
   ...selectorRules,
