@@ -302,8 +302,9 @@ Ruby returns the last expression implicitly, which blurs the line; JavaScript ne
 - Moving a long list into an anonymous options object, one with no type or an inline object type, does not shorten it:
   count each key as a parameter. A declared options type counts as one, because it names the object the list was
   hiding. Still ask whether that type is a concept the code sends messages to or only values passed through together.
-  A factory that alone reads a spec's keys to build an object is the healthy case; the smell is a second module reading
-  the same keys, which spreads the knowledge of the spec's shape.
+  A factory that builds objects from a spec is the healthy case. Other code may read the spec's named fields too; the
+  smell is a second place that knows how the spec becomes objects, such as a default for one of its keys applied both in
+  the factory and elsewhere.
 - Use an options object for optional settings with defaults. When the same few values travel together through several
   calls, make them one value object.
 - Defaults: put a plain default in the signature, and have a default that takes code to work out come from a method of
