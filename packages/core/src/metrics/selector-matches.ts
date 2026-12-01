@@ -1,6 +1,7 @@
 import type { TSESTree } from '@typescript-eslint/typescript-estree';
+import { visitorKeys as typescriptKeys } from '@typescript-eslint/visitor-keys';
 import esquery from 'esquery';
-import { childKeysOf } from '../children.ts';
+import { childKeysOf, isNode } from '../children.ts';
 import { defineMetric, type Metric } from '../metric.ts';
 import type { Source } from '../source.ts';
 
@@ -36,6 +37,7 @@ export function defineSelectorMetric(
       ancestry: [],
       matches: parsed.map(() => []),
       options: {
+        visitorKeys: knownKeys(source),
         fallback: (child: unknown): string[] => fallbackKeys(child, source),
       },
     }),
@@ -52,8 +54,11 @@ export function defineSelectorMetric(
       });
       ancestry.unshift(node);
     },
-    leave(_node, { ancestry }) {
-      ancestry.shift();
+    leave(node, { ancestry }) {
+      // Stryker disable next-line ConditionalExpression: true for every node of a parsed tree; it keeps leave in step with enter
+      if (isEstreeNode(node)) {
+        ancestry.shift();
+      }
     },
     close: ({ matches }): readonly TSESTree.Node[] | undefined => {
       const found = matches.flat();
@@ -70,7 +75,10 @@ export function defineSelectorMetric(
 interface Matching {
   readonly ancestry: EstreeNode[];
   readonly matches: TSESTree.Node[][];
-  readonly options: { readonly fallback: (child: unknown) => string[] };
+  readonly options: {
+    readonly visitorKeys: Record<string, string[]>;
+    readonly fallback: (child: unknown) => string[];
+  };
 }
 
 // esquery's types describe ESTree nodes and typescript-estree's describe its superset; at run time both are the same
@@ -80,17 +88,28 @@ function isEstreeNode(value: object): value is EstreeNode {
   return 'type' in value && typeof value.type === 'string';
 }
 
+/**
+ * The child keys of each node type the source's parser or typescript-eslint names, the parser's first, as ESLint hands
+ * them to esquery. Without them esquery reads its own keys for a standard node, which leave out type annotations and
+ * decorators.
+ */
+function knownKeys({ visitorKeys }: Source): Record<string, string[]> {
+  return Object.fromEntries(
+    [
+      ...Object.entries(typescriptKeys),
+      ...Object.entries(visitorKeys ?? {}),
+    ].flatMap(([type, keys]) =>
+      keys === undefined ? [] : [[type, [...keys]] as const],
+    ),
+  );
+}
+
 /** The child keys esquery reads for a node type it does not know, such as one of typescript-estree's own. */
 function fallbackKeys(child: unknown, source: Source): string[] {
-  if (!isTreeNode(child)) {
+  if (!isNode(child)) {
     // Stryker disable next-line ArrayDeclaration: esquery hands the fallback only nodes; the check carries the type across
     return [];
   }
 
   return [...childKeysOf(child, source)];
-}
-
-function isTreeNode(value: unknown): value is TSESTree.Node {
-  // Stryker disable next-line ConditionalExpression: true for every node esquery hands over; the check carries the type across
-  return typeof value === 'object' && value !== null && isEstreeNode(value);
 }

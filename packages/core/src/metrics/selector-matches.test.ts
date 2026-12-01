@@ -6,13 +6,17 @@ import { defineSelectorMetric, measure, parseSource } from '../index.ts';
 function matches(
   selectors: readonly [string, ...string[]],
   text: string,
+  visitorKeys?: Readonly<Record<string, readonly string[] | undefined>>,
 ): string[] {
   const metric = defineSelectorMetric('test-selectors', selectors);
   const source = parseSource(text, 'file.ts');
 
   assert.ok(!('parseError' in source));
 
-  return measure(source, [metric])
+  return measure(
+    visitorKeys === undefined ? source : { ...source, visitorKeys },
+    [metric],
+  )
     .of(metric)
     .flatMap(({ value }) => value)
     .map((node) => text.slice(...node.range));
@@ -90,6 +94,27 @@ describe('defineSelectorMetric', () => {
         'let a: Foo; function f(x: Bar, y) {}',
       ),
       ['Foo', 'Bar', 'y'],
+    );
+  });
+
+  it('looks into the TypeScript children of a standard node for a descendant or a sibling, as ESLint does', () => {
+    assert.deepEqual(
+      matches(
+        ['FunctionDeclaration:has(TSAnyKeyword)', 'Decorator ~ Decorator'],
+        'function f(a: any) {} @a @b class C {}',
+      ),
+      ['function f(a: any) {}', '@b'],
+    );
+  });
+
+  it("takes the source's keys of a standard node over typescript-eslint's, and typescript-eslint's where the source names none", () => {
+    assert.deepEqual(
+      matches(
+        ['FunctionDeclaration:has(TSAnyKeyword)', 'Decorator ~ Decorator'],
+        'function f(a: any) {} @a @b class C {}',
+        { FunctionDeclaration: ['id', 'body'], ClassDeclaration: undefined },
+      ),
+      ['@b'],
     );
   });
 
