@@ -17,8 +17,40 @@ function repeated(text: string): string[] {
 const spec = 'interface Spec { limit?: number; title?: string }';
 
 describe('repeatedDefault', () => {
-  it('needs the types of a program', () => {
-    assert.equal(repeatedDefault.needs, 'types');
+  it('is named for the measuring command and needs the types of a program', () => {
+    assert.deepEqual(
+      [repeatedDefault.name, repeatedDefault.needs],
+      ['repeated-default', 'types'],
+    );
+  });
+
+  it('counts a fallback to a field of another object, or between this and a variable, and leaves this to this alone', () => {
+    const text = [
+      'class Result {',
+      '  deny?: string;',
+      '  text?: string;',
+      '  a(r: Result) { return this.deny ?? r.text; }',
+      '  b(r: Result) { return r.deny ?? this.text; }',
+      '  c(r: Result, s: Result) { return r.text ?? s.deny; }',
+      '  d(r: Result, s: Result) { return r.text ?? s.deny; }',
+      '  e() { return this.text ?? this.deny; }',
+      '}',
+    ].join('\n');
+
+    assert.deepEqual(repeated(text), [
+      'Result.deny: 4, 5',
+      'Result.text: 6, 7',
+    ]);
+  });
+
+  it('leaves a destructured key without a default alone', () => {
+    const text = [
+      spec,
+      'function a(spec: Spec) { const { limit } = spec; return limit; }',
+      'function b(spec: Spec) { const { limit } = spec; return limit; }',
+    ].join('\n');
+
+    assert.deepEqual(repeated(text), []);
   });
 
   it('finds one key of a named type given a default in two places, by ?? or by a destructuring default', () => {
@@ -66,7 +98,7 @@ describe('repeatedDefault', () => {
   it('leaves an object of an inline type, a type of the standard library and a default for a plain value alone', () => {
     const text = [
       'function a(o: { limit?: number }) { return o.limit ?? 10; }',
-      'function b(o: { limit?: number }) { return o.limit ?? 10; }',
+      'function b(o: { limit?: number }) { return (o.limit ?? 10) + (o.limit ?? 10); }',
       'function c(n?: number) { return n ?? 10; }',
       'function d(n?: number) { return n ?? 10; }',
       "function e(xs: string[]) { return xs[0] ?? ''; }",

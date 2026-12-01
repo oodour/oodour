@@ -121,10 +121,7 @@ function readWithFallback(
 
 /** `{ limit = 10 }` in an object pattern. */
 function destructuredWithDefault(node: TSESTree.Property): KeyRead | undefined {
-  if (
-    node.value.type !== T.AssignmentPattern ||
-    node.parent.type !== T.ObjectPattern
-  ) {
+  if (node.value.type !== T.AssignmentPattern) {
     return undefined;
   }
 

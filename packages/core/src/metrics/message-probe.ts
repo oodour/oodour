@@ -134,18 +134,17 @@ function probed(
 // Stryker disable next-line ArrayDeclaration: a subject is source text without spaces, so no made-up entry matches one
 const none: readonly string[] = [];
 
-/** The callee texts one condition asks about. */
+/**
+ * The callee texts one condition asks about. A condition other than a comparison asks about its own text, which
+ * matches a callee's only when it is the same name or member.
+ */
 function asked(
   test: TSESTree.Node,
   textOf: (part: TSESTree.Node) => string,
 ): readonly string[] {
-  if (test.type === T.BinaryExpression) {
-    return compared(test, textOf);
-  }
-
-  return test.type === T.Identifier || test.type === T.MemberExpression
-    ? [textOf(test)]
-    : none;
+  return test.type === T.BinaryExpression
+    ? compared(test, textOf)
+    : [textOf(test)];
 }
 
 /** The callee texts a comparison asks about. */
@@ -205,12 +204,10 @@ function presentComparison(
   test: TSESTree.BinaryExpression,
   textOf: (part: TSESTree.Node) => string,
 ): readonly string[] {
-  const isAbsent = absentFor.get(test.operator) ?? isNever;
-
-  return isAbsent(test.right) ? [textOf(test.left)] : none;
+  return absentFor.get(test.operator)?.(test.right) === true
+    ? [textOf(test.left)]
+    : none;
 }
-
-const isNever = (): boolean => false;
 
 const isUndefined = (node: TSESTree.Node): boolean =>
   node.type === T.Identifier && node.name === 'undefined';
