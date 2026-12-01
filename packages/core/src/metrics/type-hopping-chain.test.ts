@@ -1,49 +1,7 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import {
-  parseAndGenerateServices,
-  simpleTraverse,
-} from '@typescript-eslint/typescript-estree';
-import ts from 'typescript';
-import {
-  isTyped,
-  measure,
-  parseSource,
-  typeHoppingChain,
-  type TypedSource,
-} from '../index.ts';
-
-/** A source with the types of a program that holds only this text, read from memory. */
-function typedSource(text: string): TypedSource {
-  const file = join(process.cwd(), 'typed-source.ts').replaceAll('\\', '/');
-  const host = ts.createCompilerHost({});
-  const readSourceFile = host.getSourceFile.bind(host);
-  const fileExists = host.fileExists.bind(host);
-
-  host.getSourceFile = (name, ...rest) =>
-    name === file
-      ? ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true)
-      : readSourceFile(name, ...rest);
-  host.fileExists = (name) => name === file || fileExists(name);
-
-  const program = ts.createProgram([file], {}, host);
-  const { ast, services } = parseAndGenerateServices(text, {
-    filePath: file,
-    programs: [program],
-    loc: true,
-    range: true,
-  });
-
-  simpleTraverse(ast, { enter() {} }, true);
-
-  return {
-    file,
-    text,
-    ast,
-    types: { program, esTreeNodeToTSNodeMap: services.esTreeNodeToTSNodeMap },
-  };
-}
+import { isTyped, measure, parseSource, typeHoppingChain } from '../index.ts';
+import { typedSource } from '../testing/typed-source.ts';
 
 /** Each chain the metric keeps, as its text and the number of types it steps through. */
 function chains(text: string): [string, number][] {

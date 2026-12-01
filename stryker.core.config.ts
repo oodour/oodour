@@ -29,7 +29,11 @@ const config: PartialStrykerOptions = {
   })),
   tsconfigFile: 'packages/core/tsconfig.json',
   htmlReporter: { fileName: 'reports/mutation/core.html' },
-  mutate: ['packages/core/src/**/*.ts', '!packages/core/src/**/*.test.ts'],
+  mutate: [
+    'packages/core/src/**/*.ts',
+    '!packages/core/src/**/*.test.ts',
+    '!packages/core/src/testing/**',
+  ],
   // The default puts `// @ts-nocheck` atop every file in the sandbox, the test reporters' fixtures included, which moves
   // each fixture line their end-to-end tests expect down by one.
   disableTypeChecks: 'packages/core/src/**/*.ts',

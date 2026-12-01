@@ -116,7 +116,7 @@ jobs:
           # built-in-constructors.ts alone takes about 6.5 minutes: every metric's tests cover it. About 14 minutes.
           - target: core-rest
             project: core
-            mutate: packages/core/src/**/*.ts,!packages/core/src/metrics/**,!packages/core/src/[f-h]*.ts,!packages/core/src/**/*.test.ts
+            mutate: packages/core/src/**/*.ts,!packages/core/src/metrics/**,!packages/core/src/[f-h]*.ts,!packages/core/src/**/*.test.ts,!packages/core/src/testing/**
           # The eval harness under tools/evals takes about 800 mutants. About 11 minutes.
           - target: tooling-evals-b-g-l
             project: tooling
