@@ -14,11 +14,14 @@ The rule counts the values each function, method and function declaration (`decl
 depends on through its parameters, and reports a function with more than `max`:
 
 - A plain parameter counts as one.
-- A destructured parameter counts one for each key of an object pattern and one for each element of an array pattern.
+- An array pattern counts one for each element.
 - A parameter with no type, or with an inline object type such as `{ id: string; total: number }`, counts one for each
-  distinct key the body reads from it, when the body only reads keys from it. If the body passes it on whole, calls a
-  method on it, reads a computed key, or assigns one of its keys, it counts as one.
-- A parameter of a named type, such as an interface or a class, counts as one.
+  key its object pattern destructures, or for each distinct key the body reads from it when the body only reads keys
+  from it. If the body passes it on whole, calls a method on it, reads a computed key, or assigns one of its keys, it
+  counts as one.
+- A parameter of a named type, such as an interface or a class, counts as one, whether the signature destructures it or
+  the body reads its keys. A named type declares the shape once for every function that takes it, which is what
+  Introduce Parameter Object produces; a factory that builds an object from such a spec is the healthy case.
 - A `this` parameter does not count.
 
 A function passed straight to a call or to `new` as a callback is not checked, because the callee decides its
@@ -28,7 +31,9 @@ Many parameters are a Long Parameter List. Each call site has to supply every va
 that always travel together hide the object they describe. Moving the same values into an options object does not
 shorten the list, which is why the rule counts the keys read from one. Cures: Introduce Parameter Object for values
 that travel together, Preserve Whole Object when a caller already holds an object that carries them, and Remove Flag
-Argument when one parameter only picks the behaviour.
+Argument when one parameter only picks the behaviour. Once the values have a named type, what can still go wrong is
+elsewhere: a function that computes with the object's parts, which [`feature-envy`](feature-envy.md) reports, and the
+same values passed together through many signatures, which [`data-clumps`](data-clumps.md) reports.
 
 ### Examples
 

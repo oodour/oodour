@@ -70,6 +70,10 @@ testRule(maxParams, {
       code: 'function f(options: Options) { return options.a + options.b + options.c + options.d + options.e; }',
     },
     {
+      name: 'a parameter of a named type destructured in the signature counts as one parameter',
+      code: 'function f({ a, b, c, d, e }: Options) { return a + b + c + d + e; }',
+    },
+    {
       name: 'a callback passed as an argument that destructures its item is not checked',
       code: 'rows.map(({ id, name, price, stock, vendor }) => id + name + price + stock + vendor);',
     },

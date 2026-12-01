@@ -31,6 +31,19 @@ reads and destructuring in the body." With options keys counted, the rule's defa
 before, only the strict ones did, at 3. The 3 in the opening paragraph, in the parameter item above and under
 Considered Options describes the rule before this update; 3 is now the strict presets' limit.
 
+## Update, 2026-12-01: a named parameter type counts as one, destructured or not
+
+An object pattern now counts per key only when its parameter has no type or an inline object type, as body reads
+already did; `f({ a, b }: Options)` counts one, like `f(o: Options)`. The dogfood round found the two spellings of one
+dependency scored differently (finding D1). Counting the named type per key in both spellings was tried first and
+flagged 27 of the repository's functions, many of them factories that build an object from one spec. Asked about that
+shape, the oracles found it healthy: Practical Object-Oriented Design prefers named keyword arguments to positional ones
+(Ch.3) and builds objects from configuration through one factory that alone knows its shape (Ch.8), the smell being
+that knowledge spreading to other readers; Refactoring, 2nd edition, treats one record passed whole as what its cures
+for Long Parameter List and Data Clumps produce (Ch.3, Ch.6, Ch.11) and prefers a declared shape to an open record
+(Ch.7). What remains to catch, a function computing with the parts and the same values in many signatures, is
+`feature-envy`'s and `data-clumps`'s. Lars, 2026-12-01, to that recommendation: "1: OK".
+
 ## Considered Options
 
 - **The numbers as stated: 5 lines, 100 lines, 4 parameters.** For lines, a limit of 5 in ESLint's counting would allow

@@ -16,10 +16,10 @@ export interface ParameterCount {
 }
 
 /**
- * Counts parameters as values the function depends on: each key of an object pattern, each element of an array
- * pattern, and each key the body reads from an anonymous object, an identifier parameter with no type or an inline
- * object type that the body only reads data from. A parameter of a named type (the result of Introduce Parameter
- * Object), or one the body sends a message to, passes on whole or writes a key of, counts as one. A function passed straight to a call
+ * Counts parameters as values the function depends on: each element of an array pattern, and each key of an anonymous
+ * object, a parameter with no type or an inline object type, that the signature destructures or the body only reads
+ * data from. A parameter of a named type (the result of Introduce Parameter Object) counts as one, destructured or not,
+ * and so does one the body sends a message to, passes on whole or writes a key of. A function passed straight to a call
  * or `new` as a callback has nothing to report, since the callee decides its parameters.
  */
 export const maxParams = defineMetric({
@@ -56,26 +56,32 @@ function weightOf(
   const binding =
     param.type === AST_NODE_TYPES.AssignmentPattern ? param.left : param;
 
-  if (binding.type === AST_NODE_TYPES.ObjectPattern) {
-    return {
-      count: binding.properties.length || 1,
-      keys: binding.properties.length,
-    };
-  }
-
   if (binding.type === AST_NODE_TYPES.ArrayPattern) {
     return { count: binding.elements.length, keys: 0 };
   }
 
-  const keys = isAnonymousObject(binding) ? keysReadFrom(binding, declared) : 0;
+  if (!isAnonymousObject(binding)) {
+    return { count: 1, keys: 0 };
+  }
+
+  const keys =
+    binding.type === AST_NODE_TYPES.ObjectPattern
+      ? binding.properties.length
+      : keysReadFrom(binding, declared);
 
   return { count: keys || 1, keys };
 }
 
-/** An identifier with no type, or an inline object type: a bag of values rather than a named parameter object. */
-function isAnonymousObject(binding: TSESTree.Node): boolean {
+/**
+ * An identifier or object pattern with no type, or an inline object type: a bag of values rather than a named parameter
+ * object, which declares its shape once for every function that takes it.
+ */
+function isAnonymousObject(
+  binding: TSESTree.Node,
+): binding is TSESTree.Identifier | TSESTree.ObjectPattern {
   return (
-    binding.type === AST_NODE_TYPES.Identifier &&
+    (binding.type === AST_NODE_TYPES.Identifier ||
+      binding.type === AST_NODE_TYPES.ObjectPattern) &&
     (binding.typeAnnotation === undefined ||
       binding.typeAnnotation.typeAnnotation.type ===
         AST_NODE_TYPES.TSTypeLiteral)

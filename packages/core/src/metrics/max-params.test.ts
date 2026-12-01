@@ -37,6 +37,15 @@ describe('maxParams', () => {
     );
   });
 
+  it('counts an object pattern of a named type as one, and one of an inline type per key', () => {
+    const text = [
+      'function f({ a, b, c }: Options) {}',
+      'function g({ a, b }: { a: number; b: number }) {}',
+    ].join('\n');
+
+    assert.deepEqual(counts(text), ["Function 'f': 1/0", "Function 'g': 2/2"]);
+  });
+
   it('counts an empty object pattern as one', () => {
     assert.deepEqual(counts('function f({}) {}'), ["Function 'f': 1/0"]);
   });
