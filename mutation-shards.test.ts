@@ -12,6 +12,7 @@ import { pluginTargets } from './tools/nx/claude-plugin.ts';
 
 interface Shard {
   readonly target: string;
+  readonly project: string;
   /** The Stryker configuration that the job's project runs in its `mutate` target. */
   readonly config: string;
   /** Undefined for a job with no --mutate, which mutates everything its configuration lists. */
@@ -93,6 +94,7 @@ function shardOf(entry: unknown): Shard | undefined {
 
   return {
     target,
+    project,
     config: configOf(project),
     patterns: typeof mutate === 'string' ? mutate.split(',') : undefined,
   };
@@ -195,10 +197,23 @@ function withNewNames(files: readonly string[]): readonly string[] {
   return [...new Set([...files, ...made])];
 }
 
-const byConfig = Map.groupBy(shards(), (shard) => shard.config);
+const jobs = shards();
+const byConfig = Map.groupBy(jobs, (shard) => shard.config);
 
 test('mutation.yml shares out at least one configuration', () => {
-  assert.ok([...byConfig.values()].some((jobs) => jobs.length > 1));
+  assert.ok([...byConfig.values()].some((group) => group.length > 1));
+});
+
+test('mutation.yml has a job for every project with a mutate target', () => {
+  const withoutJob = [...commands]
+    .filter(
+      ([project, command]) =>
+        typeof command === 'string' &&
+        !jobs.some((shard) => shard.project === project),
+    )
+    .map(([project]) => project);
+
+  assert.deepEqual(withoutJob, []);
 });
 
 for (const [config, configShards] of byConfig) {

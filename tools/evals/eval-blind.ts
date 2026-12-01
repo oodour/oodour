@@ -32,7 +32,7 @@ import {
   resultFile,
   verdictFile,
 } from './eval-layout.ts';
-import { isRecord, readJson } from './json-values.ts';
+import { isRecord, readJson, writeJson } from './json-values.ts';
 import { slimOutput } from './slim-output.ts';
 
 function escaped(text: string): string {
@@ -122,10 +122,7 @@ export function blind(
   key.forEach(([name, runDir]) => {
     writeBlindRun(`${folder}/${name}`, runDir, evalCase, hide);
   });
-  writeFileSync(
-    `${folder}.key.json`,
-    `${JSON.stringify(Object.fromEntries(key), null, 2)}\n`,
-  );
+  writeJson(`${folder}.key.json`, Object.fromEntries(key));
 }
 
 // Hides the iteration's plugin paths and configuration names in a text.
@@ -172,10 +169,7 @@ function writeBlindRun(
     );
   });
   copyFileSync(metadataFile(evalFolderOf(runDir)), metadataFile(target));
-  writeFileSync(
-    `${target}/run.json`,
-    `${JSON.stringify({ model, workingCopy: cwd }, null, 2)}\n`,
-  );
+  writeJson(`${target}/run.json`, { model, workingCopy: cwd });
 }
 
 function texts(value: unknown): string[] {

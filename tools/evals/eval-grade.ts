@@ -23,7 +23,7 @@ import {
   type Assertion,
   type ToolUsedCheck,
 } from './eval-layout.ts';
-import { isRecord, readJson } from './json-values.ts';
+import { isRecord, readJson, writeJson } from './json-values.ts';
 import {
   sessionTranscripts,
   toolCalls,
@@ -435,10 +435,6 @@ function writeRunOutputs(
   writeFileSync(finalFile(runDir), `${finalText(output)}\n`);
   writeFileSync(callsFile(runDir), callsJsonl(calls));
   writeJson(timingFile(runDir), timing(output));
-}
-
-function writeJson(file: string, value: unknown): void {
-  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 // The verdicts of each judge that has graded the run.

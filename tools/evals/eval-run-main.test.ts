@@ -7,10 +7,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { main, type RunDeps, type RunStatus } from './eval-run.ts';
+import { main, type RunDeps } from './eval-run.ts';
 import { isRecord, readJson } from './json-values.ts';
 
 interface Round {
@@ -86,7 +86,7 @@ interface Recorded {
 /** Fakes that record what the command does; acquire answers from `acquireCodes`, a session from `statusOf`. */
 function recorded(
   acquireCodes: number[] = [],
-  statusOf: (out: string) => Promise<RunStatus> = () => Promise.resolve(0),
+  statusOf: (out: string) => Promise<number | null> = () => Promise.resolve(0),
 ): Recorded {
   const calls: string[] = [];
   const sessions: (readonly string[])[] = [];
@@ -94,8 +94,7 @@ function recorded(
   const warnings: string[] = [];
   const waits: number[] = [];
   const deps: RunDeps = {
-    slimRun: (runSlim, args) => {
-      const out = args[args.indexOf('--out') + 1] ?? '';
+    slimRun: (runSlim, args, out) => {
       calls.push(`session ${runSlim} ${out}`);
       sessions.push(args);
 
@@ -234,6 +233,46 @@ test('main run starts each run without a result through run-slim, reports each, 
   );
 });
 
+test('main run reports a session the usage limit stopped as limit, and one that ended without an exit code as 1', async () => {
+  const fixture = await setUpRound();
+  const { deps, logs, warnings } = recorded([], (out) => {
+    if (out.includes('/second/')) {
+      return Promise.resolve(null);
+    }
+
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(
+      out,
+      JSON.stringify({
+        stdout: JSON.stringify({
+          type: 'result',
+          is_error: true,
+          result: "You've hit your weekly limit",
+        }),
+      }),
+    );
+
+    return Promise.resolve(1);
+  });
+
+  assert.equal(
+    await main(['run', fixture.iteration, ...fixture.options], deps),
+    1,
+  );
+  assert.deepEqual(
+    [logs.toSorted(), warnings],
+    [
+      [
+        `${runDir(fixture, 'first')} exit limit`,
+        `${runDir(fixture, 'second')} exit 1`,
+      ],
+      [
+        `runs that did not exit 0: ${runDir(fixture, 'first')}, ${runDir(fixture, 'second')}`,
+      ],
+    ],
+  );
+});
+
 test('main run skips a run that has a result and exits 0 when every run it starts does', async () => {
   const fixture = await setUpRound();
   finish(runDir(fixture, 'first'));
@@ -295,6 +334,27 @@ test('main rerun refuses folders that are not runs of the iteration, names each,
     {
       message: `not run folders of ${fixture.iteration}: ${strangers.join(', ')}`,
     },
+  );
+  assert.deepEqual(calls, []);
+});
+
+test('main rerun refuses a single unknown folder even beside a run of the iteration, and starts nothing', async () => {
+  const fixture = await setUpRound();
+  const { deps, calls } = recorded();
+  const stranger = `${fixture.iteration}/eval-demo-claude-opus-5-5/first/run-9`;
+
+  await assert.rejects(
+    main(
+      [
+        'rerun',
+        fixture.iteration,
+        runDir(fixture, 'first'),
+        stranger,
+        ...fixture.options,
+      ],
+      deps,
+    ),
+    { message: `not run folders of ${fixture.iteration}: ${stranger}` },
   );
   assert.deepEqual(calls, []);
 });
@@ -377,8 +437,8 @@ function slowSessions(
 ): RunDeps {
   return {
     ...deps,
-    slimRun: async (runSlim, args) => {
-      const status = await deps.slimRun(runSlim, args);
+    slimRun: async (runSlim, args, out) => {
+      const status = await deps.slimRun(runSlim, args, out);
       await setImmediate();
       calls.push(`session ${outcome}`);
 
@@ -421,6 +481,35 @@ test('main run releases the heavy lock only after a slow session fails', async (
   );
   assert.deepEqual(fakes.calls.slice(-2), [
     'session failed',
+    'heavy-lock.ts release --owner OOdour',
+  ]);
+});
+
+test('main run releases the heavy lock only after every session of its part settles, when one fails at once and another runs on', async () => {
+  const fixture = await setUpRound();
+  const fakes = recorded();
+  const deps: RunDeps = {
+    ...fakes.deps,
+    slimRun: async (runSlim, args, out) => {
+      if (out.includes('/first/')) {
+        throw new Error('run-slim could not start');
+      }
+
+      const status = await fakes.deps.slimRun(runSlim, args, out);
+      await setImmediate();
+      await setImmediate();
+      fakes.calls.push('slow session ended');
+
+      return status;
+    },
+  };
+
+  await assert.rejects(
+    main(['run', fixture.iteration, ...fixture.options, ...lockOptions], deps),
+    { message: 'run-slim could not start' },
+  );
+  assert.deepEqual(fakes.calls.slice(-2), [
+    'slow session ended',
     'heavy-lock.ts release --owner OOdour',
   ]);
 });

@@ -24,11 +24,16 @@ import {
 import { homedir } from 'node:os';
 import { basename, dirname, join, matchesGlob, relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { readCase, type EvalCase } from './eval-cases.ts';
+import {
+  defaultTimeoutMinutes,
+  readCase,
+  type EvalCase,
+} from './eval-cases.ts';
 import {
   absolute,
   evalFolder,
   outputsFolder,
+  promptFile,
   readIteration,
   resultFile,
   runFolder,
@@ -140,8 +145,16 @@ export function permissionRules(
   };
 }
 
-export function promptFile(iterationDir: string, run: PlannedRun): string {
-  return `${evalFolder(iterationDir, run.caseName, run.model)}/prompt.md`;
+// Where the session works, what it reads as its prompt and where it writes its output.
+function sessionFiles(iterationDir: string, run: PlannedRun): string[] {
+  return [
+    ...['--cwd', run.workCopy],
+    ...[
+      '--prompt-file',
+      promptFile(evalFolder(iterationDir, run.caseName, run.model)),
+    ],
+    ...['--out', resultFile(run.runDir)],
+  ];
 }
 
 // `--offline` gives the session a read-only allow list instead of Lars's own, which allows `node *` and would let any
@@ -155,8 +168,7 @@ export function slimArgs(
   const { allow, deny } = permissionRules(evalCase.allowedTools, skills);
 
   return [
-    ...['--cwd', run.workCopy, '--prompt-file', promptFile(iterationDir, run)],
-    ...['--out', resultFile(run.runDir)],
+    ...sessionFiles(iterationDir, run),
     ...(run.plugin === null ? [] : ['--plugin-dir', run.plugin]),
     ...['--model', run.model, '--timeout-min', String(evalCase.timeoutMinutes)],
     ...['--rules', 'none', '--offline'],
@@ -207,7 +219,7 @@ function writeEvalFolder(
     max_turns: evalCase.maxTurns,
     assertions: evalCase.assertions,
   });
-  writeFileSync(`${folder}/prompt.md`, `${evalCase.prompt}\n`);
+  writeFileSync(promptFile(folder), `${evalCase.prompt}\n`);
 }
 
 function makeWorkCopy(
@@ -318,7 +330,8 @@ export function partsOf<T>(
 export type RunStatus = number | 'limit';
 
 // Starts the runs, `concurrency` at a time, reports one line per run as it ends, and gives back the run folders that
-// did not exit 0.
+// did not exit 0. A session that throws fails the whole only once every other session has ended, so a caller's lock
+// outlives them all.
 export async function runAll(
   runs: readonly PlannedRun[],
   concurrency: number,
@@ -337,9 +350,16 @@ export async function runAll(
       }
     }
   };
-  await Promise.all(
+  const settled = await Promise.allSettled(
     Array.from({ length: Math.min(concurrency, runs.length) }, worker),
   );
+  const thrown = settled.find(
+    (result): result is PromiseRejectedResult => result.status === 'rejected',
+  );
+
+  if (thrown !== undefined) {
+    throw thrown.reason;
+  }
 
   return failed;
 }
@@ -355,10 +375,12 @@ export function runStatus(status: number | null, out: string): RunStatus {
 
 /** What the command needs from outside: sessions, scaffold scripts, the heavy lock, the clock and the console. */
 export interface RunDeps {
+  /** Starts run-slim with the arguments, writing to `out`, and gives back its exit code. */
   readonly slimRun: (
     runSlim: string,
     args: readonly string[],
-  ) => Promise<RunStatus>;
+    out: string,
+  ) => Promise<number | null>;
   readonly scaffold: (script: string, cwd: string) => void;
   /** Runs the heavy-lock script with the arguments and gives back its exit code. */
   readonly heavyLock: (script: string, args: readonly string[]) => number;
@@ -386,6 +408,10 @@ interface SlotHolder {
 
 const noLock: SlotHolder = { hold: (_slot, work) => work() };
 
+// The heavy-lock acquire codes that mean "not yet": another holder has the slot, or this one fell off the waiting list.
+const slotHeld = 2;
+const droppedFromWaitingList = 4;
+
 function heavyLock(lock: Lock, deps: RunDeps): SlotHolder {
   const call = (args: readonly string[]): number =>
     deps.heavyLock(lock.script, args);
@@ -396,9 +422,9 @@ function heavyLock(lock: Lock, deps: RunDeps): SlotHolder {
     call(['wait', ...slot]);
 
     for (let code = call(acquiring); code !== 0; code = call(acquiring)) {
-      if (code === 4) {
+      if (code === droppedFromWaitingList) {
         call(['wait', ...slot]);
-      } else if (code !== 2) {
+      } else if (code !== slotHeld) {
         throw new Error(`heavy-lock acquire exited ${String(code)}`);
       }
 
@@ -570,14 +596,19 @@ export async function main(
   deps: RunDeps,
 ): Promise<number> {
   const round = roundOf(optionsOf(args));
+  const { command } = round.options;
 
-  if (round.options.command === 'setup') {
+  if (command === 'setup') {
     makeWorkCopies(round, deps);
 
     return 0;
   }
 
-  const failed = await runInParts(round, deps);
+  // Built first, so a broken plugin manifest stops a rerun before it sets anything aside.
+  const start = sessionStarter(round, deps);
+  const toRun =
+    command === 'run' ? pendingRuns(round.plan) : prepareRerun(round, deps);
+  const failed = await runInParts(round, toRun, start, deps);
 
   if (failed.length > 0) {
     deps.warn(`runs that did not exit 0: ${failed.join(', ')}`);
@@ -588,8 +619,11 @@ export async function main(
   return 0;
 }
 
-/** `run`: every run without a result. `rerun`: the named runs, set aside first and given fresh working copies. */
-function runsToStart(
+/**
+ * `rerun`: refuses folders that are not runs of the iteration, sets the named runs and their working copies aside,
+ * makes fresh working copies (outside any heavy-lock slot, as setup does) and gives back the runs to start.
+ */
+function prepareRerun(
   { options, chosen, plan }: Round,
   deps: RunDeps,
 ): readonly PlannedRun[] {
@@ -601,10 +635,6 @@ function runsToStart(
     throw new Error(
       `not run folders of ${options.iteration}: ${unknown.join(', ')}`,
     );
-  }
-
-  if (options.command === 'run') {
-    return pendingRuns(plan);
   }
 
   const named = plan.filter(({ runDir }) => options.runDirs.includes(runDir));
@@ -622,21 +652,30 @@ function runsToStart(
   return named;
 }
 
-/** The arguments of each run's session: its case, and the skills of its plugin to allow. */
-function sessionArgs({ options, described, chosen }: Round) {
+type StartSession = (run: PlannedRun) => Promise<RunStatus>;
+
+/** Starts a run's session with its case's arguments and its plugin's skills, and reads how it ended. */
+function sessionStarter(
+  { options, described, chosen }: Round,
+  deps: RunDeps,
+): StartSession {
   const skillsOf = (plugin: string | null): string[] =>
     plugin === null ? [] : pluginSkills(plugin);
 
   // Reads every plugin's manifest now, so a broken one stops the round before any session starts.
   Object.values(described.configs).forEach(skillsOf);
 
-  return (run: PlannedRun): string[] =>
-    slimArgs(
+  return async (run) => {
+    const out = resultFile(run.runDir);
+    const args = slimArgs(
       options.iteration,
       run,
       caseNamed(chosen, run.caseName),
       skillsOf(run.plugin),
     );
+
+    return runStatus(await deps.slimRun(options.runSlim, args, out), out);
+  };
 }
 
 // The session that outlasts the others sets each part's length, with two minutes' margin.
@@ -645,7 +684,7 @@ function partsToRun(
   toRun: readonly PlannedRun[],
 ): readonly Part<PlannedRun>[] {
   const longest = Math.max(
-    15,
+    defaultTimeoutMinutes,
     ...chosen.map((evalCase) => evalCase.timeoutMinutes),
   );
 
@@ -653,11 +692,15 @@ function partsToRun(
 }
 
 /** Runs the sessions in parts of the heavy lock's size, each in its own slot, and gives back those that failed. */
-async function runInParts(round: Round, deps: RunDeps): Promise<string[]> {
+async function runInParts(
+  round: Round,
+  toRun: readonly PlannedRun[],
+  start: StartSession,
+  deps: RunDeps,
+): Promise<string[]> {
   const { options } = round;
   const holder = options.lock === null ? noLock : heavyLock(options.lock, deps);
-  const argsOf = sessionArgs(round);
-  const parts = partsToRun(round, runsToStart(round, deps));
+  const parts = partsToRun(round, toRun);
   const taskOf = (index: number, runs: number): string =>
     `oodour hybrid eval ${options.command} ${basename(options.iteration)}, part ${String(index + 1)} of ${String(parts.length)}: ${String(runs)} slim claude -p runs, ${String(options.concurrency)} at a time`;
   const failed: string[] = [];
@@ -665,12 +708,7 @@ async function runInParts(round: Round, deps: RunDeps): Promise<string[]> {
   for (const [index, part] of parts.entries()) {
     const task = taskOf(index, part.runs.length);
     const work = (): Promise<string[]> =>
-      runAll(
-        part.runs,
-        options.concurrency,
-        (run) => deps.slimRun(options.runSlim, argsOf(run)),
-        deps.log,
-      );
+      runAll(part.runs, options.concurrency, start, deps.log);
 
     failed.push(...(await holder.hold({ task, minutes: part.minutes }, work)));
   }
@@ -679,17 +717,18 @@ async function runInParts(round: Round, deps: RunDeps): Promise<string[]> {
 }
 
 // Stryker disable all: the dependencies below start real sessions, scripts and the heavy lock, which no unit test does
-function slimRun(runSlim: string, args: readonly string[]): Promise<RunStatus> {
-  const out = args[args.indexOf('--out') + 1] ?? '';
+function slimRun(
+  runSlim: string,
+  args: readonly string[],
+  out: string,
+): Promise<number | null> {
   mkdirSync(dirname(out), { recursive: true });
 
   return new Promise((done) => {
     const child = spawn(process.execPath, [runSlim, ...args], {
       stdio: 'inherit',
     });
-    child.on('close', (status) => {
-      done(runStatus(status, out));
-    });
+    child.on('close', done);
   });
 }
 

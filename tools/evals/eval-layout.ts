@@ -6,9 +6,9 @@
 //   <iteration>/eval-<case>-<model>/<config>/run-<k>/grading.json, timing.json, llm-grades[-2|-3].json
 //
 // Repository-only; nothing here ships with the plugin.
-import { globSync, mkdirSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { isRecord, readJson } from './json-values.ts';
+import { isRecord, readJson, writeJson } from './json-values.ts';
 
 // The file's JSON object, or an empty one when the file holds some other JSON value.
 function readRecord(path: string): Readonly<Record<string, unknown>> {
@@ -182,15 +182,17 @@ export function metadataFile(evalDir: string): string {
   return `${evalDir}/eval_metadata.json`;
 }
 
+// The case's prompt without its front matter, as each session of the case reads it.
+export function promptFile(evalDir: string): string {
+  return `${evalDir}/prompt.md`;
+}
+
 export function writeEvalMetadata(
   evalDir: string,
   metadata: EvalMetadata,
 ): void {
   mkdirSync(evalDir, { recursive: true });
-  writeFileSync(
-    metadataFile(evalDir),
-    `${JSON.stringify(metadata, null, 2)}\n`,
-  );
+  writeJson(metadataFile(evalDir), metadata);
 }
 
 function isListOf<T>(

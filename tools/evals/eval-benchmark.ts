@@ -27,7 +27,7 @@ import {
   timingFile,
   type GradedRunFolder,
 } from './eval-layout.ts';
-import { readJson } from './json-values.ts';
+import { readJson, writeJson } from './json-values.ts';
 
 export interface Stats {
   readonly mean: number;
@@ -418,10 +418,7 @@ function writeReports(
   result: ReturnType<typeof benchmark>,
   runs: readonly GradedRun[],
 ): void {
-  writeFileSync(
-    join(iteration, 'benchmark.json'),
-    `${JSON.stringify(result, null, 2)}\n`,
-  );
+  writeJson(join(iteration, 'benchmark.json'), result);
   writeFileSync(join(iteration, 'benchmark.md'), benchmarkMarkdown(result));
   writeFileSync(join(iteration, 'summary.md'), `${summaryMarkdown(runs)}\n`);
 }

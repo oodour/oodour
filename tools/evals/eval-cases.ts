@@ -152,7 +152,7 @@ function scaffoldScript(folder: string): string | null {
   return join(folder, script).replaceAll('\\', '/');
 }
 
-const defaultTimeoutMinutes = 15;
+export const defaultTimeoutMinutes = 15;
 
 export function readCase(folder: string): EvalCase {
   const promptFile = join(folder, 'prompt.md');
