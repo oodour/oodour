@@ -6,6 +6,7 @@ export {
   hotSpotPolicy,
   isTest,
   type Quadrant,
+  quadrantWithoutHistory,
   type Ranked,
   rankHotSpots,
   type Thresholds,

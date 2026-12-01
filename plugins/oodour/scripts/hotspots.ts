@@ -10,6 +10,7 @@ import {
   type ModuleFacts,
   readModules,
 } from './modules.ts';
+import type { Quadrant } from './quadrant.ts';
 
 export interface FileMeasures {
   readonly file: string;
@@ -19,12 +20,6 @@ export interface FileMeasures {
   readonly exportsConcreteClass: boolean;
   readonly concreteClassesNamed: readonly string[];
 }
-
-export type Quadrant =
-  | 'changed and complex'
-  | 'depended on'
-  | 'complex, seldom changed'
-  | 'simple';
 
 const auditFirstQuadrants: readonly Quadrant[] = [
   'changed and complex',

@@ -4,6 +4,7 @@ import {
   commitsPerCurrentPath,
   type FileMeasures,
   isTest,
+  quadrantWithoutHistory,
   rankHotSpots,
 } from './index.ts';
 
@@ -190,6 +191,22 @@ describe('rankHotSpots', () => {
     assert.deepEqual(
       rankHotSpots(files, 1).rows.map(({ file }) => file),
       ['hot.ts', 'store.ts'],
+    );
+  });
+});
+
+describe('quadrantWithoutHistory', () => {
+  it('shows complex, seldom changed as complex, and every other quadrant as it is', () => {
+    assert.deepEqual(
+      (
+        [
+          'changed and complex',
+          'depended on',
+          'complex, seldom changed',
+          'simple',
+        ] as const
+      ).map(quadrantWithoutHistory),
+      ['changed and complex', 'depended on', 'complex', 'simple'],
     );
   });
 });

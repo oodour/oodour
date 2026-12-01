@@ -1,4 +1,5 @@
 import type { Churn, HistoryLimit, Uncountable } from './churn.ts';
+import { type Quadrant, quadrantWithoutHistory } from './quadrant.ts';
 
 export type Uncounted = Uncountable | 'no repository' | 'untrusted';
 
@@ -10,7 +11,7 @@ export interface History {
   oftenChangedClause(clause: string): string;
   cells(row: {
     readonly commits: number;
-    readonly quadrant: string;
+    readonly quadrant: Quadrant;
   }): readonly [number | string, string];
 }
 
@@ -56,7 +57,7 @@ class CountedHistory implements History {
 
   cells(row: {
     readonly commits: number;
-    readonly quadrant: string;
+    readonly quadrant: Quadrant;
   }): readonly [number, string] {
     return [row.commits, row.quadrant];
   }
@@ -85,9 +86,8 @@ class UncountedHistory implements History {
     return '';
   }
 
-  // Without counted history no file is known to be seldom changed, only complex.
-  cells(row: { readonly quadrant: string }): readonly [string, string] {
-    return ['-', row.quadrant.replace(', seldom changed', '')];
+  cells(row: { readonly quadrant: Quadrant }): readonly [string, string] {
+    return ['-', quadrantWithoutHistory(row.quadrant)];
   }
 }
 
