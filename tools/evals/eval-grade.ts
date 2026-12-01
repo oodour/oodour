@@ -29,7 +29,12 @@ import {
   toolCalls,
   type ToolCall,
 } from './eval-transcript.ts';
-import { limitStopped, slimOutput, type SlimOutput } from './slim-output.ts';
+import {
+  limitStopped,
+  noSessionResult,
+  slimOutput,
+  type SlimOutput,
+} from './slim-output.ts';
 
 export interface Timing {
   readonly total_tokens: number;
@@ -38,38 +43,14 @@ export interface Timing {
   readonly turns: number;
 }
 
-function numberAt(
-  record: Readonly<Record<string, unknown>>,
-  key: string,
-): number {
-  const value = record[key];
-
-  return typeof value === 'number' ? value : 0;
-}
-
-// Every token the session's models processed: input, output and both cache kinds, summed over the models it used.
-function tokens(result: Readonly<Record<string, unknown>>): number {
-  const usage = result['modelUsage'];
-
-  return Object.values(isRecord(usage) ? usage : {})
-    .filter((model) => isRecord(model))
-    .flatMap((model) =>
-      [
-        'inputTokens',
-        'outputTokens',
-        'cacheReadInputTokens',
-        'cacheCreationInputTokens',
-      ].map((key) => numberAt(model, key)),
-    )
-    .reduce((sum, count) => sum + count, 0);
-}
-
 export function timing({ ms, result }: SlimOutput): Timing {
+  const { tokens, costUsd, turns } = result ?? noSessionResult;
+
   return {
-    total_tokens: tokens(result),
+    total_tokens: tokens,
     total_duration_seconds: Math.round(ms / 1000),
-    total_cost_usd: Math.round(numberAt(result, 'total_cost_usd') * 100) / 100,
-    turns: numberAt(result, 'num_turns'),
+    total_cost_usd: Math.round(costUsd * 100) / 100,
+    turns,
   };
 }
 
@@ -395,7 +376,7 @@ function sessionError(output: SlimOutput): string | null {
     return 'The usage limit stopped the session: rerun it once the limit resets.';
   }
 
-  return output.session === null || Object.keys(output.result).length === 0
+  return output.session === null || output.result === null
     ? 'The session printed no result: it timed out or crashed.'
     : null;
 }
@@ -446,9 +427,7 @@ function runJudges(runDir: string): Expectation[][] {
 }
 
 function finalText({ result }: SlimOutput): string {
-  return typeof result['result'] === 'string'
-    ? result['result']
-    : '(no result: the session printed none)';
+  return result?.text ?? '(no result: the session printed none)';
 }
 
 // The graders of the run's case, without the with-only ones for a configuration that runs without a plugin.

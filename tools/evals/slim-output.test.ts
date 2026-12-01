@@ -16,7 +16,7 @@ test('slimOutput takes the session id from the init line when the session was st
   assert.deepEqual(slimOutput(stopped), {
     cwd: 'S:/work',
     ms: 5,
-    result: {},
+    result: null,
     session: 's9',
   });
 });
@@ -46,7 +46,7 @@ test('slimOutput takes the last result line and session id, and no cwd or time f
     {
       cwd: null,
       ms: 0,
-      result: { type: 'result', session_id: 's2', result: 's2' },
+      result: { text: 's2', tokens: 0, costUsd: 0, turns: 0 },
       session: 's2',
     },
   );
