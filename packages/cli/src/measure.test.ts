@@ -255,7 +255,7 @@ function assertTypedSpec(typed: MeasuredFile): void {
   });
 }
 
-test('a trusted repository lists a key of one type given a default in two files', (context) => {
+test('a trusted repository lists a key of one type given a default in two files, not one given it twice in one file', (context) => {
   const root = repositoryWith(context, [
     {
       'tsconfig.json': '{ "include": ["src"] }',
@@ -267,6 +267,7 @@ test('a trusted repository lists a key of one type given a default in two files'
         "import type { Spec } from './spec.ts';",
         'export const first = (s: Spec) => s.limit ?? 1;',
         'export const sized = (s: Spec) => s.size ?? 2;',
+        'export const resized = (s: Spec) => s.size ?? 2;',
       ].join('\n'),
       'src/b.ts': [
         "import type { Spec } from './spec.ts';",
