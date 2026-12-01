@@ -22,16 +22,17 @@ Where a smell is known by two names, both are given.
 - **Primitive Obsession** and **Data Clumps**: [judging-design.md](judging-design.md), Primitive Obsession and More
   smells.
 - **Long Parameter List**: a function whose callers must supply many values, in TypeScript also an options object with
-  many keys. An object is probably hiding in the list. Cures: Introduce Parameter Object for values that travel
-  together, Preserve Whole Object instead of passing pieces of one structure, Replace Parameter with Query for a value
-  the receiver can work out, Remove Flag Argument, and Combine Functions into Class when several functions share the
-  values. The JavaScript forms: Parameter lists and options objects in
-  [javascript-and-typescript.md](javascript-and-typescript.md); flag arguments:
+  many keys. An object is probably hiding in the list. In TypeScript a declared parameter type names that object
+  and counts as one when it is a concept the code sends messages to; a declared type that only carries values through
+  together is still the list. Cures: Introduce Parameter Object for values that travel together, Preserve Whole Object instead of
+  passing pieces of one structure, Replace Parameter with Query for a value the receiver can work out, Remove Flag
+  Argument, and Combine Functions into Class when several functions share the values. The JavaScript forms: Parameter
+  lists and options objects in [javascript-and-typescript.md](javascript-and-typescript.md); flag arguments:
   [variants-and-conditionals.md](variants-and-conditionals.md); changing the signature in green steps:
   [changing-in-steps.md](changing-in-steps.md).
 - **Size limits** (not a smell; a prompt to look for one): Sandi Metz's rules: a class of at most 100 lines, a method of
-  at most 5, at most 4 parameters (packing more into one options object does not get round it), and a controller action
-  that knows only one business object and one presenter and hands one object to its view. Any rule may be broken when
+  at most 5, at most 4 parameters (packing more into one options object does not get round it), and a controller
+  action that knows only one business object and one presenter and hands one object to its view. Any rule may be broken when
   you win over your pair. Lines a mixin brings into a class count toward the class's size. The numbers are arbitrary:
   reaching one is the prompt to stop and ask whether to split, not a failure, and experienced developers should set
   their own. Use the team's limits where it has them; report a file over a limit as a place to look, not as a defect.

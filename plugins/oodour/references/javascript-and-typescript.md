@@ -299,8 +299,11 @@ Ruby returns the last expression implicitly, which blurs the line; JavaScript ne
   short list whose order is obvious and settled can stay positional (`clamp(value, min, max)`), and existing code can
   move over gradually as it is touched. The JavaScript form is one destructured options object,
   `function bookRoom({ start, end, timezone = 'UTC' }: BookingOptions)`.
-- ESLint `max-params` (default 3) counts an options object as one parameter, so it cannot see a large options object.
-  Treat each key as a parameter when judging an argument list; enforce that limit in review.
+- Moving a long list into an anonymous options object, one with no type or an inline object type, does not shorten it:
+  count each key as a parameter. A declared options type counts as one, because it names the object the list was
+  hiding. Still ask whether that type is a concept the code sends messages to or only values passed through together.
+  A factory that alone reads a spec's keys to build an object is the healthy case; the smell is a second module reading
+  the same keys, which spreads the knowledge of the spec's shape.
 - Use an options object for optional settings with defaults. When the same few values travel together through several
   calls, make them one value object.
 - Defaults: put a plain default in the signature, and have a default that takes code to work out come from a method of
