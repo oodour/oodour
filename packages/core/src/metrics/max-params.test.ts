@@ -105,11 +105,14 @@ describe('maxParams', () => {
       'function m(o) { for (const x in o.a) {} return o.b + o.c; }',
       'function n(o) { return { x: o.a, y: o.b, z: o.c }; }',
       'function p(o) { let x; ({ [o.a]: x } = {}); return o.b + o.c; }',
+      'function q(o) { return !o.a || typeof o.b === o.c; }',
     ].join('\n');
 
     assert.deepEqual(
       counts(text),
-      ['f', 'g', 'k', 'm', 'n', 'p'].map((name) => `Function '${name}': 3/3`),
+      ['f', 'g', 'k', 'm', 'n', 'p', 'q'].map(
+        (name) => `Function '${name}': 3/3`,
+      ),
     );
   });
 

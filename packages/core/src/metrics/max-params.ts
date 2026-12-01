@@ -137,7 +137,8 @@ const unpacked: WriteTest = (parent, member) =>
   parent.value === member;
 const always: WriteTest = () => true;
 const deleted: WriteTest = (parent) =>
-  'operator' in parent && parent.operator === 'delete';
+  parent.type === AST_NODE_TYPES.UnaryExpression &&
+  parent.operator === 'delete';
 
 // For each parent that can write its child, whether it writes this one.
 const writes = new Map<string, WriteTest>([
