@@ -32,7 +32,8 @@ check its findings against the code before you relay them.
 This file only routes. Before you answer each request, follow-up questions included, Read each reference file the
 matching section below names for the request, and every further reference that file sends you to for the smell or
 practice at hand: the steps, the exceptions and the sources are there, not here. An answer written from this file alone
-is incomplete.
+is incomplete. The developer has the code, not this plugin: state in the answer what a reference says, and name no file
+of the plugin.
 
 ## Shape: new code, or code that must change
 
@@ -127,8 +128,7 @@ restructuring, name each test that checks how rather than what, and say what it 
 ## Explain
 
 Answer from the leaf that covers the idea, tied to the developer's code where there is code. When no leaf covers the
-idea, say so and answer in general terms. The developer has the code, not this plugin: state the idea in the answer
-itself, and name no file of the plugin.
+idea, say so and answer in general terms.
 
 ## JavaScript and TypeScript
 
