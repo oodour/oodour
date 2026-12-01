@@ -22,7 +22,6 @@ export const maxClassLines = defineMetricRule<
         'Report a class with more lines than allowed, not counting blank lines and comments',
       concept: 'Large Class',
       cures: ['Extract Class'],
-      requiresTypeChecking: false,
       remedy: sizeRemedy,
       tier: 'strict',
     },

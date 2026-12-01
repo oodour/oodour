@@ -18,7 +18,6 @@ export const messageProbe = defineMetricRule<
         'Report a message sent only after asking whether the collaborator has it',
       concept: 'Manual Dispatch',
       cures: ['duck type', 'Null Object'],
-      requiresTypeChecking: false,
       remedy: {
         kind: 'none',
         because:

@@ -39,7 +39,6 @@ export const maxParams = defineMetricRule<
         'Preserve Whole Object',
         'Remove Flag Argument',
       ],
-      requiresTypeChecking: false,
       remedy: sizeRemedy,
       tier: 'recommended',
       strictOptions: [{ max: 3 }],

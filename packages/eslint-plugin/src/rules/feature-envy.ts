@@ -10,7 +10,6 @@ export const featureEnvy = defineMetricRule<[], 'found', readonly Envy[]>({
       description: 'Report a method that uses another object more than its own',
       concept: 'Feature Envy',
       cures: ['Move Function', 'Extract Function'],
-      requiresTypeChecking: false,
       remedy: {
         kind: 'none',
         because:

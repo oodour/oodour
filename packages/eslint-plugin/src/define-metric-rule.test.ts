@@ -10,7 +10,6 @@ const docs = {
   description: 'Report each unit with its value',
   concept: 'Long Function',
   cures: ['Extract Function'],
-  requiresTypeChecking: false,
   remedy: sizeRemedy,
   tier: 'strict',
 } as const;
@@ -174,19 +173,28 @@ test('a metric rule alone reports what it reports beside another', () => {
   ]);
 });
 
-test('a metric rule that requires type checking fails on a file without type information, saying so', () => {
-  const typed = defineMetricRule<[], 'found', number>({
+/** A rule whose metric needs types and reports nothing. */
+const typed = reportingEach(
+  'typed',
+  defineMetric({
     name: 'typed',
-    metric: complexity,
-    meta: {
-      type: 'suggestion',
-      docs: { ...docs, requiresTypeChecking: true },
-      messages: { found: '{{value}}' },
-      schema: [],
-      defaultOptions: [],
-    },
-    check() {},
-  });
+    needs: 'types',
+    units: ['function'],
+    open: () => 0,
+    close: (): number | undefined => undefined,
+  }),
+);
+
+test('a metric rule requires type checking exactly when its metric needs types', () => {
+  assert.deepEqual(
+    [typed, rules.abc, rules.paths].map(
+      ({ meta }) => meta.docs.requiresTypeChecking,
+    ),
+    [true, false, false],
+  );
+});
+
+test('a metric rule whose metric needs types fails on a file without type information, saying so', () => {
   const registeredTyped = { meta: { name: 'typed-rules' }, rules: { typed } };
   const typedRules: { readonly meta: { readonly name: string } } =
     registeredTyped;

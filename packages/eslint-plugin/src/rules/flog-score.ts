@@ -27,7 +27,6 @@ export const flogScore = defineMetricRule<
         'Replace Nested Conditional with Guard Clauses',
         'Decompose Conditional',
       ],
-      requiresTypeChecking: false,
       remedy: sizeRemedy,
       tier: 'recommended',
       strictOptions: [{ max: 15 }],

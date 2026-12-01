@@ -20,7 +20,6 @@ export const privateAccess = defineMetricRule<
         "Report code that reaches into another object's private member",
       concept: 'Inappropriate Intimacy',
       cures: ['public message'],
-      requiresTypeChecking: false,
       remedy: {
         kind: 'none',
         because:

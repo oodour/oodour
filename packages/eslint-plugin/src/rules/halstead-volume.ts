@@ -30,7 +30,6 @@ export const halsteadVolume = defineMetricRule<
         'Replace Temp with Query',
         'Introduce Parameter Object',
       ],
-      requiresTypeChecking: false,
       remedy: sizeRemedy,
       tier: 'recommended',
       strictOptions: [{ max: 400 }],

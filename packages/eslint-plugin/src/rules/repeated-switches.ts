@@ -22,7 +22,6 @@ export const repeatedSwitches = defineMetricRule<
         'Report switches in one file that choose among the same cases',
       concept: 'Repeated Switches',
       cures: ['Replace Conditional with Polymorphism'],
-      requiresTypeChecking: false,
       remedy: {
         kind: 'none',
         because:

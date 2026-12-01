@@ -28,7 +28,6 @@ export const abcSize = defineMetricRule<
         'Decompose Conditional',
         'Replace Conditional with Polymorphism',
       ],
-      requiresTypeChecking: false,
       remedy: sizeRemedy,
       tier: 'recommended',
       strictOptions: [{ max: 10 }],

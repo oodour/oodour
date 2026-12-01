@@ -11,7 +11,6 @@ export const dataClumps = defineMetricRule<[], 'found', readonly DataClump[]>({
         'Report a group of parameters that travels together through three or more functions of one scope',
       concept: 'Data Clumps',
       cures: ['Introduce Parameter Object', 'Preserve Whole Object'],
-      requiresTypeChecking: false,
       remedy: {
         kind: 'none',
         because:

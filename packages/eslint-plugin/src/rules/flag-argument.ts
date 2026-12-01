@@ -26,7 +26,6 @@ export const flagArgument = defineMetricRule<
         'Report a parameter whose value the function branches on to pick which logic runs',
       concept: 'Flag Argument',
       cures: ['Remove Flag Argument'],
-      requiresTypeChecking: false,
       remedy: {
         kind: 'none',
         because:

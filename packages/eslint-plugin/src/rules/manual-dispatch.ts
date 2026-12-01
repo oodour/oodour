@@ -18,7 +18,6 @@ export const manualDispatch = defineMetricRule<
         'Report an if chain that picks what to do by testing which class an object is',
       concept: 'Manual Dispatch',
       cures: ['duck type'],
-      requiresTypeChecking: false,
       remedy: {
         kind: 'none',
         because:

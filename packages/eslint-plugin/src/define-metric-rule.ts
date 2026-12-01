@@ -31,12 +31,24 @@ function needsSyntaxOnly(
   return metric.needs === 'syntax';
 }
 
+type RuleMeta<
+  TOptions extends readonly unknown[],
+  TMessageIds extends string,
+> = OopRuleDefinition<TOptions, TMessageIds>['meta'];
+
 export interface MetricRuleDefinition<
   TOptions extends readonly unknown[],
   TMessageIds extends string,
   TValue,
   TKind extends UnitKind = UnitKind,
-> extends Omit<OopRuleDefinition<TOptions, TMessageIds>, 'create'> {
+> extends Omit<OopRuleDefinition<TOptions, TMessageIds>, 'create' | 'meta'> {
+  /** The rule's meta without `requiresTypeChecking`, which comes from whether the metric needs types. */
+  readonly meta: Omit<RuleMeta<TOptions, TMessageIds>, 'docs'> & {
+    readonly docs: Omit<
+      RuleMeta<TOptions, TMessageIds>['docs'],
+      'requiresTypeChecking'
+    >;
+  };
   readonly metric: Metric<TValue, TKind>;
   /** Called once per measured unit, in source order; reports through `context` or passes. */
   readonly check: (
@@ -60,13 +72,18 @@ export function defineMetricRule<
   definition: MetricRuleDefinition<TOptions, TMessageIds, TValue, TKind>,
 ): OopRuleModule<TMessageIds, TOptions> {
   const { metric, check, ...rule } = definition;
+  const requiresTypeChecking = metric.needs === 'types';
 
   return createRule({
     ...rule,
+    meta: {
+      ...rule.meta,
+      docs: { ...rule.meta.docs, requiresTypeChecking },
+    },
     create(context, options) {
       const { sourceCode } = context;
 
-      if (rule.meta.docs.requiresTypeChecking) {
+      if (requiresTypeChecking) {
         // Throws typescript-eslint's own error, which says how to turn type information on, when the file has none.
         ESLintUtils.getParserServices(context);
       }
@@ -90,7 +107,7 @@ export function defineMetricRule<
             ...(scopeManager === null ? {} : { scopes: scopeManager }),
           };
 
-          // Without a program only the syntax metrics run; a rule whose metric needs types threw above.
+          // Without a program only the syntax metrics run; a rule whose metric needs types requires type checking, so it threw above.
           batch.measured ??=
             program && esTreeNodeToTSNodeMap
               ? measure(

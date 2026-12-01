@@ -71,7 +71,6 @@ export function defineSelectorRule(
         description: row.description,
         concept: row.concept,
         cures: row.cures,
-        requiresTypeChecking: false,
         remedy: remedyOf(row),
         tier: row.tier,
         skipsTestFiles: true,

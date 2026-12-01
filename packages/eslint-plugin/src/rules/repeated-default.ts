@@ -18,7 +18,6 @@ export const repeatedDefault = defineMetricRule<
         'Report a key of a named type given a default in more than one place of a file',
       concept: 'Duplicated Code',
       cures: ['Split Phase'],
-      requiresTypeChecking: true,
       remedy: {
         kind: 'none',
         because:
