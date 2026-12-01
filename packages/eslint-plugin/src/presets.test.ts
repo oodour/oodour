@@ -165,6 +165,7 @@ test('in a test file, strict-type-checked leaves out exactly the rules that chec
     'flag-argument',
     'repeated-switches',
     'manual-dispatch',
+    'message-probe',
     'data-clumps',
     'feature-envy',
   ]
@@ -381,9 +382,10 @@ test('every preset turns flag-argument and repeated-switches on at error, rules 
   );
 });
 
-test('only the strict presets turn manual-dispatch, data-clumps and feature-envy on, rules of the strict tier', async () => {
+test('only the strict presets turn manual-dispatch, message-probe, data-clumps and feature-envy on, rules of the strict tier', async () => {
   const ids = [
     '@oodour/manual-dispatch',
+    '@oodour/message-probe',
     '@oodour/data-clumps',
     '@oodour/feature-envy',
   ];

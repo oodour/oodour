@@ -47,6 +47,7 @@ export {
   type ManualDispatch,
   manualDispatch,
 } from './metrics/manual-dispatch.ts';
+export { type MessageProbe, messageProbe } from './metrics/message-probe.ts';
 export { type PrivateAccess, privateAccess } from './metrics/private-access.ts';
 export {
   type RepeatedSwitch,

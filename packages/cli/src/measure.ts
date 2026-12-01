@@ -15,6 +15,7 @@ import {
   maxParams,
   measure,
   type Measurements,
+  messageProbe,
   type Metric,
   type Needs,
   parseSource,
@@ -113,6 +114,10 @@ const syntaxFileMetrics = [
     lines: switches.map(lineOf),
   })),
   fileMetric(manualDispatch, ({ node, subject }) => ({
+    line: lineOf(node),
+    subject,
+  })),
+  fileMetric(messageProbe, ({ node, subject }) => ({
     line: lineOf(node),
     subject,
   })),

@@ -106,6 +106,7 @@ const fileWideFindings = [
   'export function draw(s: unknown) { if (s instanceof Dog) {} else if (s instanceof Cat) {} }',
   'export class Order { x = 1; total(o: Customer) { this.x; return o.a + o.b + o.c; } }',
   'export function show(on: boolean) { if (on) { return 1; } return 0; }',
+  'export function walk(enter?: () => void) { enter?.(); }',
 ];
 
 // What each file-wide metric finds in those lines, in line order.
@@ -121,6 +122,7 @@ const fileWideResults = [
   { metric: 'manual-dispatch', line: 7, subject: 's' },
   { metric: 'feature-envy', line: 8, name: 'o', count: 3, own: 1 },
   { metric: 'flag-argument', line: 9, name: 'on' },
+  { metric: 'message-probe', line: 10, subject: 'enter' },
 ];
 
 test('the results of the file-wide metrics come with their lines, in line order', (context) => {
