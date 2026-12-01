@@ -2,6 +2,7 @@ import {
   AST_NODE_TYPES,
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
+import { isTypeAssertion } from './without-type-assertions.ts';
 
 const typeOnly = new Set<string>([
   AST_NODE_TYPES.TSTypeAnnotation,
@@ -9,12 +10,6 @@ const typeOnly = new Set<string>([
   AST_NODE_TYPES.TSTypeParameterInstantiation,
   AST_NODE_TYPES.TSTypeAliasDeclaration,
   AST_NODE_TYPES.TSInterfaceDeclaration,
-]);
-
-const assertions = new Set<string>([
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.TSTypeAssertion,
 ]);
 
 /** Syntax that exists only for the type checker: an annotation, a type declaration, the type an assertion names. */
@@ -27,8 +22,7 @@ function isAssertedType(node: TSESTree.Node): boolean {
 
   return (
     parent !== undefined &&
-    assertions.has(parent.type) &&
-    'typeAnnotation' in parent &&
+    isTypeAssertion(parent) &&
     parent.typeAnnotation === node
   );
 }

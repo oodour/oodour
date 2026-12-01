@@ -47,7 +47,7 @@ const admitted: {
  * 2. `state` is the state of the innermost open unit of a kind the metric measures; with `reach: 'every'`, `enter` and
  *    `leave` run once for each open unit of those kinds, outermost first, so a unit also sees the nodes of the units
  *    nested in it. Outside every such unit, `enter` and `leave` are not called.
- * 3. Children are visited in typescript-eslint's visitor-key order, the order ESLint walks them in.
+ * 3. Children are visited in the order `childKeysOf` gives, the order ESLint walks them in.
  */
 export interface MetricDefinition<
   TValue,
