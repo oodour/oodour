@@ -7,6 +7,7 @@ import { isCallArgument } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
 import { propertyName } from '../property-name.ts';
 import { scopesOf } from '../source.ts';
+import { withTypeAssertions } from '../without-type-assertions.ts';
 
 /** The values a function depends on through its parameters, and how many of them are keys read from an options object. */
 export interface ParameterCount {
@@ -130,9 +131,13 @@ type WriteTest = (parent: TSESTree.Node, member: TSESTree.Node) => boolean;
 
 const onTheLeft: WriteTest = (parent, member) =>
   'left' in parent && parent.left === member;
-const unpacked: WriteTest = (parent) =>
-  parent.parent?.type === AST_NODE_TYPES.ObjectPattern;
+const unpacked: WriteTest = (parent, member) =>
+  parent.parent?.type === AST_NODE_TYPES.ObjectPattern &&
+  'value' in parent &&
+  parent.value === member;
 const always: WriteTest = () => true;
+const deleted: WriteTest = (parent) =>
+  'operator' in parent && parent.operator === 'delete';
 
 // For each parent that can write its child, whether it writes this one.
 const writes = new Map<string, WriteTest>([
@@ -144,13 +149,18 @@ const writes = new Map<string, WriteTest>([
   [AST_NODE_TYPES.UpdateExpression, always],
   [AST_NODE_TYPES.ArrayPattern, always],
   [AST_NODE_TYPES.RestElement, always],
+  [AST_NODE_TYPES.UnaryExpression, deleted],
 ]);
 
-/** A key the body assigns: the parameter is then state the function keeps, not values it reads. */
+/** A key the body assigns or deletes, through any assertions: the parameter is then state the function keeps. */
 function isWrittenTo(member: TSESTree.MemberExpression): boolean {
-  const { parent } = member;
+  const written = withTypeAssertions(member);
+  const { parent } = written;
 
-  return writes.get(parent.type)?.(parent, member) ?? false;
+  return (
+    parent !== undefined &&
+    (writes.get(parent.type)?.(parent, written) ?? false)
+  );
 }
 
 /** The pattern a declaration or an assignment unpacks the reference into, if any. */

@@ -84,11 +84,14 @@ describe('maxParams', () => {
       'function q(o) { [...o.a] = o.b; return o.c; }',
       'function r(o) { for (o.a of o.b) { o.c; } }',
       'function s(o) { for (o.a in o.b) { o.c; } }',
+      'function t(o) { o.a! = o.b; return o.c; }',
+      'function u(o) { (o.a as number) = o.b; return o.c; }',
+      'function v(o) { delete o.a; return o.b + o.c; }',
     ].join('\n');
 
     assert.deepEqual(
       counts(text),
-      ['f', 'g', 'k', 'm', 'n', 'p', 'q', 'r', 's'].map(
+      ['f', 'g', 'k', 'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v'].map(
         (name) => `Function '${name}': 1/0`,
       ),
     );
@@ -101,11 +104,12 @@ describe('maxParams', () => {
       'function k(o) { for (const x of o.a) {} return o.b + o.c; }',
       'function m(o) { for (const x in o.a) {} return o.b + o.c; }',
       'function n(o) { return { x: o.a, y: o.b, z: o.c }; }',
+      'function p(o) { let x; ({ [o.a]: x } = {}); return o.b + o.c; }',
     ].join('\n');
 
     assert.deepEqual(
       counts(text),
-      ['f', 'g', 'k', 'm', 'n'].map((name) => `Function '${name}': 3/3`),
+      ['f', 'g', 'k', 'm', 'n', 'p'].map((name) => `Function '${name}': 3/3`),
     );
   });
 
