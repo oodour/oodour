@@ -117,9 +117,9 @@ Then weigh the table:
     likelihood of change against dependents, and a concrete class with many dependents is suspect even when it has been
     stable. Judge which way its dependencies point rather than its complexity; the cures are in
     `${CLAUDE_PLUGIN_ROOT}/references/dependencies-and-messages.md`, Which way a dependency points. Where classes are
-    not the house style, a module whose exported functions hold rules that change belongs here too. An interface or
-    abstract class that many files depend on, with no concrete class and no changing rule in it, is the healthy case,
-    not a finding. Say how often it changes only from commits the history counted;
+    not the house style, a module whose exported functions hold rules that change belongs here too. Many files depending on
+    one interface, or on one abstract class, that holds no concrete class and no changing rule is the healthy case, not
+    a finding. Say how often it changes only from commits the history counted;
   - complex, seldom changed: usually leave it. Ugly code that nothing depends on, that depends on nothing, and that
     hides behind one message costs nothing until it has to change;
   - complex: shown in place of complex, seldom changed when no commits were counted. How often it changes is unknown,
