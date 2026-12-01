@@ -142,9 +142,14 @@ function inputText(call: GuardCall, key: string): string {
   return stringField(call.toolInput, key) ?? '';
 }
 
-function targets(call: GuardCall): readonly string[] {
+// The tool's name, or '' for a call that names none.
+function toolNameOf(call: GuardCall): string {
   // Stryker disable next-line StringLiteral: no tool set or path field table holds the fallback name, so a missing tool name is judged alike
-  const toolName = call.toolName ?? '';
+  return call.toolName ?? '';
+}
+
+function targets(call: GuardCall): readonly string[] {
+  const toolName = toolNameOf(call);
 
   if (shellTools.has(toolName)) {
     return [inputText(call, 'command')];
@@ -256,8 +261,7 @@ export function decide(
   call: GuardCall,
   { agentTypeOf = ownerUnknown, projectDir }: DecideOptions = {},
 ): string | undefined {
-  // Stryker disable next-line StringLiteral: no tool set holds the fallback name, so a missing tool name is judged alike
-  const toolName = call.toolName ?? '';
+  const toolName = toolNameOf(call);
   // Stryker disable next-line StringLiteral: no agent set holds the fallback name, so a missing agent type is judged alike
   const agentType = call.agentType ?? '';
 

@@ -437,9 +437,15 @@ export function main(args: readonly string[], dir: string = storeDir): number {
     return 2;
   }
 
+  const against =
+    options.corpus === undefined
+      ? { folder: dir, name: 'the store' }
+      : { folder: options.corpus, name: options.corpus };
+
   return checkDrafts(
     options,
-    loadCorpus(options.minWords, options.corpus ?? dir),
+    loadCorpus(options.minWords, against.folder),
+    against.name,
   );
 }
 
@@ -484,7 +490,11 @@ function draftRefusal(
     : `[ERROR] ${emptyFolder}: a draft folder with no text files to check`;
 }
 
-function checkDrafts(options: Options, corpus: Corpus): number {
+function checkDrafts(
+  options: Options,
+  corpus: Corpus,
+  corpusName: string,
+): number {
   let found = 0;
   let unreadable = 0;
 
@@ -508,7 +518,7 @@ function checkDrafts(options: Options, corpus: Corpus): number {
 
   console.log(
     found === 0
-      ? `[OK] no run of ${String(options.minWords)}+ words shared with ${options.corpus ?? 'the store'}`
+      ? `[OK] no run of ${String(options.minWords)}+ words shared with ${corpusName}`
       : `[ERROR] ${String(found)} run(s)`,
   );
 
