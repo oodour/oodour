@@ -91,15 +91,15 @@ jobs:
             os: windows-latest
             mutate: packages/cli/src/[g-l]*.ts,!packages/cli/src/*.test.ts
           # The ESLint package took 37 minutes as one job: its mutants run 58 tests each on average, where the other
-          # jobs' run 11 to 14. About 13 minutes.
-          - target: eslint-plugin-rules-j-z
+          # jobs' run 11 to 14. The rules starting with m (max-* and manual-dispatch) are the costliest. About 12 minutes.
+          - target: eslint-plugin-rules-m
             project: eslint-plugin
-            mutate: packages/eslint-plugin/src/rules/**/*.ts,!packages/eslint-plugin/src/rules/[a-i]*.ts,!packages/eslint-plugin/src/**/*.test.ts
-          # About 12 minutes.
-          - target: eslint-plugin-rules-a-i
+            mutate: packages/eslint-plugin/src/rules/m*.ts,!packages/eslint-plugin/src/**/*.test.ts
+          # About 13 minutes.
+          - target: eslint-plugin-rules-a-i-s-z
             project: eslint-plugin
-            mutate: packages/eslint-plugin/src/rules/[a-i]*.ts,!packages/eslint-plugin/src/**/*.test.ts
-          # The core took 19 minutes as one job. About 12 minutes.
+            mutate: packages/eslint-plugin/src/rules/[a-i]*.ts,packages/eslint-plugin/src/rules/[s-z]*.ts,!packages/eslint-plugin/src/**/*.test.ts
+          # The core took 19 minutes as one job. About 8 minutes.
           - target: core-metrics-g-z
             project: core
             mutate: packages/core/src/metrics/**/*.ts,!packages/core/src/metrics/[a-f]*.ts,!packages/core/src/**/*.test.ts
@@ -107,7 +107,7 @@ jobs:
           - target: core-metrics-a-f
             project: core
             mutate: packages/core/src/metrics/[a-f]*.ts,packages/core/src/[f-h]*.ts,!packages/core/src/**/*.test.ts
-          # built-in-constructors.ts alone takes about 6.5 minutes: every metric's tests cover it. About 12 minutes.
+          # built-in-constructors.ts alone takes about 6.5 minutes: every metric's tests cover it. About 14 minutes.
           - target: core-rest
             project: core
             mutate: packages/core/src/**/*.ts,!packages/core/src/metrics/**,!packages/core/src/[f-h]*.ts,!packages/core/src/**/*.test.ts
@@ -119,10 +119,10 @@ jobs:
           - target: tooling
             project: tooling
             mutate: .claude/hooks/*.ts,!.claude/hooks/*.test.ts,.claude/mods/oracle-scrub/hooks/scrub.ts,.claude/mods/oracle-guard/hooks/decide.ts,.claude/mods/oracle-guard/hooks/paths.ts,tools/**/*.ts,!tools/**/*.test.ts,!tools/evals/eval-[b-gl]*.ts
-          # About 9 minutes.
+          # Everything the two rule jobs leave, the rules starting with n to r included. About 12 minutes.
           - target: eslint-plugin-rest
             project: eslint-plugin
-            mutate: packages/eslint-plugin/src/**/*.ts,!packages/eslint-plugin/src/rules/**,!packages/eslint-plugin/src/**/*.test.ts
+            mutate: packages/eslint-plugin/src/**/*.ts,!packages/eslint-plugin/src/rules/m*.ts,!packages/eslint-plugin/src/rules/[a-i]*.ts,!packages/eslint-plugin/src/rules/[s-z]*.ts,!packages/eslint-plugin/src/**/*.test.ts
           # About 6 minutes.
           - target: scripts-h-l
             project: oodour
