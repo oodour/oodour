@@ -125,31 +125,34 @@ function andGuard(
 function probed(
   test: TSESTree.Node,
   textOf: (part: TSESTree.Node) => string,
-): string[] {
+): readonly string[] {
   return test.type === T.LogicalExpression && test.operator === '&&'
     ? [...probed(test.left, textOf), ...probed(test.right, textOf)]
     : asked(test, textOf);
 }
 
+// Stryker disable next-line ArrayDeclaration: a subject is source text without spaces, so no made-up entry matches one
+const none: readonly string[] = [];
+
 /** The callee texts one condition asks about. */
 function asked(
   test: TSESTree.Node,
   textOf: (part: TSESTree.Node) => string,
-): string[] {
+): readonly string[] {
   if (test.type === T.BinaryExpression) {
     return compared(test, textOf);
   }
 
   return test.type === T.Identifier || test.type === T.MemberExpression
     ? [textOf(test)]
-    : [];
+    : none;
 }
 
 /** The callee texts a comparison asks about. */
 function compared(
   test: TSESTree.BinaryExpression,
   textOf: (part: TSESTree.Node) => string,
-): string[] {
+): readonly string[] {
   return [
     ...memberIn(test, textOf),
     ...typeofFunction(test.left, test.right, test.operator, textOf),
@@ -162,12 +165,12 @@ function compared(
 function memberIn(
   test: TSESTree.BinaryExpression,
   textOf: (part: TSESTree.Node) => string,
-): string[] {
+): readonly string[] {
   return test.operator === 'in' &&
     test.left.type === T.Literal &&
     typeof test.left.value === 'string'
     ? [`${textOf(test.right)}.${test.left.value}`]
-    : [];
+    : none;
 }
 
 /** `typeof x.m === 'function'`, read from either side. */
@@ -176,12 +179,12 @@ function typeofFunction(
   kind: TSESTree.Node,
   operator: string,
   textOf: (part: TSESTree.Node) => string,
-): string[] {
+): readonly string[] {
   return isEquality(operator) &&
     kind.type === T.Literal &&
     kind.value === 'function'
     ? typeofArgument(probe, textOf)
-    : [];
+    : none;
 }
 
 const isEquality = (operator: string): boolean =>
@@ -191,20 +194,20 @@ const isEquality = (operator: string): boolean =>
 function typeofArgument(
   probe: TSESTree.Node,
   textOf: (part: TSESTree.Node) => string,
-): string[] {
+): readonly string[] {
   return probe.type === T.UnaryExpression && probe.operator === 'typeof'
     ? [textOf(probe.argument)]
-    : [];
+    : none;
 }
 
 /** `x.m !== undefined` and `x.m != null`. */
 function presentComparison(
   test: TSESTree.BinaryExpression,
   textOf: (part: TSESTree.Node) => string,
-): string[] {
+): readonly string[] {
   const isAbsent = absentFor.get(test.operator) ?? isNever;
 
-  return isAbsent(test.right) ? [textOf(test.left)] : [];
+  return isAbsent(test.right) ? [textOf(test.left)] : none;
 }
 
 const isNever = (): boolean => false;
