@@ -27,13 +27,16 @@ jobs:
   # where the configurations' own formula would take three.
   #
   # The jobs are sized for the shortest run from push to result. The account runs at most 20 jobs at once and a push
-  # starts CI's three beside these, so the matrix keeps to about 17 jobs of about equal length, all of which start at
-  # once; each job also spends one to two minutes installing before Stryker starts. A configuration too long for one
-  # such job is shared out between file sets, and each set's last job takes the exact complement of the others, so a new
-  # file always lands in one of them. A shard's --mutate replaces its configuration's own list, so each shard repeats the
-  # exclusions its include patterns can match. mutation-shards.test.ts fails when a file the configuration mutates lands
-  # in no shard or in two. The minutes beside each job are its estimate from the run of 2026-11-30 23:05 UTC; the short
-  # jobs come last, as they can start once CI's jobs end.
+  # starts CI's three beside these, so 17 start at once and the rest once CI's jobs end, after about four minutes;
+  # GitHub, not the list's order, picks which job waits. The matrix therefore holds jobs of about equal length, a little
+  # under the longest's, so a job that waits still ends near the others; each job also spends one to two minutes
+  # installing before Stryker starts. A configuration too long for one such job is shared out between file sets, and one
+  # job of each set takes the exact complement of the others (its include pattern starts with `**` or `[!`), so a new
+  # file always lands in one of them. A job may take files from both the metrics folder and the folder above it. A
+  # shard's --mutate replaces its configuration's own list, so each shard repeats the exclusions its include patterns can
+  # match. mutation-shards.test.ts fails when a file the configuration mutates lands in no shard or in two. The minutes
+  # beside each job are its estimate from the run of 2026-11-30 23:05 UTC; rebalance from a newer run's job times when
+  # one job runs well past the others.
   stryker:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}

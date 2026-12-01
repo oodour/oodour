@@ -243,14 +243,15 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   module out of type-check and lint. Those run locally only; each mod's `tsconfig.ci.json` type-checks the rest of its
   modules under the mod's own compiler settings. Add a new check to both scripts, or say here why CI cannot
   run it. `.github/workflows/mutation.yml` runs every project's `mutate` target on each push to main and each pull
-  request, shared out into jobs sized for the shortest time from push to result: the account runs at most 20 jobs at
-  once and CI takes 3 of them, so the matrix keeps to about 17 jobs of about equal length (Lars, 2026-12-01: "When
+  request, shared out into jobs; the scripts' jobs run on Windows. A newer push replaces a running mutation run; to keep
+  the result for one commit, start the workflow by hand with that commit as its `ref`, which no later run cancels.
+- The mutation jobs are sized for the shortest time from push to result, with no fixed limit per job. The account runs
+  at most 20 jobs at once and CI holds 3 of them for its first four minutes or so, so the matrix holds jobs of about
+  equal length, about 17 of them; the 18 jobs of 18beb80 took 14 minutes from first to last. Lars, 2026-12-01: "When
   you're done, you may resize mutation testing CI jobs to optimize for overall wall-clock CI time, taking into account
   how many standard runners run in parallel on a public repo." and "Resizing the mutation testing CI jobs to optimize
-  for wall-clock CI time possibly means extending the 15 minutes CI job limit"; it replaces his 2026-11-28 limit,
-  "Every CI job above 15 minutes is too long."). The jobs' estimates came out at 13 minutes or less; a job may still run
-  past 15 minutes when that keeps the time from push to result shortest. The scripts' jobs run on Windows. A newer push replaces a running mutation run; to keep the result for one
-  commit, start the workflow by hand with that commit as its `ref`, which no later run cancels.
+  for wall-clock CI time possibly means extending the 15 minutes CI job limit". This replaces his limit of 2026-11-28,
+  "Every CI job above 15 minutes is too long."
 - Prettier formats everything but Markdown, the planning records in `.scratch/` and the test reporters' fixtures, at
   the print width `.editorconfig` sets: 80 columns, 120 for JSON, HTML and YAML (Lars, 2026-11-28: "Prettier should
   cover almost everything the repo with a print width of 80 (JSON, HTML, Markdown, and YAML may be extended to 120 or
