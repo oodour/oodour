@@ -40,7 +40,9 @@ jobs:
   stryker:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # A guard against a hung run, not the size target: the same ESLint rule job took 13 to over 20 minutes across
+    # runners.
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -95,10 +97,14 @@ jobs:
           - target: eslint-plugin-rules-m
             project: eslint-plugin
             mutate: packages/eslint-plugin/src/rules/m*.ts,!packages/eslint-plugin/src/**/*.test.ts
-          # About 13 minutes.
-          - target: eslint-plugin-rules-a-i-s-z
+          # About 10 minutes.
+          - target: eslint-plugin-rules-a-i
             project: eslint-plugin
-            mutate: packages/eslint-plugin/src/rules/[a-i]*.ts,packages/eslint-plugin/src/rules/[s-z]*.ts,!packages/eslint-plugin/src/**/*.test.ts
+            mutate: packages/eslint-plugin/src/rules/[a-i]*.ts,!packages/eslint-plugin/src/**/*.test.ts
+          # With the rules a to i they ran past 20 minutes. About 11 minutes.
+          - target: eslint-plugin-rules-s-z
+            project: eslint-plugin
+            mutate: packages/eslint-plugin/src/rules/[s-z]*.ts,!packages/eslint-plugin/src/**/*.test.ts
           # The core took 19 minutes as one job. About 8 minutes.
           - target: core-metrics-g-z
             project: core
