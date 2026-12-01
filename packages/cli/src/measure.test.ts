@@ -255,6 +255,41 @@ function assertTypedSpec(typed: MeasuredFile): void {
   });
 }
 
+test('a trusted repository lists a key of one type given a default in two files', (context) => {
+  const root = repositoryWith(context, [
+    {
+      'tsconfig.json': '{ "include": ["src"] }',
+      'src/spec.ts': [
+        '// the options',
+        'export interface Spec { limit?: number; size?: number }',
+      ].join('\n'),
+      'src/a.ts': [
+        "import type { Spec } from './spec.ts';",
+        'export const first = (s: Spec) => s.limit ?? 1;',
+        'export const sized = (s: Spec) => s.size ?? 2;',
+      ].join('\n'),
+      'src/b.ts': [
+        "import type { Spec } from './spec.ts';",
+        '',
+        'export const again = ({ limit = 1 }: Spec) => limit;',
+      ].join('\n'),
+    },
+  ]);
+
+  assert.deepEqual(measureTrustedFiles(root).acrossFiles, [
+    {
+      metric: 'repeated-default',
+      type: 'Spec',
+      key: 'limit',
+      declared: 'src/spec.ts:2',
+      sites: [
+        { file: 'src/a.ts', line: 2 },
+        { file: 'src/b.ts', line: 3 },
+      ],
+    },
+  ]);
+});
+
 test('a repository not trusted gets no types, so no type-hopping chain, and reads no tsconfig.json', (context) => {
   const root = repositoryWith(context, [
     {
@@ -270,7 +305,8 @@ test('a repository not trusted gets no types, so no type-hopping chain, and read
       measured.trusted,
       measured.leftOut.untyped,
       measured.files[0]?.fileMetrics,
+      measured.acrossFiles,
     ],
-    [false, [], []],
+    [false, [], [], []],
   );
 });

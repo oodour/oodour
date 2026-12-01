@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { measure, repeatedDefault } from '../index.ts';
+import { defaultSites, measure, repeatedDefault } from '../index.ts';
 import { typedSource } from '../testing/typed-source.ts';
 
 /** Each key given a default in more than one place, as `<type>.<key>: <lines>`. */
@@ -85,6 +85,50 @@ describe('repeatedDefault', () => {
       measure(typedSource(text.join('\n')), [repeatedDefault]).of(
         repeatedDefault,
       ),
+      [],
+    );
+  });
+});
+
+describe('defaultSites', () => {
+  /** Each place a key gets a default, as `<type>.<key> of <declaring file>:<line> at <line>`. */
+  function sites(text: string): string[] {
+    const source = typedSource(text);
+
+    return measure(source, [defaultSites])
+      .of(defaultSites)
+      .flatMap(({ value }) => value)
+      .map(
+        ({ type, key, declaredIn, declaredOn, node }) =>
+          `${type}.${key} of ${declaredIn === source.file ? 'this file' : declaredIn}:${String(declaredOn)} at ${String(node.loc.start.line)}`,
+      );
+  }
+
+  it('is named apart from repeated-default and needs types', () => {
+    assert.deepEqual(
+      [defaultSites.name, defaultSites.needs],
+      ['default-sites', 'types'],
+    );
+  });
+
+  it('lists every place a key of a named type gets a default, once or more, with where the type is declared', () => {
+    const text = [
+      '',
+      spec,
+      'function a(spec: Spec) { return spec.limit ?? 10; }',
+      "function b({ title = 'x' }: Spec) { return title; }",
+      'function c(o: { limit?: number }) { return o.limit ?? 10; }',
+    ].join('\n');
+
+    assert.deepEqual(sites(text), [
+      'Spec.limit of this file:2 at 3',
+      'Spec.title of this file:2 at 4',
+    ]);
+  });
+
+  it('has nothing to report for a file that gives no default', () => {
+    assert.deepEqual(
+      measure(typedSource(spec), [defaultSites]).of(defaultSites),
       [],
     );
   });

@@ -124,6 +124,7 @@ test('measure prints the measurements as JSON, under the scope as it was given',
     scope: root,
     trusted: false,
     files: [{ file: 'a.ts', functions: [], classes: [], fileMetrics: [] }],
+    acrossFiles: [],
     leftOut: { notParsed: [], untyped: [], skipped: [] },
   });
 });

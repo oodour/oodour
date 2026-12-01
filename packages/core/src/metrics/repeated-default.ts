@@ -16,40 +16,47 @@ export interface RepeatedDefault {
   readonly sites: readonly [TSESTree.Node, TSESTree.Node, ...TSESTree.Node[]];
 }
 
-interface Site {
+/** One place a file gives a key of a named type a default. */
+export interface DefaultSite {
+  /** The name of the type the key belongs to. */
   readonly type: string;
-  /** The declaration that names the type, so two types of one name stay apart. */
-  readonly declaration: ts.Declaration;
   readonly key: string;
+  /** The file that declares the type, as the program names it, and the line its declaration starts on. */
+  readonly declaredIn: string;
+  readonly declaredOn: number;
+  /** The read with `??` or `||`, or the destructured property. */
   readonly node: TSESTree.Node;
 }
 
 /**
- * The keys of a named type (an interface, a type alias or a class) that a file gives a default in more than one
- * place: `spec.limit ?? 10` or `spec.limit || 10`, optional chains included, and `{ limit = 10 }` destructured from a
- * value of that type. Values of an inline object type and plain values do not count. Needs the program's types, so
- * only a typed source takes it.
+ * Every place a file gives a key of a named type (an interface, a type alias or a class) a default: `spec.limit ??
+ * 10` or `spec.limit || 10`, optional chains included, and `{ limit = 10 }` destructured from a value of that type.
+ * Values of an inline object type and plain values do not count. Where the type is declared lets a caller group the
+ * sites of many files. Needs the program's types, so only a typed source takes it.
  */
+export const defaultSites = defineMetric({
+  name: 'default-sites',
+  needs: 'types',
+  units: ['file'],
+  open: (): DefaultSite[] => [],
+  enter(node, sites, _at, { types }) {
+    sites.push(...siteOf(node, types));
+  },
+  close: (sites): readonly DefaultSite[] | undefined =>
+    sites.length === 0 ? undefined : sites,
+});
+
+/** The keys of a named type that a file gives a default in more than one place, read as `defaultSites` reads them. */
 export const repeatedDefault = defineMetric({
   name: 'repeated-default',
   needs: 'types',
   units: ['file'],
-  open: (): Site[] => [],
+  open: (): DefaultSite[] => [],
   enter(node, sites, _at, { types }) {
-    const site = defaulted(node);
-
-    if (site === undefined) {
-      return;
-    }
-
-    const named = namedType(site.object, types);
-
-    if (named !== undefined) {
-      sites.push({ ...named, key: site.key, node });
-    }
+    sites.push(...siteOf(node, types));
   },
   close: (sites): readonly RepeatedDefault[] | undefined => {
-    const repeats = [...groupBy(sites).values()].flatMap(
+    const repeats = [...groupDefaultSites(sites).values()].flatMap(
       ([first, second, ...rest]): RepeatedDefault[] =>
         first === undefined || second === undefined
           ? []
@@ -69,6 +76,16 @@ export const repeatedDefault = defineMetric({
     return repeats.length === 0 ? undefined : repeats;
   },
 });
+
+/** The node as a default given to a key of a named type, or nothing. */
+function siteOf(node: TSESTree.Node, types: ExistingTypes): DefaultSite[] {
+  const site = defaulted(node);
+  const named = site === undefined ? undefined : namedType(site.object, types);
+
+  return site === undefined || named === undefined
+    ? []
+    : [{ ...named, key: site.key, node }];
+}
 
 /** The object and key a default is given for, or undefined when the node gives none. */
 function defaulted(node: TSESTree.Node): KeyRead | undefined {
@@ -135,11 +152,13 @@ function memberRead(read: TSESTree.Node): KeyRead | undefined {
   return key === null ? undefined : { object: member.object, key };
 }
 
+type NamedType = Pick<DefaultSite, 'type' | 'declaredIn' | 'declaredOn'>;
+
 /** The named type of a value, `undefined` and `null` set aside, or undefined for an inline or plain type. */
 function namedType(
   object: TSESTree.Node,
   types: ExistingTypes,
-): { readonly type: string; readonly declaration: ts.Declaration } | undefined {
+): NamedType | undefined {
   const { checker, type } = typeAt(types, object);
   const present = checker.getNonNullableType(type);
   const symbol = present.aliasSymbol ?? present.getSymbol();
@@ -149,16 +168,25 @@ function namedType(
     : ownDeclaration(symbol, types.program);
 }
 
-/** The symbol's name and first declaration, when the program's own code declares it. */
+/** The symbol's name and where it is first declared, when the program's own code declares it. */
 function ownDeclaration(
   symbol: ts.Symbol,
   program: ts.Program,
-): { readonly type: string; readonly declaration: ts.Declaration } | undefined {
+): NamedType | undefined {
   const declaration = symbol.declarations?.[0];
 
-  return declaration === undefined || isLibrary(declaration, program)
-    ? undefined
-    : { type: symbol.name, declaration };
+  if (declaration === undefined || isLibrary(declaration, program)) {
+    return undefined;
+  }
+
+  const file = declaration.getSourceFile();
+
+  return {
+    type: symbol.name,
+    declaredIn: file.fileName,
+    declaredOn:
+      file.getLineAndCharacterOfPosition(declaration.getStart()).line + 1,
+  };
 }
 
 /** Whether the program's own code declares it, not the standard library or an installed package. */
@@ -171,15 +199,17 @@ function isLibrary(declaration: ts.Declaration, program: ts.Program): boolean {
   );
 }
 
-function groupBy(sites: readonly Site[]): Map<string, Site[]> {
-  const declarations = new Map<ts.Declaration, number>();
-  const groups = new Map<string, Site[]>();
+/**
+ * The sites grouped by type and key. A type is its name with where it is declared, so two types of one name stay
+ * apart; two declarations of one name on one line merge into one type.
+ */
+export function groupDefaultSites<TSite extends DefaultSite>(
+  sites: readonly TSite[],
+): Map<string, TSite[]> {
+  const groups = new Map<string, TSite[]>();
 
   for (const site of sites) {
-    const id = declarations.get(site.declaration) ?? declarations.size;
-
-    declarations.set(site.declaration, id);
-    const group = `${String(id)}.${site.key}`;
+    const group = `${site.declaredIn}:${String(site.declaredOn)}:${site.type}.${site.key}`;
 
     groups.set(group, [...(groups.get(group) ?? []), site]);
   }

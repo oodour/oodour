@@ -49,6 +49,9 @@ export {
 } from './metrics/manual-dispatch.ts';
 export { type MessageProbe, messageProbe } from './metrics/message-probe.ts';
 export {
+  type DefaultSite,
+  defaultSites,
+  groupDefaultSites,
   type RepeatedDefault,
   repeatedDefault,
 } from './metrics/repeated-default.ts';

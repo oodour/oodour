@@ -39,7 +39,9 @@ why.
 ### `measure`
 
 `measure` prints every metric of every production file as JSON: per file, each function with its name, line and the value of every
-function metric, then the class and file metrics, and at the end the files it left out with the reason.
+function metric, then the class and file metrics. With types, `acrossFiles` then lists each key of one type that two or more
+files give a default, with where the type is declared and every place that gives the default. At the end come the files it left
+out, with the reason.
 
 ## Trust
 

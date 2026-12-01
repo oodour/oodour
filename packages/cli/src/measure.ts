@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import {
   abcSize,
   classLines,
   complexity,
   dataClumps,
+  type DefaultSite,
+  defaultSites,
   featureEnvy,
   flagArgument,
   flogScore,
+  groupDefaultSites,
   halsteadVolume,
   isTest,
   isTyped,
@@ -53,10 +56,22 @@ export interface MeasuredFile {
   readonly fileMetrics: readonly FileMetricRow[];
 }
 
+/** A key of one type given a default in two or more files, with every place that gives it. */
+export interface AcrossFilesRow {
+  readonly metric: 'repeated-default';
+  readonly type: string;
+  readonly key: string;
+  /** The file that declares the type and the line its declaration starts on, as `<file>:<line>`. */
+  readonly declared: string;
+  readonly sites: readonly { readonly file: string; readonly line: number }[];
+}
+
 export interface MeasuredScope {
   /** True when the files were measured with their program's types, so `type-hopping-chain` ran. */
   readonly trusted: boolean;
   readonly files: readonly MeasuredFile[];
+  /** What the metrics that compare files found; empty without types. */
+  readonly acrossFiles: readonly AcrossFilesRow[];
   readonly leftOut: {
     readonly notParsed: readonly string[];
     /** Files measured without types in a trusted repository, each with why the types could not be had. */
@@ -184,6 +199,7 @@ function measureSources(
   const { root, inScope, skipped, ignored } = found;
   const notParsed: string[] = [];
   const untyped: { file: string; reason: string }[] = [];
+  const sites: FileSite[] = [];
   const files = inScope
     .filter((file) => !isTest(file))
     .flatMap((file) => {
@@ -199,10 +215,46 @@ function measureSources(
         untyped.push({ file, reason: untypedReason });
       }
 
-      return [measuredFile(file, source)];
+      const { measuredFile, defaults } = measuredFileOf(file, source);
+
+      sites.push(...defaults.map((site) => ({ ...site, file })));
+
+      return [measuredFile];
     });
 
-  return { files, leftOut: { notParsed, untyped, skipped, ignored } };
+  return {
+    files,
+    acrossFiles: repeatedAcrossFiles(root, sites),
+    leftOut: { notParsed, untyped, skipped, ignored },
+  };
+}
+
+interface FileSite extends DefaultSite {
+  readonly file: string;
+}
+
+// Each key of one type given a default in two or more files.
+function repeatedAcrossFiles(
+  root: string,
+  sites: readonly FileSite[],
+): AcrossFilesRow[] {
+  return [...groupDefaultSites(sites).values()].flatMap(
+    ([first, ...rest]): AcrossFilesRow[] =>
+      first === undefined || rest.every(({ file }) => file === first.file)
+        ? []
+        : [
+            {
+              metric: 'repeated-default',
+              type: first.type,
+              key: first.key,
+              declared: `${relative(root, first.declaredIn).replaceAll('\\', '/')}:${String(first.declaredOn)}`,
+              sites: [first, ...rest].map(({ file, node }) => ({
+                file,
+                line: lineOf(node),
+              })),
+            },
+          ],
+  );
 }
 
 const parsedWithoutTypes: SourceReader = (root, file) => ({
@@ -262,17 +314,21 @@ function typedSource(
 function measured(source: Source): {
   readonly measurements: Measurements;
   readonly fileMetrics: readonly FileMetric<Needs>[];
+  readonly defaults: readonly DefaultSite[];
 } {
   if (isTyped(source)) {
     const fileMetrics = [...syntaxFileMetrics, ...typedFileMetrics];
+    const measurements = measure(source, [
+      ...functionMetrics,
+      ...classMetrics,
+      ...fileMetrics.map(({ metric }) => metric),
+      defaultSites,
+    ]);
 
     return {
-      measurements: measure(source, [
-        ...functionMetrics,
-        ...classMetrics,
-        ...fileMetrics.map(({ metric }) => metric),
-      ]),
+      measurements,
       fileMetrics,
+      defaults: measurements.of(defaultSites).flatMap(({ value }) => value),
     };
   }
 
@@ -283,19 +339,29 @@ function measured(source: Source): {
       ...syntaxFileMetrics.map(({ metric }) => metric),
     ]),
     fileMetrics: syntaxFileMetrics,
+    defaults: [],
   };
 }
 
-function measuredFile(file: string, source: Source): MeasuredFile {
-  const { measurements, fileMetrics } = measured(source);
+function measuredFileOf(
+  file: string,
+  source: Source,
+): {
+  readonly measuredFile: MeasuredFile;
+  readonly defaults: readonly DefaultSite[];
+} {
+  const { measurements, fileMetrics, defaults } = measured(source);
 
   return {
-    file,
-    functions: unitRows(measurements, functionMetrics),
-    classes: unitRows(measurements, classMetrics),
-    fileMetrics: fileMetrics
-      .flatMap(({ rows }) => rows(measurements))
-      .sort((a, b) => a.line - b.line),
+    measuredFile: {
+      file,
+      functions: unitRows(measurements, functionMetrics),
+      classes: unitRows(measurements, classMetrics),
+      fileMetrics: fileMetrics
+        .flatMap(({ rows }) => rows(measurements))
+        .sort((a, b) => a.line - b.line),
+    },
+    defaults,
   };
 }
 
