@@ -291,6 +291,32 @@ test('a trusted repository lists a key of one type given a default in two files,
   ]);
 });
 
+test('a key given a default twice in one file and once in another is listed with all three sites', (context) => {
+  const root = repositoryWith(context, [
+    {
+      'tsconfig.json': '{ "include": ["src"] }',
+      'src/spec.ts': 'export interface Spec { size?: number }',
+      'src/a.ts': [
+        "import type { Spec } from './spec.ts';",
+        'export const sized = (s: Spec) => s.size ?? 2;',
+        'export const resized = (s: Spec) => s.size ?? 2;',
+      ].join('\n'),
+      'src/b.ts': [
+        "import type { Spec } from './spec.ts';",
+        'export const again = ({ size = 2 }: Spec) => size;',
+      ].join('\n'),
+    },
+  ]);
+
+  assert.deepEqual(
+    measureTrustedFiles(root).acrossFiles.map(({ key, sites }) => [
+      key,
+      sites.map(({ file }) => file),
+    ]),
+    [['size', ['src/a.ts', 'src/a.ts', 'src/b.ts']]],
+  );
+});
+
 test('a repository not trusted gets no types, so no type-hopping chain, and reads no tsconfig.json', (context) => {
   const root = repositoryWith(context, [
     {

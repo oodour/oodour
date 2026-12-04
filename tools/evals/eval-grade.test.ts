@@ -291,6 +291,15 @@ test('timing rounds to whole seconds and whole cents', () => {
   );
 });
 
+test('a session that printed no result line counts no tokens, no cost and no turns', () => {
+  assert.deepEqual(timing(slimOutput({ ms: 2000, stdout: '' })), {
+    total_tokens: 0,
+    total_duration_seconds: 2,
+    total_cost_usd: 0,
+    turns: 0,
+  });
+});
+
 interface RunShape {
   readonly config?: string;
   readonly stdout?: string;
