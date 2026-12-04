@@ -739,7 +739,7 @@ function partRunner(
 
 // The first wave starts whatever its length; after it, a run starts only within `startMinutes` of the first start, which
 // comes as the slot is held, so one at its worst case still ends inside the slot.
-function slotPace(
+export function slotPace(
   concurrency: number,
   startMinutes: number,
   now: () => number,

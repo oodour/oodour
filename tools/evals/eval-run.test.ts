@@ -23,6 +23,7 @@ import {
   setup,
   slimArgs,
   slotMinutes,
+  slotPace,
   type PlannedRun,
   type RunStatus,
 } from './eval-run.ts';
@@ -307,6 +308,36 @@ test('a part books 30 minutes while its runs need more than one wave, the worst 
     ],
     [30, 30, 17, 21, 40, 30],
   );
+});
+
+/** Asks the pace once at each clock reading, in milliseconds, and gives back its answers. */
+function askAt(
+  readings: readonly number[],
+  concurrency: number,
+  startMinutes: number,
+): boolean[] {
+  let clock = 0;
+  const { canStart } = slotPace(concurrency, startMinutes, () => clock);
+
+  return readings.map((reading) => {
+    clock = reading;
+
+    return canStart();
+  });
+}
+
+test('a slot starts its first wave whatever the clock, then no run after its start window', () => {
+  assert.deepEqual(askAt([0, 1, 1], 2, 0), [true, true, false]);
+});
+
+test('a slot starts runs up to the last millisecond of its start window, counted from its first start', () => {
+  const minute = 60_000;
+
+  assert.deepEqual(askAt([5 * minute, 18 * minute, 18 * minute + 1], 1, 13), [
+    true,
+    true,
+    false,
+  ]);
 });
 
 test('runAll starts no run once canStart says no, and gives back the runs it did not start', async () => {
