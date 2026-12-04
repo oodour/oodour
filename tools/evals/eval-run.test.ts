@@ -13,7 +13,6 @@ import { test } from 'node:test';
 import type { EvalCase } from './eval-cases.ts';
 import type { Iteration } from './eval-layout.ts';
 import {
-  partsOf,
   pendingRuns,
   permissionRules,
   planRuns,
@@ -23,6 +22,7 @@ import {
   setAside,
   setup,
   slimArgs,
+  slotMinutes,
   type PlannedRun,
   type RunStatus,
 } from './eval-run.ts';
@@ -295,48 +295,43 @@ test('setAside moves the paths into the first free set-aside folder, keeping the
   );
 });
 
-test('a round is booked in parts of 30 minutes at most, each as many whole waves as fit, and a wave longer than that is a part alone', () => {
-  const runs = ['a', 'b', 'c', 'd', 'e'];
-  const shape = (parts: ReturnType<typeof partsOf<string>>) =>
-    parts.map(({ runs: own, minutes }) => [own.join(''), minutes]);
-
+test('a part books 30 minutes while its runs need more than one wave, the worst case of its waves when they fit in less, and one wave when a wave alone passes 30', () => {
   assert.deepEqual(
     [
-      shape(partsOf(runs, 2, 17)),
-      shape(partsOf(runs, 2, 7)),
-      shape(partsOf(runs, 1, 10)),
-      shape(partsOf(runs, 3, 40)),
-      shape(partsOf([], 2, 7)),
+      slotMinutes(29, 2, 17),
+      slotMinutes(3, 2, 17),
+      slotMinutes(2, 2, 17),
+      slotMinutes(3, 1, 7),
+      slotMinutes(5, 3, 40),
+      slotMinutes(31, 1, 1),
     ],
-    [
-      [
-        ['ab', 17],
-        ['cd', 17],
-        ['e', 17],
-      ],
-      [['abcde', 21]],
-      [
-        ['abc', 30],
-        ['de', 20],
-      ],
-      [
-        ['abc', 40],
-        ['de', 40],
-      ],
-      [],
-    ],
+    [30, 30, 17, 21, 40, 30],
   );
 });
 
-test('a part holds 30 minutes of waves, not 31', () => {
-  const runs = Array.from({ length: 31 }, (_, index) => index);
+test('runAll starts no run once canStart says no, and gives back the runs it did not start', async () => {
+  const plan = planRuns(
+    'D:/it/iteration-1',
+    iteration,
+    ['demeter-chain'],
+    'D:/work',
+  );
+  let started = 0;
+
+  const { failed, unstarted } = await runAll(
+    plan,
+    { concurrency: 1, canStart: () => started < 1 },
+    () => {
+      started += 1;
+
+      return Promise.resolve(0);
+    },
+    () => undefined,
+  );
 
   assert.deepEqual(
-    partsOf(runs, 1, 1).map(({ runs: own, minutes }) => [own.length, minutes]),
-    [
-      [30, 30],
-      [1, 1],
-    ],
+    [started, failed, unstarted.map(({ runDir }) => runDir)],
+    [1, [], plan.slice(1).map(({ runDir }) => runDir)],
   );
 });
 
@@ -352,9 +347,9 @@ test('runAll runs at most the concurrency at once, reports a line per run and gi
   let running = 0;
   let most = 0;
 
-  const failed = await runAll(
+  const { failed } = await runAll(
     plan,
-    2,
+    { concurrency: 2, canStart: () => true },
     async (run) => {
       running += 1;
       most = Math.max(most, running);
@@ -369,7 +364,7 @@ test('runAll runs at most the concurrency at once, reports a line per run and gi
   );
 
   assert.deepEqual(
-    [most, [...lines].sort(), failed.sort()],
+    [most, [...lines].sort(), [...failed].sort()],
     [
       2,
       plan

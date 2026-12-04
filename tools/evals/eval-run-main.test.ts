@@ -83,20 +83,26 @@ interface Recorded {
   readonly waits: number[];
 }
 
-/** Fakes that record what the command does; acquire answers from `acquireCodes`, a session from `statusOf`. */
+/**
+ * Fakes that record what the command does; acquire answers from `acquireCodes`, a session from `statusOf`, and each
+ * session moves the clock on by `sessionMinutes`.
+ */
 function recorded(
   acquireCodes: number[] = [],
   statusOf: (out: string) => Promise<number | null> = () => Promise.resolve(0),
+  sessionMinutes = 0,
 ): Recorded {
   const calls: string[] = [];
   const sessions: (readonly string[])[] = [];
   const logs: string[] = [];
   const warnings: string[] = [];
   const waits: number[] = [];
+  let clock = 0;
   const deps: RunDeps = {
     slimRun: (runSlim, args, out) => {
       calls.push(`session ${runSlim} ${out}`);
       sessions.push(args);
+      clock += sessionMinutes * 60_000;
 
       return statusOf(out);
     },
@@ -120,6 +126,7 @@ function recorded(
       warnings.push(line);
     },
     pid: 4242,
+    now: () => clock,
   };
 
   return { deps, calls, sessions, logs, warnings, waits };
@@ -359,9 +366,9 @@ test('main rerun refuses a single unknown folder even beside a run of the iterat
   assert.deepEqual(calls, []);
 });
 
-test('main run holds the heavy lock for each part: waits, retries a held slot every 30 seconds, waits again when dropped from the list, and releases', async () => {
+test('main run holds the heavy lock for each part: waits, retries a held slot every 30 seconds, waits again when dropped from the list, starts no run that a worst case would push past the slot, and releases', async () => {
   const fixture = await setUpRound();
-  const { deps, calls, waits } = recorded([2, 4, 0, 0]);
+  const { deps, calls, waits } = recorded([2, 4, 0, 0], undefined, 14);
   const args = [
     'run',
     fixture.iteration,
@@ -379,10 +386,12 @@ test('main run holds the heavy lock for each part: waits, retries a held slot ev
 });
 
 // What a round of two runs, one at a time, calls when the first acquire finds the slot held and the second finds it
-// dropped from the waiting list.
+// dropped from the waiting list, and the first session takes 14 minutes, so a second could not end in the slot.
 function lockedPartCalls(fixture: Round): string[] {
   const slot = (part: number): string =>
-    `--owner OOdour --task oodour hybrid eval run iteration-1, part ${String(part)} of 2: 1 slim claude -p runs, 1 at a time --minutes 17`;
+    part === 1
+      ? '--owner OOdour --task oodour hybrid eval run iteration-1, part 1: 2 slim claude -p runs left, 1 at a time --minutes 30'
+      : '--owner OOdour --task oodour hybrid eval run iteration-1, part 2: 1 slim claude -p runs left, 1 at a time --minutes 17';
   const session = (config: string): string =>
     `session run-slim.ts ${runDir(fixture, config)}/outputs/result.json`;
 

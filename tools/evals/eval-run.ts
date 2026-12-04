@@ -299,49 +299,50 @@ function firstFree(taken: ReadonlySet<string>, candidate = 1): number {
 }
 
 // A heavy-lock part holds the machine for 30 minutes at most, so waiting sessions get a turn between parts; a wave
-// whose worst case is longer is booked whole, as partsOf says.
+// whose worst case is longer is booked whole, as slotMinutes says.
 const partMinutes = 30;
 
-export interface Part<T> {
-  readonly runs: readonly T[];
-  readonly minutes: number;
-}
-
-// Splits the runs into parts of as many whole waves as fit in a part, booked at their worst case; a wave longer than a
-// part cannot be split and is a part of its own.
-export function partsOf<T>(
-  runs: readonly T[],
+// The minutes a part books for the runs still to start: 30 while their waves at their worst case need more, less when
+// they fit in less, and one whole wave when a wave alone passes 30.
+export function slotMinutes(
+  pending: number,
   concurrency: number,
-  minutesPerWave: number,
-): Part<T>[] {
-  const waves = Math.max(1, Math.floor(partMinutes / minutesPerWave));
-  const size = waves * concurrency;
-
-  return Array.from({ length: Math.ceil(runs.length / size) }, (_, index) => {
-    const own = runs.slice(index * size, (index + 1) * size);
-
-    return {
-      runs: own,
-      minutes: Math.ceil(own.length / concurrency) * minutesPerWave,
-    };
-  });
+  worstMinutes: number,
+): number {
+  return Math.max(
+    worstMinutes,
+    Math.min(partMinutes, Math.ceil(pending / concurrency) * worstMinutes),
+  );
 }
 
 export type RunStatus = number | 'limit';
 
-// Starts the runs, `concurrency` at a time, reports one line per run as it ends, and gives back the run folders that
-// did not exit 0. A session that throws fails the whole only once every other session has ended, so a caller's lock
-// outlives them all.
+export interface Ran {
+  readonly failed: readonly string[];
+  readonly unstarted: readonly PlannedRun[];
+}
+
+/** How many runs go at once, and whether one more may start now. */
+export interface Pace {
+  readonly concurrency: number;
+  readonly canStart: () => boolean;
+}
+
+// Starts the runs at the pace, reports one line per run as it ends, and gives back the run folders that did not exit 0
+// and the runs it did not start. A session that throws fails the whole only once every other session has ended, so a
+// caller's lock outlives them all.
 export async function runAll(
   runs: readonly PlannedRun[],
-  concurrency: number,
+  { concurrency, canStart }: Pace,
   start: (run: PlannedRun) => Promise<RunStatus>,
   report: (line: string) => void,
-): Promise<string[]> {
+): Promise<Ran> {
   const queue = [...runs];
   const failed: string[] = [];
+  const next = (): PlannedRun | undefined =>
+    canStart() ? queue.shift() : undefined;
   const worker = async (): Promise<void> => {
-    for (let run = queue.shift(); run !== undefined; run = queue.shift()) {
+    for (let run = next(); run !== undefined; run = next()) {
       const status = await start(run);
       report(`${run.runDir} exit ${String(status)}`);
 
@@ -361,7 +362,7 @@ export async function runAll(
     throw thrown.reason;
   }
 
-  return failed;
+  return { failed, unstarted: queue };
 }
 
 // A usage limit ends a session with exit 1 and nothing on stderr; its output file tells it from a failed run.
@@ -389,6 +390,8 @@ export interface RunDeps {
   readonly warn: (line: string) => void;
   /** The process that holds the slot, so the lock can tell when it ends. */
   readonly pid: number;
+  /** The clock, in milliseconds, that decides whether a run still fits in its slot. */
+  readonly now: () => number;
 }
 
 interface Lock {
@@ -678,42 +681,85 @@ function sessionStarter(
   };
 }
 
-// The session that outlasts the others sets each part's length, with two minutes' margin.
-function partsToRun(
-  { options, chosen }: Round,
-  toRun: readonly PlannedRun[],
-): readonly Part<PlannedRun>[] {
-  const longest = Math.max(
-    defaultTimeoutMinutes,
-    ...chosen.map((evalCase) => evalCase.timeoutMinutes),
+// The worst case of one session: the longest timeout of the chosen cases, with two minutes' margin.
+function worstMinutes({ chosen }: Round): number {
+  return (
+    Math.max(
+      defaultTimeoutMinutes,
+      ...chosen.map((evalCase) => evalCase.timeoutMinutes),
+    ) + 2
   );
-
-  return partsOf(toRun, options.concurrency, longest + 2);
 }
 
-/** Runs the sessions in parts of the heavy lock's size, each in its own slot, and gives back those that failed. */
+/**
+ * Runs the sessions in parts, each in its own slot of the heavy lock, and gives back those that failed. A part starts
+ * its first wave whatever its length, then starts a run only while one at its worst case still ends inside the slot;
+ * the runs it did not start go to the next part.
+ */
 async function runInParts(
   round: Round,
   toRun: readonly PlannedRun[],
   start: StartSession,
   deps: RunDeps,
 ): Promise<string[]> {
-  const { options } = round;
-  const holder = options.lock === null ? noLock : heavyLock(options.lock, deps);
-  const parts = partsToRun(round, toRun);
-  const taskOf = (index: number, runs: number): string =>
-    `oodour hybrid eval ${options.command} ${basename(options.iteration)}, part ${String(index + 1)} of ${String(parts.length)}: ${String(runs)} slim claude -p runs, ${String(options.concurrency)} at a time`;
+  const runPart = partRunner(round, start, deps);
   const failed: string[] = [];
+  let pending = toRun;
 
-  for (const [index, part] of parts.entries()) {
-    const task = taskOf(index, part.runs.length);
-    const work = (): Promise<string[]> =>
-      runAll(part.runs, options.concurrency, start, deps.log);
+  for (let part = 1; pending.length > 0; part += 1) {
+    const ran = await runPart(part, pending);
 
-    failed.push(...(await holder.hold({ task, minutes: part.minutes }, work)));
+    failed.push(...ran.failed);
+    pending = ran.unstarted;
   }
 
   return failed;
+}
+
+/** Books a slot for the runs still to start, and starts as many of them as fit in it. */
+function partRunner(
+  round: Round,
+  start: StartSession,
+  deps: RunDeps,
+): (part: number, runs: readonly PlannedRun[]) => Promise<Ran> {
+  const { options } = round;
+  const holder = options.lock === null ? noLock : heavyLock(options.lock, deps);
+  const worst = worstMinutes(round);
+
+  return (part, runs) => {
+    const minutes = slotMinutes(runs.length, options.concurrency, worst);
+    const pace = slotPace(options.concurrency, minutes - worst, deps.now);
+
+    return holder.hold(
+      { task: partTask(options, part, runs.length), minutes },
+      () => runAll(runs, pace, start, deps.log),
+    );
+  };
+}
+
+// The first wave starts whatever its length; after it, a run starts only within `startMinutes` of the first start, which
+// comes as the slot is held, so one at its worst case still ends inside the slot.
+function slotPace(
+  concurrency: number,
+  startMinutes: number,
+  now: () => number,
+): Pace {
+  let lastStart: number | undefined;
+  let asked = 0;
+
+  return {
+    concurrency,
+    canStart: () => {
+      lastStart ??= now() + startMinutes * 60_000;
+      asked += 1;
+
+      return asked <= concurrency || now() <= lastStart;
+    },
+  };
+}
+
+function partTask(options: Options, part: number, pending: number): string {
+  return `oodour hybrid eval ${options.command} ${basename(options.iteration)}, part ${String(part)}: ${String(pending)} slim claude -p runs left, ${String(options.concurrency)} at a time`;
 }
 
 // Stryker disable all: the dependencies below start real sessions, scripts and the heavy lock, which no unit test does
@@ -757,6 +803,7 @@ const realDeps: RunDeps = {
     console.error(line);
   },
   pid: process.pid,
+  now: () => Date.now(),
 };
 
 if (import.meta.main) {
