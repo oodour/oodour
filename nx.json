@@ -37,5 +37,6 @@
       "inputs": ["default", { "externalDependencies": ["typescript", "@types/node"] }],
       "outputs": []
     }
-  }
+  },
+  "nxCloudId": "6b1289caead27f68f12349f6"
 }
