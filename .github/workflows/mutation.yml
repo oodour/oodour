@@ -1,20 +1,21 @@
 name: Mutation testing
 
-# Nx Cloud CI now runs CI for this repository, so this workflow no longer runs on its own.
-# To run it again on every change, restore the triggers below and remove `on: workflow_dispatch`.
-# on:
-#   push:
-#     branches: [main]
-#   pull_request:
-#   workflow_dispatch:
-#     inputs:
-#       ref:
-#         description: The commit, branch or tag to test. Empty tests the branch the run starts from.
-#         type: string
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The commit, branch or tag to test. Empty tests the branch the run starts from.
+        type: string
 
 permissions:
   contents: read
+
+env:
+  # Nx Cloud CI runs its own pipeline (.nx/pipelines/ci.yaml); this workflow runs on GitHub's runners alone.
+  NX_NO_CLOUD: 'true'
 
 # A newer push to a branch or pull request replaces its run, as the runs are costly. A run started by hand is never
 # replaced, so it gives a result for the one commit it names.

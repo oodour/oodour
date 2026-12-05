@@ -1,0 +1,26 @@
+launch-templates:
+  # Large (4 vCPU), as a GitHub-hosted Linux runner: ESLint has run out of heap on medium machines (2 vCPU).
+  linux-large-js:
+    resource-class: docker_linux_amd64/large
+    image: ubuntu24.04-node24.22-v2
+    env:
+      # The newest Node.js line that GitHub Actions CI also runs.
+      NODE_VERSION: '26'
+    init-steps:
+      - name: Checkout
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/checkout/main.yaml # v6.1.1
+      - name: Restore node_modules
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/cache/main.yaml # v6.1.1
+        inputs:
+          key: 'package-lock.json'
+          paths: 'node_modules'
+          base-branch: 'main'
+      - name: Install Node.js
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/install-node/main.yaml # v6.1.1
+      - name: Install node_modules
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/install-node-modules/main.yaml # v6.1.1
+        inputs:
+          npm_legacy_install: 'false'
+      # The `validate` and `test-mods` targets run `claude plugin validate` and `claude plugin test`.
+      - name: Install Claude Code
+        script: npm install --global @anthropic-ai/claude-code@2.1.327
