@@ -22,7 +22,7 @@
         "parallel": false
       },
       "cache": true,
-      "inputs": ["default", { "externalDependencies": ["ajv"] }, { "runtime": "node --version" }]
+      "inputs": ["default", { "externalDependencies": ["ajv"] }, "nodeRuntime"]
     },
     "pack": {
       "executor": "nx:run-commands",

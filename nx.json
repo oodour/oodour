@@ -3,6 +3,7 @@
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "sharedGlobals": ["{workspaceRoot}/tsconfig.json"],
+    "nodeRuntime": [{ "runtime": "node -p process.platform+process.arch+process.version" }],
     "eslintConfig": [
       "{workspaceRoot}/eslint.config.ts",
       { "dependentTasksOutputFiles": "**/*.js", "transitive": true },

@@ -45,7 +45,7 @@
         "^default",
         "{workspaceRoot}/plugins/oodour/references/*.md",
         "ruleDependencies",
-        { "runtime": "node --version" }
+        "nodeRuntime"
       ]
     },
     "build": {

@@ -37,7 +37,7 @@
         "parallel": false
       },
       "cache": true,
-      "inputs": ["default", "^default", "cliDependencies", { "runtime": "node --version" }]
+      "inputs": ["default", "^default", "cliDependencies", "nodeRuntime"]
     },
     "build": {
       "executor": "nx:run-commands",
