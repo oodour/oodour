@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://cloud.nx.app/nx-cloud/static/schemas/workflow.schema.json
+# Runs `npm run check:ci` on Nx Cloud beside the GitHub Actions workflows, which also run Node.js 22 and 24 and the
+# mutation testing jobs (too long for the 60-minute job limit here).
+name: CI
+
+on:
+  pull-requests:
+    event: PR
+    branches: [main]
+  main-pushes:
+    event: PUSH
+    branches: [main]
+
+# In a file of their own, which `npx nx-cloud validate --workflow-file=./.nx/pipelines/launch-templates.yaml` checks.
+launch-templates: .nx/pipelines/launch-templates.yaml
+
+jobs:
+  main:
+    runs-on: linux-large-js
+    workers: 2 linux-large-js
+    timeout-minutes: 60
+    steps:
+      - name: Typecheck, lint, test, validate, citations, docs and health
+        run: npx nx run-many -t typecheck lint test test-mods validate citations docs health --configuration=ci
+      - name: Check formatting
+        if: always()
+        run: npx nx format:check --all

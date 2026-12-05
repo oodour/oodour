@@ -3,6 +3,7 @@
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "sharedGlobals": ["{workspaceRoot}/tsconfig.json"],
+    "nodeRuntime": [{ "runtime": "node -p process.platform+process.arch+process.version" }],
     "eslintConfig": [
       "{workspaceRoot}/eslint.config.ts",
       { "dependentTasksOutputFiles": "**/*.js", "transitive": true },
@@ -37,5 +38,6 @@
       "inputs": ["default", { "externalDependencies": ["typescript", "@types/node"] }],
       "outputs": []
     }
-  }
+  },
+  "nxCloudId": "6b144065bb0145f196f96111"
 }

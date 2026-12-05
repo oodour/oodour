@@ -43,7 +43,7 @@
         "{workspaceRoot}/plugins/oodour/scripts/**/*.ts",
         "coreDependencies",
         { "externalDependencies": ["eslint", "@typescript-eslint/parser"] },
-        { "runtime": "node --version" }
+        "nodeRuntime"
       ]
     },
     "build": {

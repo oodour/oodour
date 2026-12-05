@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Nx Cloud CI runs its own pipeline (.nx/pipelines/ci.yaml); this workflow runs on GitHub's runners alone.
+  NX_NO_CLOUD: 'true'
+
 # A newer push to a pull request replaces its run. On main every push keeps its own run, so each commit gets a result.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
