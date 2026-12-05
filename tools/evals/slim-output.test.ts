@@ -56,8 +56,13 @@ test('uncheckedStopped tells an error that names auto mode from a reply that men
       uncheckedStopped(ended(false, 'The audit ran in auto mode.')),
       uncheckedStopped(ended(true, "You've hit your session limit")),
       uncheckedStopped(slimOutput({ stdout: '' })),
+      uncheckedStopped(
+        slimOutput({
+          stdout: JSON.stringify({ type: 'result', is_error: true }),
+        }),
+      ),
     ],
-    [true, false, false, false],
+    [true, false, false, false, false],
   );
 });
 

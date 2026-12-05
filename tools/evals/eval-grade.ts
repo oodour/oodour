@@ -30,11 +30,11 @@ import {
   type ToolCall,
 } from './eval-transcript.ts';
 import {
-  limitStopped,
   noSessionResult,
   slimOutput,
   type SlimOutput,
-  uncheckedStopped,
+  stopReason,
+  type StopReason,
 } from './slim-output.ts';
 
 export interface Timing {
@@ -372,13 +372,17 @@ export function parseTiming(value: unknown, file: string): Timing {
   return value;
 }
 
-function sessionError(output: SlimOutput): string | null {
-  if (limitStopped(output)) {
-    return 'The usage limit stopped the session: rerun it once the limit resets.';
-  }
+const stopMessages: Readonly<Record<StopReason, string>> = {
+  limit: 'The usage limit stopped the session: rerun it once the limit resets.',
+  unchecked:
+    'Auto mode could not check an action, so the session ended in an error: rerun it.',
+};
 
-  if (uncheckedStopped(output)) {
-    return 'Auto mode could not check an action, so the session ended in an error: rerun it.';
+function sessionError(output: SlimOutput): string | null {
+  const reason = stopReason(output);
+
+  if (reason !== null) {
+    return stopMessages[reason];
   }
 
   return output.session === null || output.result === null

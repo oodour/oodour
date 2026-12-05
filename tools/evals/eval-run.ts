@@ -41,7 +41,7 @@ import {
   type Iteration,
 } from './eval-layout.ts';
 import { isRecord, readJson } from './json-values.ts';
-import { limitStopped, slimOutput, uncheckedStopped } from './slim-output.ts';
+import { slimOutput, stopReason, type StopReason } from './slim-output.ts';
 
 export interface PlannedRun {
   readonly caseName: string;
@@ -315,7 +315,7 @@ export function slotMinutes(
   );
 }
 
-export type RunStatus = number | 'limit' | 'unchecked';
+export type RunStatus = number | StopReason;
 
 export interface Ran {
   readonly failed: readonly string[];
@@ -368,17 +368,9 @@ export async function runAll(
 // A usage limit, or auto mode failing to check an action, ends a session with exit 1; its output file tells either
 // from a failed run.
 export function runStatus(status: number | null, out: string): RunStatus {
-  const output = existsSync(out) ? slimOutput(readJson(out)) : null;
+  const reason = existsSync(out) ? stopReason(slimOutput(readJson(out))) : null;
 
-  if (output !== null && limitStopped(output)) {
-    return 'limit';
-  }
-
-  if (output !== null && uncheckedStopped(output)) {
-    return 'unchecked';
-  }
-
-  return status ?? 1;
+  return reason ?? status ?? 1;
 }
 
 /** What the command needs from outside: sessions, scaffold scripts, the heavy lock, the clock and the console. */

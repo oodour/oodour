@@ -24,13 +24,12 @@ export interface SessionResult {
   readonly isError: boolean;
 }
 
-// What a session that printed no `result` line counts as: no text, no tokens, no cost, no turns and no error.
-export const noSessionResult: SessionResult = {
+// What a session that printed no `result` line counts as: no text, no tokens, no cost and no turns.
+export const noSessionResult: Omit<SessionResult, 'isError'> = {
   text: null,
   tokens: 0,
   costUsd: 0,
   turns: 0,
-  isError: false,
 };
 
 function numberAt(
@@ -117,6 +116,17 @@ export function uncheckedStopped(output: SlimOutput): boolean {
   const result = output.result;
 
   return (
-    result !== null && result.isError && /auto mode/i.test(result.text ?? '')
+    result !== null && result.isError && /auto mode/i.test(String(result.text))
   );
+}
+
+export type StopReason = 'limit' | 'unchecked';
+
+// Why the session stopped before it could report its work, or null when nothing outside the plugin stopped it.
+export function stopReason(output: SlimOutput): StopReason | null {
+  if (limitStopped(output)) {
+    return 'limit';
+  }
+
+  return uncheckedStopped(output) ? 'unchecked' : null;
 }
