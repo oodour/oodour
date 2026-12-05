@@ -82,10 +82,11 @@ The case's `allowed_tools` sets what each session may do:
 `max_turns`, because run-slim has no turn limit. A session stops at the timeout from `timeout_seconds`, 15 minutes by
 default.
 
-Each run prints `<run dir> exit <status>`. A status of `limit` is a session the usage limit stopped, not a failure of
-the plugin. For any other non-zero status, read the cause in the run's `outputs/result.json` from `status`, `stderr`
-and the last `result` line of `stdout`. `run` refuses a run that started and left no result. Start such runs, and `limit`
-runs once the limit resets, over with `node tools/evals/eval-run.ts rerun <iteration dir> <run dir>...`. It moves each
+Each run prints `<run dir> exit <status>`. A status of `limit` is a session the usage limit stopped, and `unchecked` one
+that ended in an error because auto mode could not check an action (Claude Code 2.1.337 and later; run-slim runs every
+session in auto mode). Neither is a failure of the plugin. For any other non-zero status, read the cause in the run's
+`outputs/result.json` from `status`, `stderr` and the last `result` line of `stdout`. `run` refuses a run that started
+and left no result. Start such runs and `unchecked` runs, and `limit` runs once the limit resets, over with `node tools/evals/eval-run.ts rerun <iteration dir> <run dir>...`. It moves each
 run folder into `<iteration dir>/set-aside-<n>/` and its working copy into `<work root>/<iteration>/set-aside-<n>/`,
 makes a fresh working copy and runs it again.
 

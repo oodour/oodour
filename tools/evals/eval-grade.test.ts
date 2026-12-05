@@ -524,6 +524,21 @@ test('gradeRunDir fails every grader of a run the usage limit stopped', () => {
   ]);
 });
 
+test('gradeRunDir fails every grader of a run auto mode could not check', () => {
+  const stdout = JSON.stringify({
+    type: 'result',
+    session_id: 's1',
+    is_error: true,
+    result:
+      'Auto mode could not evaluate this action and is blocking it for safety',
+  });
+
+  assert.deepEqual(gradedFailure(stdout), [
+    2,
+    'Auto mode could not check an action, so the session ended in an error: rerun it.',
+  ]);
+});
+
 test('gradeRunDir writes a placeholder final report for a run that printed no result', () => {
   const { runDir, projects } = run({ stdout: '' });
 

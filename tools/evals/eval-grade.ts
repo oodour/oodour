@@ -34,6 +34,7 @@ import {
   noSessionResult,
   slimOutput,
   type SlimOutput,
+  uncheckedStopped,
 } from './slim-output.ts';
 
 export interface Timing {
@@ -374,6 +375,10 @@ export function parseTiming(value: unknown, file: string): Timing {
 function sessionError(output: SlimOutput): string | null {
   if (limitStopped(output)) {
     return 'The usage limit stopped the session: rerun it once the limit resets.';
+  }
+
+  if (uncheckedStopped(output)) {
+    return 'Auto mode could not check an action, so the session ended in an error: rerun it.';
   }
 
   return output.session === null || output.result === null

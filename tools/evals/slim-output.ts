@@ -20,14 +20,17 @@ export interface SessionResult {
   readonly tokens: number;
   readonly costUsd: number;
   readonly turns: number;
+  // True when the line carried `is_error: true`.
+  readonly isError: boolean;
 }
 
-// What a session that printed no `result` line counts as: no text, no tokens, no cost and no turns.
+// What a session that printed no `result` line counts as: no text, no tokens, no cost, no turns and no error.
 export const noSessionResult: SessionResult = {
   text: null,
   tokens: 0,
   costUsd: 0,
   turns: 0,
+  isError: false,
 };
 
 function numberAt(
@@ -63,6 +66,7 @@ function sessionResult(line: Readonly<Record<string, unknown>>): SessionResult {
     tokens: tokens(line),
     costUsd: numberAt(line, 'total_cost_usd'),
     turns: numberAt(line, 'num_turns'),
+    isError: line['is_error'] === true,
   };
 }
 
@@ -105,4 +109,14 @@ export function slimOutput(value: unknown): SlimOutput {
 // failure of the plugin.
 export function limitStopped(output: SlimOutput): boolean {
   return output.result?.text?.startsWith("You've hit your ") ?? false;
+}
+
+// Since Claude Code 2.1.337 a session ends in an error when auto mode could not check an action. No result field marks
+// that case, but every such message Claude Code documents names auto mode; a reply that only mentions it is no error.
+export function uncheckedStopped(output: SlimOutput): boolean {
+  const result = output.result;
+
+  return (
+    result !== null && result.isError && /auto mode/i.test(result.text ?? '')
+  );
 }

@@ -414,8 +414,13 @@ test('runStatus reads a usage-limit stop from the output file whatever the exit 
     JSON.stringify({
       stdout: JSON.stringify({ type: 'result', is_error: true, result: text }),
     });
+  const unchecked = `${root}/unchecked.json`;
   writeFileSync(limited, result("You've hit your weekly limit"));
   writeFileSync(worked, result('Done.'));
+  writeFileSync(
+    unchecked,
+    result("Not run · auto mode's check had no usable answer"),
+  );
 
   assert.deepEqual(
     [
@@ -423,8 +428,9 @@ test('runStatus reads a usage-limit stop from the output file whatever the exit 
       runStatus(0, worked),
       runStatus(1, worked),
       runStatus(null, `${root}/none.json`),
+      runStatus(1, unchecked),
     ],
-    ['limit', 0, 1, 1],
+    ['limit', 0, 1, 1, 'unchecked'],
   );
 });
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { limitStopped, slimOutput } from './slim-output.ts';
+import { limitStopped, slimOutput, uncheckedStopped } from './slim-output.ts';
 
 test('slimOutput takes the session id from the init line when the session was stopped before its result line', () => {
   const stopped = {
@@ -37,6 +37,30 @@ test('limitStopped tells a session the usage limit ended at once from one that r
   );
 });
 
+test('uncheckedStopped tells an error that names auto mode from a reply that mentions it, a limit and no result', () => {
+  const ended = (
+    isError: boolean,
+    text: string,
+  ): ReturnType<typeof slimOutput> =>
+    slimOutput({
+      stdout: JSON.stringify({
+        type: 'result',
+        is_error: isError,
+        result: text,
+      }),
+    });
+
+  assert.deepEqual(
+    [
+      uncheckedStopped(ended(true, 'Auto mode is unavailable for this run')),
+      uncheckedStopped(ended(false, 'The audit ran in auto mode.')),
+      uncheckedStopped(ended(true, "You've hit your session limit")),
+      uncheckedStopped(slimOutput({ stdout: '' })),
+    ],
+    [true, false, false, false],
+  );
+});
+
 test('slimOutput takes the last result line and session id, and no cwd or time from a file without them', () => {
   const result = (session: string): string =>
     JSON.stringify({ type: 'result', session_id: session, result: session });
@@ -46,7 +70,7 @@ test('slimOutput takes the last result line and session id, and no cwd or time f
     {
       cwd: null,
       ms: 0,
-      result: { text: 's2', tokens: 0, costUsd: 0, turns: 0 },
+      result: { text: 's2', tokens: 0, costUsd: 0, turns: 0, isError: false },
       session: 's2',
     },
   );

@@ -10,8 +10,8 @@
 // setup writes each case's metadata and prompt into the iteration and makes each run's working copy that is missing,
 // running the case's scaffold script there. run starts every run that has no result yet. rerun moves the named runs
 // and their working copies into set-aside-<n> folders, makes fresh working copies and runs them again. Each run prints
-// one `<run dir> exit <status>` line, `limit` for a run the usage limit stopped; the command exits 1 when any run
-// did not exit 0.
+// one `<run dir> exit <status>` line, `limit` for a run the usage limit stopped and `unchecked` for one that ended
+// because auto mode could not check an action; the command exits 1 when any run did not exit 0.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -41,7 +41,7 @@ import {
   type Iteration,
 } from './eval-layout.ts';
 import { isRecord, readJson } from './json-values.ts';
-import { limitStopped, slimOutput } from './slim-output.ts';
+import { limitStopped, slimOutput, uncheckedStopped } from './slim-output.ts';
 
 export interface PlannedRun {
   readonly caseName: string;
@@ -315,7 +315,7 @@ export function slotMinutes(
   );
 }
 
-export type RunStatus = number | 'limit';
+export type RunStatus = number | 'limit' | 'unchecked';
 
 export interface Ran {
   readonly failed: readonly string[];
@@ -365,10 +365,17 @@ export async function runAll(
   return { failed, unstarted: queue };
 }
 
-// A usage limit ends a session with exit 1 and nothing on stderr; its output file tells it from a failed run.
+// A usage limit, or auto mode failing to check an action, ends a session with exit 1; its output file tells either
+// from a failed run.
 export function runStatus(status: number | null, out: string): RunStatus {
-  if (existsSync(out) && limitStopped(slimOutput(readJson(out)))) {
+  const output = existsSync(out) ? slimOutput(readJson(out)) : null;
+
+  if (output !== null && limitStopped(output)) {
     return 'limit';
+  }
+
+  if (output !== null && uncheckedStopped(output)) {
+    return 'unchecked';
   }
 
   return status ?? 1;
