@@ -29,7 +29,9 @@ each letter folder:
   claims about the code.
 
 Judge by the graders' texts and the case prompt. Until every verdict file below exists, read only your letter folders,
-each run's working copy, and `GLOSSARY.md` of this repository. Everything else in `<iteration dir>` (other judges'
+each run's working copy, and `GLOSSARY.md` of this repository. Write any script you run to
+`<iteration dir>/judge-<case>-<n>/scripts/`, and never run or read a script another judge wrote, in the scratchpad or
+anywhere else: its output carries that judge's verdicts. Everything else in `<iteration dir>` (other judges'
 folders, keys and reports, the `eval-*` run folders, `iteration.json`) and the plugin texts name the configurations.
 
 ## What to write
