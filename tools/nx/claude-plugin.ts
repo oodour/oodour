@@ -223,7 +223,7 @@ export function pluginTargets(
 
 function mutateTarget(config: string): TargetConfiguration {
   return {
-    command: `node --conditions=@oodour/source --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run ${config}`,
+    command: `node --conditions=@oodour/source node_modules/@stryker-mutator/core/bin/stryker.js run ${config}`,
     cache: false,
     parallelism: false,
   };

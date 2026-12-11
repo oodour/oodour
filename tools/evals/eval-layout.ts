@@ -53,7 +53,7 @@ function runsPerModel(
 
   return counts.every(isRunCount)
     ? Object.fromEntries(
-        // Stryker disable next-line LzJsNumericLiteral: counts has one entry per model, so the fallback never applies
+        // Stryker disable next-line MuirProteusJsNumericLiteral: counts has one entry per model, so the fallback never applies
         models.map((model, index) => [model, counts[index] ?? 0]),
       )
     : null;

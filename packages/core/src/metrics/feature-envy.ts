@@ -106,7 +106,7 @@ function enviesOf({ node, own, uses }: MethodUses): Envy[] {
   // A spread of every count would pass one argument per local and overflow the stack in generated code.
   const most = [...uses.values()].reduce(
     (highest, count) => Math.max(highest, count),
-    // Stryker disable next-line LzJsNumericLiteral: every count is at least 1, so a start of 1 or below finds the same highest count
+    // Stryker disable next-line MuirProteusJsNumericLiteral: every count is at least 1, so a start of 1 or below finds the same highest count
     0,
   );
 

@@ -168,7 +168,7 @@ class NameLists {
 
     this.#lists.forEach(({ names, holders }, first) => {
       this.#sharedWith(names).forEach((shared, second) => {
-        // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator,LzJsNumericLiteral: it only skips pairs met from both sides, which give the same names; it changes no report, and on 3,000 random functions it measured about a fifth less time
+        // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator,MuirProteusJsNumericLiteral: it only skips pairs met from both sides, which give the same names; it changes no report, and on 3,000 random functions it measured about a fifth less time
         if (second > first || (second === first && holders.length >= 2)) {
           collect(pairs, shared);
         }
@@ -193,7 +193,7 @@ class NameLists {
 
   /** The clump of the names, when three or more functions take them all. */
   clumpOf(names: readonly string[]): DataClump[] {
-    // Stryker disable next-line StringLiteral,LzJsNumericLiteral: a candidate has two or more names, and the lists holding any one of them include every list the filter below keeps
+    // Stryker disable next-line StringLiteral,MuirProteusJsNumericLiteral: a candidate has two or more names, and the lists holding any one of them include every list the filter below keeps
     const holders = (this.#listsHolding.get(names[0] ?? '') ?? [])
       .flatMap((index) => this.#lists[index] ?? [])
       .filter((list) => names.every((name) => list.names.has(name)))
@@ -239,7 +239,7 @@ function withoutContained(clumps: readonly DataClump[]): DataClump[] {
 
   return clumps.filter(
     (clump) =>
-      // Stryker disable next-line StringLiteral,LzJsNumericLiteral: a clump has two or more names, and a larger clump that holds it holds each of them
+      // Stryker disable next-line StringLiteral,MuirProteusJsNumericLiteral: a clump has two or more names, and a larger clump that holds it holds each of them
       !(clumpsHolding.get(clump.names[0] ?? '') ?? []).some(
         (other) =>
           other.names.size > clump.names.length &&

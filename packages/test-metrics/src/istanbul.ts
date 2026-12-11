@@ -80,7 +80,7 @@ class IstanbulJoin {
 
     const { name, complexity, start, publicMethod } = site;
     const isOwn = ownTest(site, this.#sites);
-    // Stryker disable next-line LzJsNumericLiteral: Istanbul lists a count for every function it maps, so the fallback is never read
+    // Stryker disable next-line MuirProteusJsNumericLiteral: Istanbul lists a count for every function it maps, so the fallback is never read
     const called = (this.#coverage.f[id] ?? 0) > 0;
 
     return [
@@ -102,7 +102,7 @@ class IstanbulJoin {
 
 function statementsOf(coverage: IstanbulFileCoverage): CoveredStatement[] {
   return Object.entries(coverage.statementMap).map(([id, range]) => {
-    // Stryker disable next-line LzJsNumericLiteral: Istanbul lists a count for every statement it maps, so the fallback is never read
+    // Stryker disable next-line MuirProteusJsNumericLiteral: Istanbul lists a count for every statement it maps, so the fallback is never read
     const count = coverage.s[id] ?? 0;
 
     return { range, ran: count > 0 };

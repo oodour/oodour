@@ -282,7 +282,7 @@ function criteriaRates(
   ];
 
   return Object.fromEntries(
-    // Stryker disable next-line LzJsNumericLiteral: each name comes from an expectation, so its share is never undefined
+    // Stryker disable next-line MuirProteusJsNumericLiteral: each name comes from an expectation, so its share is never undefined
     criteria.map((name) => [name, passShare(expectations, name) ?? 0]),
   );
 }

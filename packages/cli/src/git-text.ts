@@ -19,7 +19,7 @@ const tail = (byte: number | undefined): number | undefined =>
 type Character = readonly [string, number];
 
 function characterAt(bytes: Uint8Array): Character {
-  // Stryker disable next-line LzJsNumericLiteral: gitText passes one byte or more
+  // Stryker disable next-line MuirProteusJsNumericLiteral: gitText passes one byte or more
   const [lead = 0] = bytes;
 
   if (lead < 0x80) {
@@ -36,7 +36,7 @@ const byItself = (lead: number): Character => [
 
 // The character a valid UTF-8 sequence of two bytes or more starts with, or undefined when the sequence is not valid.
 function sequenceAt(bytes: Uint8Array): Character | undefined {
-  // Stryker disable next-line LzJsNumericLiteral: gitText passes one byte or more, and 1 and -1 are no more a continuation byte than 0 is
+  // Stryker disable next-line MuirProteusJsNumericLiteral: gitText passes one byte or more, and 1 and -1 are no more a continuation byte than 0 is
   const [lead = 0, second = 0] = bytes;
   const b = tail(second);
 
@@ -52,7 +52,7 @@ function sequenceAt(bytes: Uint8Array): Character | undefined {
 }
 
 function threeOrFourAt(bytes: Uint8Array, b: number): Character | undefined {
-  // Stryker disable next-line LzJsNumericLiteral: sequenceAt passes two bytes or more
+  // Stryker disable next-line MuirProteusJsNumericLiteral: sequenceAt passes two bytes or more
   const [lead = 0, second = 0, third] = bytes;
   const c = tail(third);
 
@@ -69,7 +69,7 @@ function threeOrFourAt(bytes: Uint8Array, b: number): Character | undefined {
 
 // `middle` holds the bits of the second and third bytes, in place.
 function fourAt(bytes: Uint8Array, middle: number): Character | undefined {
-  // Stryker disable next-line LzJsNumericLiteral: threeOrFourAt passes three bytes or more
+  // Stryker disable next-line MuirProteusJsNumericLiteral: threeOrFourAt passes three bytes or more
   const [lead = 0, second = 0, , fourth] = bytes;
   const d = tail(fourth);
 

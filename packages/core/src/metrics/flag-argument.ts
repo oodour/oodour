@@ -68,7 +68,7 @@ export const flagArgument = defineMetric({
       );
     });
     const byStart = (a: FlagArgument, b: FlagArgument): number =>
-      // Stryker disable next-line LzJsNumericLiteral: flag parameters never nest (one with a function in its default value is no flag), so either end of their ranges orders them the same
+      // Stryker disable next-line MuirProteusJsNumericLiteral: flag parameters never nest (one with a function in its default value is no flag), so either end of their ranges orders them the same
       a.param.range[0] - b.param.range[0];
     const flags = [...proven, ...called]
       .map(({ param, fn, name }) => ({ param, fn, name }))

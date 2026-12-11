@@ -179,7 +179,7 @@ function assertOwnWorkTree(top: string, folder: string): void {
 }
 
 function gitAt(folder: string): Git {
-  // Stryker disable next-line LzJsNumericLiteral: 1023 ** 3, 1025 ** 3 and 1024 ** 4 are each past the longest string Node.js holds, about half a gibibyte, so output between two of them fails either way; 1024 ** 2 is killed by "Git output past a mebibyte is read whole"
+  // Stryker disable next-line MuirProteusJsNumericLiteral: 1023 ** 3, 1025 ** 3 and 1024 ** 4 are each past the longest string Node.js holds, about half a gibibyte, so output between two of them fails either way; 1024 ** 2 is killed by "Git output past a mebibyte is read whole"
   const maxBuffer = 1024 ** 3;
 
   return (args) =>

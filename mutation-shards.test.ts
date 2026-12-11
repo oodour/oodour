@@ -123,19 +123,12 @@ function shards(): readonly Shard[] {
   });
 }
 
-// Loaded in a child process without LZ_NODE_TEST_RUNNER: with it set, as in the mutation workflow, a configuration loads
-// lz-node-test's mutators, which load only under lz-node-test's own export condition.
+// Loaded in a child process, as loading a configuration installs Muir's mutators into Stryker's instrumenter.
 function ownPatterns(config: string): readonly string[] {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => name !== 'LZ_NODE_TEST_RUNNER',
-    ),
-  );
   const script = `const { default: config } = await import(${JSON.stringify(new URL(config, import.meta.url).href)}); console.log(JSON.stringify(config.mutate));`;
   const mutate: unknown = JSON.parse(
     execFileSync(process.execPath, ['--input-type=module', '--eval', script], {
       cwd: root,
-      env,
       encoding: 'utf8',
     }),
   );

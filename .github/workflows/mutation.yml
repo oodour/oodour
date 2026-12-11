@@ -24,10 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # One job per Stryker configuration, side by side. Each runs lz-node-test's node:test runner, which runs per mutant only
-  # the tests that reach it; Stryker's command runner runs every suite for each mutant and mostly times out here. The
-  # runner loads from the source of a checkout at a pinned commit, beside this repository's checkout so that Stryker's
-  # sandbox does not copy it. The runner has four cores and nothing else to leave one free for, so the run takes all four
+  # One job per Stryker configuration, side by side. Each runs Muir's node:test runner (@muirjs/siryn-node-test), which
+  # runs per mutant only the tests that reach it. The runner has four cores and nothing else to leave one free for, so the run takes all four
   # where the configurations' own formula would take three.
   #
   # The jobs are sized for the shortest run from push to result. The account runs at most 20 jobs at once and a push
@@ -147,21 +145,11 @@ jobs:
           ref: ${{ inputs.ref }}
           path: oodour
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: LayZeeDK/lz-node-test
-          ref: aa3bc1b696beeab74da943b50ef31de1ac797351
-          path: lz-node-test
-          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            oodour/package-lock.json
-            lz-node-test/package-lock.json
-      - run: npm ci
-        working-directory: lz-node-test
+          cache-dependency-path: oodour/package-lock.json
       - run: npm ci
         working-directory: oodour
       # The tooling's type check covers eslint.config.ts, which imports the ESLint package's build.
@@ -175,7 +163,6 @@ jobs:
         working-directory: oodour
         env:
           MUTATE: ${{ matrix.mutate }}
-          LZ_NODE_TEST_RUNNER: ${{ github.workspace }}/lz-node-test/packages/stryker-node-test-runner/src/index.ts
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

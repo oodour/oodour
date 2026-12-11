@@ -1,13 +1,22 @@
 // The options every Stryker configuration shares: stryker.config.ts for the tooling, stryker.oodour-scripts.config.ts
 // for the plugin's scripts, stryker.core.config.ts for the core, stryker.cli.config.ts for the command-line package,
 // stryker.eslint-plugin.config.ts for the ESLint plugin and stryker.test-metrics.config.ts for the test reporters.
+//
+// Each configuration runs Muir's node:test runner, which runs each test file in its own process and, per mutant, only
+// the test files whose tests reach it. Importing this module adds Muir's Node.js mutators and its numeric-literal
+// mutator to Stryker's own. Stryker finds no .ts configuration by itself, so every run names its file. While
+// iterating, add --incremental; finish with one run without it, as an incremental run copies older results into the
+// report and misses changes to test utilities, fixtures and config.
 import { availableParallelism, freemem } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { muirProteusJsMutators } from '@muirjs/proteus-js';
+import { muirProteusNodeMutators } from '@muirjs/proteus-node';
 import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
 
-// The share of memory and cores one checker or test runner process takes, measured by lz-gardening with the
-// lz-node-test runner and the TypeScript checker (0.24 to 0.29 GB), and the 4 GB that stays free for the machine's
-// other sessions.
+await muirProteusNodeMutators();
+await muirProteusJsMutators({ MuirProteusJsNumericLiteral: true });
+
+// The share of memory and cores one checker or test runner process takes, measured by lz-gardening with this runner
+// and the TypeScript checker (0.24 to 0.29 GB), and the 4 GB that stays free for the machine's other sessions.
 const gbPerUnit = 0.3;
 const reservedGb = 4;
 
@@ -43,86 +52,26 @@ export interface RunnerSetup {
   readonly testFiles: readonly string[];
   /** Node arguments for the test processes beside `sourceCondition`. */
   readonly nodeArgs?: readonly string[];
-  /** The command runner's timeout, which runs the whole suite per mutant. */
-  readonly commandTimeoutMS: number;
   readonly timeoutFactor?: number;
+  readonly timeoutMS?: number;
 }
 
-/**
- * The test runner options of a package's configuration. With LZ_NODE_TEST_RUNNER set to the runner's source entry in an
- * lz-node-test checkout at a pinned commit, lz-node-test's node:test runner, which runs per mutant only the test files
- * whose tests reach it; unset, Stryker's command runner, which runs the whole suite for every mutant.
- */
-export async function runnerOptions({
+/** The test runner options of a configuration: Muir's node:test runner with per-test coverage. */
+export function runnerOptions({
   testFiles,
   nodeArgs = [],
-  commandTimeoutMS,
   timeoutFactor,
-}: RunnerSetup): Promise<PartialStrykerOptions> {
-  const { LZ_NODE_TEST_RUNNER: nodeTestRunner } = process.env;
-  const args = [sourceCondition, ...nodeArgs];
-
-  if (nodeTestRunner === undefined) {
-    const files = testFiles.map((pattern) => `"${pattern}"`).join(' ');
-
-    return {
-      testRunner: 'command',
-      commandRunner: { command: `node ${args.join(' ')} --test ${files}` },
-      timeoutMS: commandTimeoutMS,
-    };
-  }
-
+  timeoutMS = 60000,
+}: RunnerSetup): PartialStrykerOptions {
   return {
-    ...(await nodeTestRunnerOptions(nodeTestRunner)),
-    lzNodeTest: { testFiles: [...testFiles], nodeArgs: args },
-    ...(timeoutFactor === undefined ? {} : { timeoutFactor }),
-    timeoutMS: 60000,
-  };
-}
-
-/**
- * The options that run lz-node-test's node:test runner from its source entry in a pinned lz-node-test checkout, after
- * adding that checkout's Node.js mutators and numeric-literal mutator to Stryker's own. Its packages load from source
- * only under lz-node-test's own export condition, `@layzee/source`, so every `mutate` command passes it beside ours.
- */
-export async function nodeTestRunnerOptions(
-  runner: string,
-): Promise<PartialStrykerOptions> {
-  const packages = new URL('../../', pathToFileURL(runner));
-
-  await callExport(
-    new URL('stryker-node-mutators/src/index.ts', packages),
-    'lzNodeMutators',
-  );
-  await callExport(
-    new URL('stryker-js-mutators/src/index.ts', packages),
-    'lzJsMutators',
-    { LzJsNumericLiteral: true },
-  );
-
-  return {
-    testRunner: 'lz-node-test',
-    appendPlugins: [runner],
+    testRunner: 'muir-siryn-node-test',
+    appendPlugins: ['@muirjs/siryn-node-test'],
     coverageAnalysis: 'perTest',
+    muirSirynNodeTest: {
+      testFiles: [...testFiles],
+      nodeArgs: [sourceCondition, ...nodeArgs],
+    },
+    ...(timeoutFactor === undefined ? {} : { timeoutFactor }),
+    timeoutMS,
   };
-}
-
-async function callExport(
-  module: URL,
-  name: string,
-  ...args: unknown[]
-): Promise<void> {
-  const exports: unknown = await import(module.href);
-  const exported: unknown =
-    typeof exports === 'object' && exports !== null
-      ? Reflect.get(exports, name)
-      : undefined;
-
-  if (typeof exported !== 'function') {
-    throw new TypeError(`${module.href} exports no function named ${name}.`);
-  }
-
-  const result: unknown = Reflect.apply(exported, undefined, args);
-
-  await result;
 }

@@ -225,7 +225,7 @@ function addGrams(
   entry: string,
   minWords: number,
 ): void {
-  // Stryker disable next-line ArithmeticOperator,LzJsNumericLiteral: a gram past the end, or one from before the start, has fewer words than every window findRuns looks up, so it matches none
+  // Stryker disable next-line ArithmeticOperator,MuirProteusJsNumericLiteral: a gram past the end, or one from before the start, has fewer words than every window findRuns looks up, so it matches none
   for (let i = 0; i + minWords <= tokens.length; i++) {
     const gram = tokens.slice(i, i + minWords).join(' ');
 
@@ -270,7 +270,7 @@ function maskedPositions(
   const masked = new Set<number>();
 
   for (const words of phrases.map(tokenize)) {
-    // Stryker disable next-line ArithmeticOperator,LzJsNumericLiteral: positions past the end or before the start read undefined, which matches no word
+    // Stryker disable next-line ArithmeticOperator,MuirProteusJsNumericLiteral: positions past the end or before the start read undefined, which matches no word
     for (let i = 0; i + words.length <= tokens.length; i++) {
       if (words.every((word, k) => tokens[i + k] === word)) {
         words.forEach((_, k) => masked.add(i + k));
@@ -306,7 +306,7 @@ export function findRuns(text: string, corpus: Corpus): readonly Run[] {
   const runs: { start: number; words: number; entry: string }[] = [];
   let current: { start: number; words: number; entry: string } | undefined;
 
-  // Stryker disable next-line ArithmeticOperator,LzJsNumericLiteral: a window past the end, or one from before the start, has fewer words than any gram, so it matches none
+  // Stryker disable next-line ArithmeticOperator,MuirProteusJsNumericLiteral: a window past the end, or one from before the start, has fewer words than any gram, so it matches none
   for (let i = 0; i + corpus.minWords <= tokens.length; i++) {
     const entry = entryAt(i);
 

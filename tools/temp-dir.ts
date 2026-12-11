@@ -7,7 +7,7 @@ const made: string[] = [];
 
 process.on('exit', () => {
   for (const dir of made) {
-    // Stryker disable next-line LzJsNumericLiteral: a retry happens only while another process holds the folder, which no test can stage a set number of times
+    // Stryker disable next-line MuirProteusJsNumericLiteral: a retry happens only while another process holds the folder, which no test can stage a set number of times
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 });

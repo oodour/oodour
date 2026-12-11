@@ -401,7 +401,7 @@ test("a plugin's scripts are mutated by the workspace's Stryker configuration na
 
   assert.deepEqual(mutate, {
     command:
-      'node --conditions=@oodour/source --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.demo-scripts.config.ts',
+      'node --conditions=@oodour/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.demo-scripts.config.ts',
     cache: false,
     parallelism: false,
   });

@@ -282,7 +282,7 @@ function thresholdsOf(files: readonly FileMeasures[]): Thresholds {
 }
 
 function complexityOf(measured: FileMeasures): number {
-  // Stryker disable next-line LzJsNumericLiteral: a function's complexity is 1 at least, so any value below 1 ranks a file with no function after the others
+  // Stryker disable next-line MuirProteusJsNumericLiteral: a function's complexity is 1 at least, so any value below 1 ranks a file with no function after the others
   return measured.largest?.complexity ?? 0;
 }
 
@@ -334,6 +334,6 @@ export function rankHotSpots(
 function percentileOf(values: readonly number[]): number {
   const index = Math.ceil((values.length * policy.percentile) / 100) - 1;
 
-  // Stryker disable next-line LzJsNumericLiteral: no values have no percentile, and each threshold has a least value of 2 or more
+  // Stryker disable next-line MuirProteusJsNumericLiteral: no values have no percentile, and each threshold has a least value of 2 or more
   return values.toSorted((a, b) => a - b)[index] ?? 0;
 }

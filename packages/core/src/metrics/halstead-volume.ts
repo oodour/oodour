@@ -43,7 +43,7 @@ export const halsteadVolume = defineMetric({
   reach: 'every',
   open: ({ node }): Counting => ({ node, skipped: [] }),
   enter(node, { node: own, skipped }) {
-    // Stryker disable next-line UnaryOperator,LzJsNumericLiteral: isWithin only keeps the skip list short
+    // Stryker disable next-line UnaryOperator,MuirProteusJsNumericLiteral: isWithin only keeps the skip list short
     if (isLeftOut(node, own) && !isWithin(node, skipped.at(-1))) {
       skipped.push(node);
     }
@@ -57,7 +57,7 @@ function isLeftOut(node: TSESTree.Node, own: TSESTree.Node): boolean {
   return (node !== own && isFunction(node)) || isTypeOnly(node);
 }
 
-// Stryker disable ConditionalExpression,EqualityOperator,LzJsNumericLiteral: the surviving mutants of these only change how many nodes inside a skipped one join the skip list, and such a node is skipped either way
+// Stryker disable ConditionalExpression,EqualityOperator,MuirProteusJsNumericLiteral: the surviving mutants of these only change how many nodes inside a skipped one join the skip list, and such a node is skipped either way
 function isWithin(node: Ranged, outer: Ranged | undefined): boolean {
   return (
     outer !== undefined &&
@@ -66,7 +66,7 @@ function isWithin(node: Ranged, outer: Ranged | undefined): boolean {
   );
 }
 
-// Stryker restore ConditionalExpression,EqualityOperator,LzJsNumericLiteral
+// Stryker restore ConditionalExpression,EqualityOperator,MuirProteusJsNumericLiteral
 function countsOf(
   range: Range,
   skip: readonly Ranged[],

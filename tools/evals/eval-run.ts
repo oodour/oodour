@@ -70,7 +70,7 @@ export function planRuns(
 ): PlannedRun[] {
   const label = basename(iterationDir);
   const runs = (model: string): number[] => {
-    // Stryker disable next-line LzJsNumericLiteral: readIteration gives every model a run count, so the fallback is there only for the type
+    // Stryker disable next-line MuirProteusJsNumericLiteral: readIteration gives every model a run count, so the fallback is there only for the type
     const count = iteration.runs[model] ?? 0;
 
     return Array.from({ length: count }, (_, index) => index + 1);
