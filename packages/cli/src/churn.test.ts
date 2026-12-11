@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { muirTestFor } from '@muirjs/madrox-node-test';
+import { muirTestEach, muirTestFor } from '@muirjs/madrox-node-test';
 import {
   chmodSync,
   existsSync,
@@ -84,7 +84,7 @@ test('a partial clone is counted from what it holds, without fetching from its r
   });
 });
 
-test('a partial clone is known by any spelling Git reads as true', (context) => {
+test('a partial clone is known by any spelling Git reads as true', async (context) => {
   const origin = repositoryWith(context, [
     { 'a.ts': 'one\ntwo\nthree\nfour\n' },
   ]);
@@ -92,30 +92,21 @@ test('a partial clone is known by any spelling Git reads as true', (context) => 
   commitFiles(origin, { 'b.ts': 'one\ntwo\nthree\nfour\nfive\n' });
   const clone = partialCloneOf(context, origin);
 
-  for (const spelling of [
-    'ON',
-    'yes',
-    '1',
-    '2k',
-    '0x1a',
-    '0x12',
-    '0x1ab',
-    '-010',
-  ]) {
-    runGit(clone, ['config', 'remote.origin.promisor', spelling]);
+  await muirTestEach(['ON', 'yes', '1', '2k', '0x1a', '0x12', '0x1ab', '-010'])(
+    'promisor = %s',
+    { parent: context },
+    (spelling) => {
+      runGit(clone, ['config', 'remote.origin.promisor', spelling]);
 
-    assert.deepEqual(
-      churn(gitOf(clone), '2025-11-23'),
-      {
+      assert.deepEqual(churn(gitOf(clone), '2025-11-23'), {
         commits: new Map([
           ['a.ts', 2],
           ['b.ts', 1],
         ]),
         limits: ['partial'],
-      },
-      spelling,
-    );
-  }
+      });
+    },
+  );
 });
 
 muirTestFor([

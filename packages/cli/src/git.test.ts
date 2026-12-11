@@ -12,6 +12,7 @@ import {
 import { join, parse, relative } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { muirTestEach, muirTestFor } from '@muirjs/madrox-node-test';
 import {
   builtInMockForTest,
   folderWith,
@@ -267,24 +268,24 @@ test('a key with no value names no path, even when a path by its name leads to a
   });
 });
 
-test("only a remote's own url and pushurl may name a network path", (context) => {
-  for (const key of ['x.remote.origin.url', 'remote.origin.urls']) {
-    const root = folderWith(context, { '.git/config': '' });
+test("only a remote's own url and pushurl may name a network path", async (context) => {
+  await muirTestFor(['x.remote.origin.url', 'remote.origin.urls'])(
+    '%s',
+    { parent: context },
+    (key, t) => {
+      const root = folderWith(t, { '.git/config': '' });
 
-    assert.throws(
-      () => {
+      assert.throws(() => {
         assertLocalMetadata(
           root,
           configsOf({ [join(root, '.git', 'config')]: [[key, share]] }),
         );
-      },
-      /names a network path/,
-      key,
-    );
-  }
+      }, /names a network path/);
+    },
+  );
 });
 
-test('only include.path and includeIf.<condition>.path keys are read as includes', (context) => {
+test('only include.path and includeIf.<condition>.path keys are read as includes', async (context) => {
   const included = (key: string): (() => void) => {
     const root = folderWith(context, {
       '.git/config': '',
@@ -305,24 +306,24 @@ test('only include.path and includeIf.<condition>.path keys are read as includes
     /core\.hookspath in .+included names a network path/,
   );
 
-  for (const key of [
+  await muirTestEach([
     'x.includeif.onbranch:main.path',
     'includeif.onbranch:main.paths',
-  ]) {
-    assert.doesNotThrow(included(key), key);
-  }
+  ])('%s is not an include', { parent: context }, (key) => {
+    assert.doesNotThrow(included(key));
+  });
 });
 
-test('a prefix Git strips from the start of a value is not stripped from inside it', (context) => {
+test('a prefix Git strips from the start of a value is not stripped from inside it', async (context) => {
   // Each prefix sits after a slash, so removing it would leave `//host/share`.
   const shared = share.replaceAll('\\', '/');
 
-  for (const value of [
-    `/:(optional)${shared.slice(1)}`,
-    `/%(prefix)/${shared.slice(1)}`,
-    `/files:/${shared}`,
-  ]) {
-    const root = folderWith(context, { '.git/config': '' });
+  await muirTestFor([
+    { prefix: ':(optional)', value: `/:(optional)${shared.slice(1)}` },
+    { prefix: '%(prefix)', value: `/%(prefix)/${shared.slice(1)}` },
+    { prefix: 'files:', value: `/files:/${shared}` },
+  ])('$prefix', { parent: context }, ({ value }, t) => {
+    const root = folderWith(t, { '.git/config': '' });
 
     assert.doesNotThrow(() => {
       assertLocalMetadata(
@@ -331,8 +332,8 @@ test('a prefix Git strips from the start of a value is not stripped from inside 
           [join(root, '.git', 'config')]: [['core.excludesfile', value]],
         }),
       );
-    }, value);
-  }
+    });
+  });
 });
 
 test(
@@ -742,7 +743,7 @@ test('a .git that is a link to a network path is refused, naming the .git', (con
   );
 });
 
-test("a folder that holds only some of a bare repository's parts is not read as one, as Git does not", (context) => {
+test("a folder that holds only some of a bare repository's parts is not read as one, as Git does not", async (context) => {
   const lookAlike = (parts: readonly string[]): (() => void) => {
     const root = folderWith(context, {
       '.git/config': '',
@@ -763,14 +764,13 @@ test("a folder that holds only some of a bare repository's parts is not read as 
     };
   };
 
-  for (const parts of [
-    ['HEAD'],
-    ['HEAD', 'objects'],
-    ['HEAD', 'refs'],
-    ['objects', 'refs'],
-  ]) {
-    assert.doesNotThrow(lookAlike(parts), parts.join(', '));
-  }
+  await muirTestEach(['HEAD', 'HEAD objects', 'HEAD refs', 'objects refs'])(
+    'only %s',
+    { parent: context },
+    (parts) => {
+      assert.doesNotThrow(lookAlike(parts.split(' ')));
+    },
+  );
 
   assert.throws(
     lookAlike(['HEAD', 'objects', 'refs']),
