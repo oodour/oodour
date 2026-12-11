@@ -3,8 +3,7 @@
 // stryker.eslint-plugin.config.ts for the ESLint plugin and stryker.test-metrics.config.ts for the test reporters.
 //
 // Each configuration runs Muir's node:test runner, which runs each test file in its own process and, per mutant, only
-// the test files whose tests reach it. Importing this module adds Muir's Node.js mutators and its numeric-literal
-// mutator to Stryker's own. Stryker finds no .ts configuration by itself, so every run names its file. While
+// the test files whose tests reach it. Stryker finds no .ts configuration by itself, so every run names its file. While
 // iterating, add --incremental; finish with one run without it, as an incremental run copies older results into the
 // report and misses changes to test utilities, fixtures and config.
 import { availableParallelism, freemem } from 'node:os';
@@ -12,8 +11,14 @@ import { muirProteusJsMutators } from '@muirjs/proteus-js';
 import { muirProteusNodeMutators } from '@muirjs/proteus-node';
 import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
 
-await muirProteusNodeMutators();
-await muirProteusJsMutators({ MuirProteusJsNumericLiteral: true });
+/**
+ * Adds Muir's Node.js mutators and its numeric-literal mutator to Stryker's own, for a configuration that mutates
+ * production code. stryker.tests.config.ts, which mutates the tests, installs its own mutators instead.
+ */
+export async function installProductionMutators(): Promise<void> {
+  await muirProteusNodeMutators();
+  await muirProteusJsMutators({ MuirProteusJsNumericLiteral: true });
+}
 
 // The share of memory and cores one checker or test runner process takes, measured by lz-gardening with this runner
 // and the TypeScript checker (0.24 to 0.29 GB), and the 4 GB that stays free for the machine's other sessions.

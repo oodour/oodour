@@ -2,7 +2,13 @@
 // and two off Windows only (links and FIFOs), and some disable reasons hold only on Windows (a platform constant is true
 // where the mutants run), so the scripts reach their score there. A run on Linux or macOS shows survivors.
 import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
-import { runnerOptions, sharedOptions } from './stryker.shared.ts';
+import {
+  installProductionMutators,
+  runnerOptions,
+  sharedOptions,
+} from './stryker.shared.ts';
+
+await installProductionMutators();
 
 const config: PartialStrykerOptions = {
   ...sharedOptions,

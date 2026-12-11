@@ -1,6 +1,12 @@
 // Mutation testing for test-metrics.
 import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
-import { runnerOptions, sharedOptions } from './stryker.shared.ts';
+import {
+  installProductionMutators,
+  runnerOptions,
+  sharedOptions,
+} from './stryker.shared.ts';
+
+await installProductionMutators();
 
 const config: PartialStrykerOptions = {
   ...sharedOptions,

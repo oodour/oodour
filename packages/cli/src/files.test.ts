@@ -501,6 +501,7 @@ test(
     const root = folderWith(context, { 'a.ts': '' });
     spawnSync('mkfifo', [join(root, 'pipe.ts')]);
 
+    // Stryker disable next-line MuirProteusNodeTestAssertCall: the test runs off Windows only, and CI mutates the tests on Windows
     assert.deepEqual(filesBelow(root).files, ['a.ts']);
   },
 );

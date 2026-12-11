@@ -97,6 +97,11 @@
       "command": "node --conditions=@oodour/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.config.ts",
       "cache": false,
       "parallelism": false
+    },
+    "mutate-tests": {
+      "command": "node --conditions=@oodour/source node_modules/@stryker-mutator/core/bin/stryker.js run stryker.tests.config.ts",
+      "cache": false,
+      "parallelism": false
     }
   }
 }

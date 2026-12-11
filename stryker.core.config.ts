@@ -4,7 +4,14 @@
 // as well. Each test process loads stryker.sandbox-core.ts first, which points its `@oodour/core` imports at the
 // sandbox's mutated copy instead of the real one the workspace links into node_modules.
 import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
-import { runnerOptions, sandboxCore, sharedOptions } from './stryker.shared.ts';
+import {
+  installProductionMutators,
+  runnerOptions,
+  sandboxCore,
+  sharedOptions,
+} from './stryker.shared.ts';
+
+await installProductionMutators();
 
 const config: PartialStrykerOptions = {
   ...sharedOptions,

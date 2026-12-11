@@ -86,6 +86,7 @@ test(
     // Not `join`, which would take the `..` by its text and make the link lead to `sub`.
     symlinkSync('sub/deep/..', join(root, 'back'), 'dir');
 
+    // Stryker disable next-line MuirProteusNodeTestAssertCall: the test runs off Windows only, and CI mutates the tests on Windows
     assert.equal(placeBelow(root)(join(root, 'back', 'a.ts')), undefined);
   },
 );

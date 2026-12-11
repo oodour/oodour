@@ -1,6 +1,13 @@
 // Mutation testing for eslint-plugin.
 import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
-import { runnerOptions, sandboxCore, sharedOptions } from './stryker.shared.ts';
+import {
+  installProductionMutators,
+  runnerOptions,
+  sandboxCore,
+  sharedOptions,
+} from './stryker.shared.ts';
+
+await installProductionMutators();
 
 const config: PartialStrykerOptions = {
   ...sharedOptions,

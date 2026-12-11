@@ -243,7 +243,10 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   module out of type-check and lint. Those run locally only; each mod's `tsconfig.ci.json` type-checks the rest of its
   modules under the mod's own compiler settings. Add a new check to both scripts, or say here why CI cannot
   run it. `.github/workflows/mutation.yml` runs every project's `mutate` target on each push to main and each pull
-  request, shared out into jobs; the scripts' jobs run on Windows. A newer push replaces a running mutation run; to keep
+  request, shared out into jobs; the scripts' jobs run on Windows. Its `tests` job runs `tooling:mutate-tests`, which
+  mutates the test files themselves (`stryker.tests.config.ts`), so an assertion that cannot fail shows as a survivor.
+  Every configuration runs the `@muirjs/*` Stryker packages (Lars, 2026-12-11: "replace them with the now released
+  `@muirjs/*` packages from the `muirjs/muir` repo"). A newer push replaces a running mutation run; to keep
   the result for one commit, start the workflow by hand with that commit as its `ref`, which no later run cancels.
 - The mutation jobs are sized for the shortest time from push to result, with no fixed limit per job. The account runs
   at most 20 jobs at once and CI holds 3 of them for its first four minutes or so, so the matrix holds jobs of about
