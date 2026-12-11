@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import { Linter } from 'eslint';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
@@ -116,16 +117,12 @@ for (const [name, rule] of Object.entries(oodourRules)) {
       assert.ok(correct.length > 0, 'no Correct example');
     });
 
-    incorrect.forEach((code, index) => {
-      test(`incorrect example ${String(index + 1)} is reported`, () => {
-        assert.notDeepEqual(reportsOf(name, code), [], code);
-      });
+    muirTestEach(incorrect)('incorrect example %$ is reported', (code) => {
+      assert.notDeepEqual(reportsOf(name, code), [], code);
     });
 
-    correct.forEach((code, index) => {
-      test(`correct example ${String(index + 1)} is not reported`, () => {
-        assert.deepEqual(reportsOf(name, code), [], code);
-      });
+    muirTestEach(correct)('correct example %$ is not reported', (code) => {
+      assert.deepEqual(reportsOf(name, code), [], code);
     });
   });
 }

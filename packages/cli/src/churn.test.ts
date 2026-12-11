@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
+import { muirTestFor } from '@muirjs/madrox-node-test';
 import {
   chmodSync,
   existsSync,
@@ -117,12 +118,13 @@ test('a partial clone is known by any spelling Git reads as true', (context) => 
   }
 });
 
-for (const filter of [
+muirTestFor([
   'tree:0',
   'combine:blob:none+tree:0',
   'combine:blob:none+blob:limit=1k+tree:0',
-]) {
-  test(`a treeless clone (${filter}) has no commit counts, since its older commits list no files`, (context) => {
+])(
+  'a treeless clone (%s) has no commit counts, since its older commits list no files',
+  (filter, context) => {
     const clone = partialCloneOf(
       context,
       repositoryWith(context, [{ 'a.ts': 'one' }, { 'a.ts': 'two' }]),
@@ -130,8 +132,8 @@ for (const filter of [
     );
 
     assert.equal(churn(gitOf(clone), '2025-11-23'), 'treeless');
-  });
-}
+  },
+);
 
 const gitWithConfig =
   (config: string): Git =>

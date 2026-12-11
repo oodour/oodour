@@ -1,22 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import { installedRule, isRuleModule } from './installed-rules.ts';
 
 test('a rule module is an object with a create function', () => {
   assert.equal(isRuleModule({ create: () => ({}) }), true);
 });
 
-const notRuleModules: Readonly<Record<string, unknown>> = {
-  'a string': 'create',
-  null: null,
-  'an object without create': {},
-  'an object whose create is not a function': { create: 'create' },
-};
-
-Object.entries(notRuleModules).forEach(([what, value]) => {
-  test(`${what} is not a rule module`, () => {
-    assert.equal(isRuleModule(value), false);
-  });
+muirTestEach<[string, unknown]>([
+  ['a string', 'create'],
+  ['null', null],
+  ['an object without create', {}],
+  ['an object whose create is not a function', { create: 'create' }],
+])('%s is not a rule module', (_what, value) => {
+  assert.equal(isRuleModule(value), false);
 });
 
 test('installedRule finds a core rule by the name its catalog row gives', () => {

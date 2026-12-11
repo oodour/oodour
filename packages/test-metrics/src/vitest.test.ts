@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import { functionsIn } from './functions.ts';
 import { TestMetricsReporter } from './vitest.ts';
 
@@ -107,8 +108,9 @@ test('the same Vitest run without coverage passes, so a failed run with coverage
   );
 });
 
-for (const provider of ['v8', 'istanbul']) {
-  test(`a Vitest run with ${provider} coverage reports each function at the CRAP limit and fails, and flags untested code`, () => {
+muirTestEach(['v8', 'istanbul'])(
+  'a Vitest run with %s coverage reports each function at the CRAP limit and fails, and flags untested code',
+  (provider) => {
     const run = spawnSync(
       process.execPath,
       [...vitestRun, `--coverage.provider=${provider}`],
@@ -138,5 +140,5 @@ for (const provider of ['v8', 'istanbul']) {
         status: 1,
       },
     );
-  });
-}
+  },
+);

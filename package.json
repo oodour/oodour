@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
+    "@muirjs/madrox-node-test": "^0.0.2",
     "@muirjs/proteus-js": "^0.0.2",
     "@muirjs/proteus-node": "^0.0.2",
     "@muirjs/siryn-node-test": "^0.0.2",

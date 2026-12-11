@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import { Linter } from 'eslint';
 import { isRuleModule } from './testing/installed-rules.ts';
 import { sizeRemedy } from './remedy.ts';
@@ -153,13 +154,6 @@ test('a wrapper of a rule whose plugin is not installed names the rule it wraps 
 });
 
 const create = (): object => ({});
-const notRules: Readonly<Record<string, unknown>> = {
-  'an object with neither create nor meta': {},
-  'a create that is not a function': { create: 'create', meta: { schema: [] } },
-  'a schema that is not an object': { create, meta: { schema: 'none' } },
-  'a null schema': { create, meta: { schema: null } },
-};
-
 const reportsEveryProgram: WrappedRule = {
   id: 'some/reporter',
   module: {
@@ -221,8 +215,17 @@ test("a wrapper that needs typescript-eslint's parser on one node type refuses t
   );
 });
 
-Object.entries(notRules).forEach(([what, module]) => {
-  test(`a wrapper of what loaded as ${what} counts its rule as not loaded`, () => {
+muirTestEach<[string, unknown]>([
+  ['an object with neither create nor meta', {}],
+  [
+    'a create that is not a function',
+    { create: 'create', meta: { schema: [] } },
+  ],
+  ['a schema that is not an object', { create, meta: { schema: 'none' } }],
+  ['a null schema', { create, meta: { schema: null } }],
+])(
+  'a wrapper of what loaded as %s counts its rule as not loaded',
+  (_what, module) => {
     const upstream = { id: 'absent/some-limit', module };
 
     assert.deepEqual(lintWith('off', upstream), []);
@@ -230,5 +233,5 @@ Object.entries(notRules).forEach(([what, module]) => {
       () => lintWith(['error', 7], upstream),
       /wraps absent\/some-limit, which could not be loaded/,
     );
-  });
-});
+  },
+);
