@@ -1007,6 +1007,7 @@ test('the real store loads and a run lifted from it is caught', () => {
   const start = Math.floor(tokens.length / 2);
   const lifted = tokens.slice(start, start + 10).join(' ');
 
+  // Stryker disable next-line MuirProteusNodeTestAssertCall: the sandbox holds no store, so this test is skipped there
   assert.equal(
     findRuns(`my own opening words ${lifted} my own closing words`, corpus)[0]
       ?.entry,

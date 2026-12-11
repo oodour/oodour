@@ -466,6 +466,7 @@ test('the walk reports a folder it may not list instead of failing', (context) =
 
     const { files, skipped } = filesBelow(root);
 
+    // Stryker disable next-line MuirProteusNodeTestAssertCall: CI's account lists a locked folder, so the test skips itself there
     assert.deepEqual(
       { files, skipped },
       { files: ['a.ts'], skipped: ['locked'] },
@@ -486,6 +487,7 @@ test('the walk fails on a scope it may not list, rather than report it empty', (
       return;
     }
 
+    // Stryker disable next-line MuirProteusNodeTestAssertCall,MuirProteusNodeTestAssertValidator: CI's account lists a locked folder, so the test skips itself there
     assert.throws(() => filesBelow(root), {
       code: process.platform === 'win32' ? 'EPERM' : 'EACCES',
     });

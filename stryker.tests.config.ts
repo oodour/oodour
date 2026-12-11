@@ -25,9 +25,13 @@ const config: PartialStrykerOptions = {
   ...sharedOptions,
   ...runnerOptions({
     testFiles,
-    // The sandbox holds no sealed store and no eval cases, so the tests that read the real ones are skipped.
-    nodeArgs: ['--test-skip-pattern=the real (store|eval cases)'],
+    // The sandbox holds no sealed store, so the test that reads the real one is skipped.
+    nodeArgs: ['--test-skip-pattern=the real store'],
   }),
+  // The tests that read the real eval cases run here, so the sandbox keeps them.
+  ignorePatterns: sharedOptions.ignorePatterns.filter(
+    (pattern) => pattern !== '/evals',
+  ),
   // An assertion's mutants compile whenever the assertion does, so no checker runs.
   checkers: [],
   // Keeps the test files' lines where they are, for the tests that read their own positions.
