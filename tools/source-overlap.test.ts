@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   describeRuns,
   findRuns,
@@ -333,40 +334,28 @@ test('installed dependencies are not read', () => {
   );
 });
 
-test('lock files and other file types are not read, prose and code of every listed kind is', () => {
-  for (const path of [
-    'repo/package-lock.json',
-    'repo/yarn.lock',
-    'repo/pnpm-lock.yaml',
-    'repo/data.json',
-    'repo/a.png',
-  ]) {
-    assert.equal(
-      findRuns(lifted, loadCorpus(6, storeWith(`book/${path}`))).length,
-      0,
-      path,
-    );
-  }
+muirTestEach([
+  'repo/package-lock.json',
+  'repo/yarn.lock',
+  'repo/pnpm-lock.yaml',
+  'repo/data.json',
+  'repo/a.png',
+])('a lock file or another unlisted file type, %s, is not read', (path) => {
+  assert.equal(
+    findRuns(lifted, loadCorpus(6, storeWith(`book/${path}`))).length,
+    0,
+  );
+});
 
-  for (const extension of [
-    'md',
-    'txt',
-    'js',
-    'mjs',
-    'cjs',
-    'ts',
-    'jsx',
-    'tsx',
-    'rb',
-    'RB',
-  ]) {
+muirTestEach(['md', 'txt', 'js', 'mjs', 'cjs', 'ts', 'jsx', 'tsx', 'rb', 'RB'])(
+  'prose and code of a listed kind, .%s, is read',
+  (extension) => {
     assert.equal(
       findRuns(lifted, loadCorpus(6, storeWith(`book/a.${extension}`))).length,
       1,
-      extension,
     );
-  }
-});
+  },
+);
 
 test('a file holding a NUL byte is not read', () => {
   assert.equal(
@@ -439,27 +428,29 @@ test('titles come from the title column, not from another first column', () => {
 
 const gardens = 'one two patient gardens grow slowly three four';
 
-test('the cited articles and the essays list their titles as names too', () => {
-  for (const entry of ['metz-cited-articles', 'beck-writing']) {
+muirTestEach(['metz-cited-articles', 'beck-writing'])(
+  'the %s entry lists its titles as names too',
+  (entry) => {
     const dir = storeWith(`${entry}/t.md`, gardens);
     writeFileSync(
       join(dir, entry, 'index.md'),
       '| Title | File |\n| --- | --- |\n| Patient Gardens Grow Slowly | `t.md` |\n',
     );
 
-    assert.deepEqual(findRuns(gardens, loadCorpus(6, dir)), [], entry);
-  }
-});
+    assert.deepEqual(findRuns(gardens, loadCorpus(6, dir)), []);
+  },
+);
 
-test('titles come from the first column when no header names a title column, or when there is no header', () => {
-  for (const header of ['| Name | Venue |\n| --- | --- |\n', '']) {
-    const dir = talksWithIndex(
-      `${header}| Patient Gardens Grow Slowly | Big Conf Hall |\n`,
-      gardens,
-    );
+muirTestEach([
+  ['a header that names no title column', '| Name | Venue |\n| --- | --- |\n'],
+  ['no header', ''],
+])('titles come from the first column under %s', (_header, header: string) => {
+  const dir = talksWithIndex(
+    `${header}| Patient Gardens Grow Slowly | Big Conf Hall |\n`,
+    gardens,
+  );
 
-    assert.deepEqual(findRuns(gardens, loadCorpus(6, dir)), [], header);
-  }
+  assert.deepEqual(findRuns(gardens, loadCorpus(6, dir)), []);
 });
 
 test('arguments parse into a threshold and files, and bad usage is refused', () => {
@@ -762,29 +753,26 @@ test('the other drafts are still checked when one cannot be read', (t) => {
   );
 });
 
-test('only the listing at the store root and an index at the top of an entry are skipped', () => {
-  for (const path of ['notes.md', 'README.md/a.md', 'book/index.md/a.md']) {
-    assert.equal(
-      findRuns(lifted, loadCorpus(6, storeWith(path))).length,
-      1,
-      path,
-    );
-  }
-});
+muirTestEach(['notes.md', 'README.md/a.md', 'book/index.md/a.md'])(
+  '%s is read: only the listing at the store root and an index at the top of an entry are skipped',
+  (path) => {
+    assert.equal(findRuns(lifted, loadCorpus(6, storeWith(path))).length, 1);
+  },
+);
 
-test('a line is a separator only when it is all separator cells', () => {
-  const title =
-    '| Talk | File |\n| --- | --- |\n| Patient Gardens Grow Slowly | `t.md` |\n';
-  const talk = 'one two patient gardens grow slowly three four';
+muirTestEach(['note |---|', '|---|x'])(
+  'a line with other cells, %s, is not a separator',
+  (after) => {
+    const title =
+      '| Talk | File |\n| --- | --- |\n| Patient Gardens Grow Slowly | `t.md` |\n';
+    const talk = 'one two patient gardens grow slowly three four';
 
-  for (const after of ['note |---|', '|---|x']) {
     assert.deepEqual(
       findRuns(talk, loadCorpus(6, talksWithIndex(`${title}${after}\n`, talk))),
       [],
-      after,
     );
-  }
-});
+  },
+);
 
 test('an indented table row is read like any other', () => {
   const dir = talksWithIndex(

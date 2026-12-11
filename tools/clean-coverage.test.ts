@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import { cleanCoverage } from './clean-coverage.ts';
 import { tempDir } from './temp-dir.ts';
 
@@ -29,17 +30,24 @@ test('does nothing when the project has no coverage folder yet', () => {
   assert.deepEqual(readdirSync(root), []);
 });
 
-test('refuses a name that reaches outside the coverage folder or is not one folder inside it', () => {
+test('refuses a name that reaches outside the coverage folder or is not one folder inside it', async (context) => {
   const parent = tempDir('clean-coverage-');
   const root = join(parent, 'v8');
   projectCoverage(root, 'core');
   projectCoverage(parent, 'sibling');
 
-  for (const name of ['..', '.', '', 'core/nested', '../sibling', parent]) {
+  await muirTestEach([
+    ['..', '..'],
+    ['.', '.'],
+    ['an empty name', ''],
+    ['core/nested', 'core/nested'],
+    ['../sibling', '../sibling'],
+    ['an absolute path', parent],
+  ])('refuses %s', { parent: context }, (_label, name: string) => {
     assert.throws(() => {
       cleanCoverage(root, name);
     }, /names no project folder/);
-  }
+  });
 
   assert.ok(existsSync(join(root, 'core')));
   assert.ok(existsSync(join(parent, 'sibling')));

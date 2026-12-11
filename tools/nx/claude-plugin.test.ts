@@ -10,6 +10,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { tempDir } from '../temp-dir.ts';
 import { test } from 'node:test';
+import { muirTestFor } from '@muirjs/madrox-node-test';
 import {
   assemble,
   createNodes,
@@ -190,25 +191,28 @@ test('the use-cli command turns the assembled copy it is given over to the CLI p
   );
 });
 
-test('a missing folder, an extra argument or another command prints the usage and exits 2', () => {
-  for (const args of [
-    ['assemble', 'plugin'],
-    ['assemble', 'plugin', 'evals', 'out', 'extra'],
-    ['use-cli'],
-    ['use-cli', 'out', 'extra'],
-    ['build', 'plugin', 'evals', 'out'],
-  ]) {
+muirTestFor([
+  { line: 'assemble plugin' },
+  { line: 'assemble plugin evals out extra' },
+  { line: 'use-cli' },
+  { line: 'use-cli out extra' },
+  { line: 'build plugin evals out' },
+])(
+  'a missing folder, an extra argument or another command ($line) prints the usage and exits 2',
+  ({ line }) => {
+    const args = line.split(' ');
+
     const run = spawnSync(process.execPath, [cli, ...args], {
       encoding: 'utf8',
     });
 
-    assert.equal(run.status, 2, args.join(' '));
+    assert.equal(run.status, 2);
     assert.match(
       run.stderr,
       /usage: node tools\/nx\/claude-plugin\.ts assemble <plugin> <evals> <out>\n {7}node tools\/nx\/claude-plugin\.ts use-cli <assembled plugin>/,
     );
-  }
-});
+  },
+);
 
 test('each plugin manifest becomes a project named after the plugin, with its Markdown files in the overlap check', async () => {
   const workspaceRoot = tempDir('nodes-');

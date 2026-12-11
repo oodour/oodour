@@ -9,6 +9,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import { setImmediate } from 'node:timers/promises';
 import { main, type RunDeps } from './eval-run.ts';
 import { isRecord, readJson } from './json-values.ts';
@@ -157,39 +158,50 @@ function finish(run: string): void {
 
 const lockOptions = ['--lock', 'heavy-lock.ts', '--lock-owner', 'OOdour'];
 
-test('main refuses a command line without a command it knows, an iteration, or run folders where rerun needs them', async () => {
+muirTestEach<[string, (iteration: string) => string[]]>([
+  ['no command', () => []],
+  ['run without an iteration', () => ['run']],
+  ['a command it does not know', (iteration) => ['grade', iteration]],
+  ['rerun without run folders', (iteration) => ['rerun', iteration]],
+  [
+    'run with a run folder',
+    (iteration) => ['run', iteration, `${iteration}/x`],
+  ],
+  [
+    'setup with a run folder',
+    (iteration) => ['setup', iteration, `${iteration}/x`],
+  ],
+])('main refuses a command line with %s', async (_what, args) => {
   const { iteration } = round();
-  const usage = /^usage: eval-run\.ts setup\|run/;
 
-  for (const args of [
-    [],
-    ['run'],
-    ['grade', iteration],
-    ['rerun', iteration],
-    ['run', iteration, `${iteration}/x`],
-    ['setup', iteration, `${iteration}/x`],
-  ]) {
-    await assert.rejects(main(args, recorded().deps), { message: usage });
-  }
+  await assert.rejects(main(args(iteration), recorded().deps), {
+    message: /^usage: eval-run\.ts setup\|run/,
+  });
 });
 
-test('main refuses a concurrency that is not a whole number of at least 1, and a lock without its owner or the reverse', async () => {
-  const { iteration } = round();
+muirTestEach(['0', '1.5', 'two'])(
+  'main refuses the concurrency %s, which is not a whole number of at least 1',
+  async (concurrency) => {
+    const { iteration } = round();
 
-  for (const concurrency of ['0', '1.5', 'two']) {
     await assert.rejects(
       main(['run', iteration, '--concurrency', concurrency], recorded().deps),
       {
         message: `--concurrency must be a whole number of at least 1, not ${concurrency}`,
       },
     );
-  }
+  },
+);
 
-  for (const lock of [lockOptions.slice(0, 2), lockOptions.slice(2)]) {
-    await assert.rejects(main(['run', iteration, ...lock], recorded().deps), {
-      message: '--lock and --lock-owner go together',
-    });
-  }
+muirTestEach([
+  ['a lock without its owner', lockOptions.slice(0, 2)],
+  ['an owner without its lock', lockOptions.slice(2)],
+])('main refuses %s', async (_what, lock: string[]) => {
+  const { iteration } = round();
+
+  await assert.rejects(main(['run', iteration, ...lock], recorded().deps), {
+    message: '--lock and --lock-owner go together',
+  });
 });
 
 test('main setup makes a working copy for each run of the chosen cases, says so, and starts no session', async () => {
