@@ -157,9 +157,10 @@ file stable or seldom changed.
 - The reader has the code, not this plugin: state each cure, step and reason in the report itself, and name no file of
   the plugin (no reference, skill or script name).
 - Put a figure (a line count, a line range, a complexity, a count of dependents or of places) in the report only when
-  the session measured it, from the hot-spot table or a count it ran, and say what was counted: the file's lines, a
-  class from its first to its last line, importers inside the scope. Leave out a figure you did not measure; do not
-  estimate it.
+  the session measured it, from the hot-spot table or a count it ran inside the scope, and say what was counted: the
+  file's lines, a class from its first to its last line, importers inside the scope. Leave out a figure you did not
+  measure; do not estimate it. Search nothing outside the scope to count callers or importers: say they were not
+  read.
 - Say where churn stands in for likely change.
 - Say what is healthy and should be left alone, and why.
 - Recommend an order of work. Code is opened up for a specific change only once that change has been requested. Without
