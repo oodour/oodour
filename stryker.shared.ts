@@ -1,6 +1,7 @@
 // The options every Stryker configuration shares: stryker.config.ts for the tooling, stryker.oodour-scripts.config.ts
 // for the plugin's scripts, stryker.core.config.ts for the core, stryker.cli.config.ts for the command-line package,
-// stryker.eslint-plugin.config.ts for the ESLint plugin and stryker.test-metrics.config.ts for the test reporters.
+// stryker.eslint-plugin.config.ts for the ESLint plugin, stryker.test-metrics.config.ts for the test reporters and
+// stryker.tests.config.ts for the test files themselves.
 //
 // Each configuration runs Muir's node:test runner, which runs each test file in its own process and, per mutant, only
 // the test files whose tests reach it. Stryker finds no .ts configuration by itself, so every run names its file. While
