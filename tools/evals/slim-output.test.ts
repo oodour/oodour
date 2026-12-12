@@ -4,7 +4,7 @@ import { limitStopped, slimOutput, uncheckedStopped } from './slim-output.ts';
 
 test('slimOutput takes the session id from the init line when the session was stopped before its result line', () => {
   const stopped = {
-    cwd: 'S:/work',
+    cwd: '/work',
     ms: 5,
     stdout: [
       JSON.stringify({ type: 'system', subtype: 'init', session_id: 's9' }),
@@ -14,7 +14,7 @@ test('slimOutput takes the session id from the init line when the session was st
   };
 
   assert.deepEqual(slimOutput(stopped), {
-    cwd: 'S:/work',
+    cwd: '/work',
     ms: 5,
     result: null,
     session: 's9',

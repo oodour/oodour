@@ -467,10 +467,10 @@ test('arguments parse into a threshold and files, and bad usage is refused', () 
 });
 
 test('a corpus folder outside the store can be named instead of the store', () => {
-  assert.deepEqual(parseArgs(['--corpus', 'D:/handbook', 'a.md']), {
+  assert.deepEqual(parseArgs(['--corpus', '/handbook', 'a.md']), {
     minWords: 8,
     files: ['a.md'],
-    corpus: 'D:/handbook',
+    corpus: '/handbook',
   });
   assert.equal(parseArgs(['--corpus', 'a.md']), undefined);
 });

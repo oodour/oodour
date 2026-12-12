@@ -112,13 +112,13 @@ test('a call the permission rules rejected is denied and an error', () => {
 });
 
 test("a session's transcripts are its own file and each subagent's, named by agent type", () => {
-  const cwd = 'D:\\tmp\\slim-claude-p\\oodour-evals\\iteration-1\\0a1b2c3d4e';
+  const cwd = '/tmp/slim-claude-p/oodour-evals/iteration-1/0a1b2c3d4e';
   const projects = projectsWith(cwd, 's1', [
     { id: 'a1', agentType: 'oodour:reviewer' },
   ]);
   const folder = join(
     projects,
-    'D--tmp-slim-claude-p-oodour-evals-iteration-1-0a1b2c3d4e',
+    '-tmp-slim-claude-p-oodour-evals-iteration-1-0a1b2c3d4e',
   );
 
   assert.deepEqual(sessionTranscripts(projects, cwd, 's1'), [
@@ -132,7 +132,7 @@ test("a session's transcripts are its own file and each subagent's, named by age
 
 test('subagent transcripts come in code-point order of their file names', () => {
   // Six names, written in reverse, so neither the creation order nor a file system's hash order passes by chance.
-  const projects = projectsWith('D:\\w', 's1', [
+  const projects = projectsWith('/w', 's1', [
     { id: 'f', agentType: 'sixth' },
     { id: 'E', agentType: 'third' },
     { id: 'd', agentType: 'fifth' },
@@ -142,7 +142,7 @@ test('subagent transcripts come in code-point order of their file names', () => 
   ]);
 
   assert.deepEqual(
-    sessionTranscripts(projects, 'D:\\w', 's1').map(({ agent }) => agent),
+    sessionTranscripts(projects, '/w', 's1').map(({ agent }) => agent),
     ['main', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'],
   );
 });
@@ -217,16 +217,16 @@ test('a last line the stopped session left cut short is skipped, and a cut-short
 });
 
 test('a subagent whose meta file is missing or names no agent type is named after its transcript', () => {
-  const projects = projectsWith('D:\\w', 's1', [
+  const projects = projectsWith('/w', 's1', [
     { id: 'a1', agentType: 'oodour:reviewer' },
   ]);
-  const subagents = join(projects, 'D--w', 's1', 'subagents');
+  const subagents = join(projects, '-w', 's1', 'subagents');
   writeFileSync(join(subagents, 'agent-a2.jsonl'), '');
   writeFileSync(join(subagents, 'agent-a3.jsonl'), '');
   writeFileSync(join(subagents, 'agent-a3.meta.json'), '{"description":"x"}');
 
   assert.deepEqual(
-    sessionTranscripts(projects, 'D:\\w', 's1').map(({ agent }) => agent),
+    sessionTranscripts(projects, '/w', 's1').map(({ agent }) => agent),
     ['main', 'oodour:reviewer', 'agent-a2', 'agent-a3'],
   );
 });

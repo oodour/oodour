@@ -197,10 +197,10 @@ test('gradedRuns lists the graded run folders of every eval folder and configura
 });
 
 test('a run folder names its configuration and sits three levels below its iteration', () => {
-  const runDir = 'D:/it/eval-x-opus/with_plugin/run-1';
+  const runDir = '/it/eval-x-opus/with_plugin/run-1';
 
   assert.deepEqual(
     [configOf(runDir), iterationOf(runDir)],
-    ['with_plugin', resolve('D:/it')],
+    ['with_plugin', resolve('/it')],
   );
 });
