@@ -20,7 +20,7 @@
     "@muirjs/proteus-node": "^0.0.2",
     "@muirjs/proteus-node-test": "^0.0.2",
     "@muirjs/siryn-node-test": "^0.0.2",
-    "@nx/devkit": "24.0.6",
+    "@nx/devkit": "24.1.1",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/typescript-checker": "10.1.1",
     "@types/node": "24.19.2",
@@ -38,11 +38,16 @@
     "fallow": "3.43.2",
     "ignore": "7.0.14",
     "jiti": "2.6.1",
-    "nx": "24.0.6",
+    "nx": "24.1.1",
     "prettier": "~3.6.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
     "vitest": "5.1.0",
     "yaml": "2.9.1"
+  },
+  "overrides": {
+    "deepmerge-ts": "^8.0.2",
+    "minimatch": "^11.0.12",
+    "qs": "^6.17.2"
   }
 }
