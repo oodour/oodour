@@ -49,11 +49,13 @@ The scripts live in `tools/evals/`; each says its usage in its header. Run them 
    }
    ```
 
-3. `node tools/evals/eval-run.ts setup <iteration dir>` writes each case's `eval_metadata.json` and `prompt.md` into
-   `eval-<case>-<model>/` and makes each run's working copy under `D:/tmp/slim-claude-p/oodour-evals/<iteration>/`.
-   `--work-root` moves that folder, but never under the home folder, which run-slim refuses. It runs a case's scaffold script with bash in
-   an empty working copy, keeps every working copy that exists, and refuses a scaffold that writes
-   `.claude/settings.json`, which would apply to the session.
+3. `node tools/evals/eval-run.ts setup <iteration dir> --work-root <dir>` writes each case's `eval_metadata.json` and
+   `prompt.md` into `eval-<case>-<model>/` and makes each run's working copy under `<dir>/<iteration>/`. The work root
+   is required and lies outside the home folder, which run-slim refuses; on this machine use
+   `D:/tmp/slim-claude-p/oodour-evals`, and pass the same `--work-root` to `run` and `rerun`. It runs a case's scaffold
+   script with bash in an empty working copy, keeps every working copy that exists, and refuses a scaffold that writes
+   `.claude/settings.json`, which would apply to the session. The real-repository cases' scaffolds fetch their pinned
+   commit from GitHub, so `setup` needs the network.
 
 Done when `setup` printed a `made` line for each new run and the working copies of scaffolded cases hold their files.
 
@@ -62,7 +64,7 @@ Done when `setup` printed a `made` line for each new run and the working copies 
 Ask Lars for the go-ahead, with the number of sessions and models, and wait for it. The shared-machine lock is
 `~/.claude/references/shared-machine/heavy-lock.ts`; run its `status` if a peer may be running timing-sensitive work.
 
-`node tools/evals/eval-run.ts run <iteration dir>` starts every run that has no result yet, 2 at a time unless
+`node tools/evals/eval-run.ts run <iteration dir> --work-root <dir>` starts every run that has no result yet, 2 at a time unless
 `--concurrency` says otherwise. Each run goes through `~/.claude/references/slim-claude-p/run-slim.ts`, or the file
 `--run-slim` names, with `--offline` and `--rules none`. `--case <glob>` limits it to some cases. On a shared machine add
 `--lock <heavy-lock.ts> --lock-owner <session>` to hold the heavy-run lock. It books the round in parts of 30 minutes
@@ -86,7 +88,7 @@ Each run prints `<run dir> exit <status>`. A status of `limit` is a session the 
 that ended in an error because auto mode could not check an action (Claude Code 2.1.337 and later; run-slim runs every
 session in auto mode). Neither is a failure of the plugin. For any other non-zero status, read the cause in the run's
 `outputs/result.json` from `status`, `stderr` and the last `result` line of `stdout`. `run` refuses a run that started
-and left no result. Start such runs and `unchecked` runs, and `limit` runs once the limit resets, over with `node tools/evals/eval-run.ts rerun <iteration dir> <run dir>...`. It moves each
+and left no result. Start such runs and `unchecked` runs, and `limit` runs once the limit resets, over with `node tools/evals/eval-run.ts rerun <iteration dir> <run dir>... --work-root <dir>`. It moves each
 run folder into `<iteration dir>/set-aside-<n>/` and its working copy into `<work root>/<iteration>/set-aside-<n>/`,
 makes a fresh working copy and runs it again.
 

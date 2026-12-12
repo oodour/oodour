@@ -1,8 +1,11 @@
-import { lstatSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, normalize } from 'node:path';
 import { namesNetworkPath } from './below.ts';
-import { from, pathsFrom, readingsOf, refuse } from './metadata-paths.ts';
+import {
+  from,
+  type GitRuns,
+  pathsFrom,
+  readingsOf,
+  refuse,
+} from './metadata-paths.ts';
 
 export type ConfigReader = (file: string) => string;
 
@@ -10,10 +13,9 @@ const mostIncludes = 10;
 
 // Which values Git reads as paths, and from where, depends on the key and the command; every value is checked as a
 // path from every folder Git could read it from.
-export interface ConfigCheck {
+export interface ConfigCheck extends GitRuns {
   readonly readConfig: ConfigReader;
   readonly local: (path: string) => string | undefined;
-  readonly places: readonly string[];
 }
 
 export function assertLocalConfig(
@@ -21,8 +23,12 @@ export function assertLocalConfig(
   check: ConfigCheck,
   depth = 0,
 ): void {
-  for (const local of readingsOf(file)) {
-    if (lstatSync(local, { throwIfNoEntry: false }) !== undefined) {
+  for (const local of readingsOf(
+    file,
+    `${file} leads to a network path`,
+    check.host,
+  )) {
+    if (check.host.lstat(local) !== undefined) {
       assertLocalConfigReading({ file, local, check, depth });
     }
   }
@@ -76,15 +82,16 @@ const nameOf = (path: string): string =>
 function assertLocalPath(reading: ConfigReading, named: ConfigPath): void {
   const { key, value, path } = named;
   const { local, check } = reading;
+  const { host } = check;
 
   if (namesNetworkPath(path)) {
     refuse(`${key} in ${local} names a network path (${value})`);
   }
 
   if (
-    (isFromHome(path) ? [homedir()] : check.places)
-      .flatMap((place) => from(place, nameOf(path)))
-      .flatMap((read) => [read, normalize(read)])
+    (isFromHome(path) ? [host.homedir()] : check.cwds)
+      .flatMap((place) => from(place, nameOf(path), host))
+      .flatMap((read) => [read, host.path.normalize(read)])
       .some((read) => check.local(read) === undefined)
   ) {
     refuse(`${key} in ${local} leads to a network path (${value})`);
@@ -99,12 +106,13 @@ function assertLocalPath(reading: ConfigReading, named: ConfigPath): void {
 // its drive from the folder Git runs in.
 function assertLocalIncluded(reading: ConfigReading, path: string): void {
   const { check } = reading;
+  const { host } = check;
   const folders = isFromHome(path)
-    ? [homedir()]
-    : [dirname(reading.file), dirname(reading.local)];
+    ? [host.homedir()]
+    : [host.path.dirname(reading.file), host.path.dirname(reading.local)];
 
   for (const included of new Set(
-    folders.flatMap((base) => pathsFrom(base, nameOf(path), check.places)),
+    folders.flatMap((base) => pathsFrom(base, nameOf(path), check)),
   )) {
     assertLocalConfig(included, check, reading.depth + 1);
   }

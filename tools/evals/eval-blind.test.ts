@@ -85,7 +85,7 @@ function addRun(
   if (graded) {
     writeFileSync(
       `${runDir}/outputs/result.json`,
-      JSON.stringify({ cwd: 'S:/work/more', ms: 1 }),
+      JSON.stringify({ cwd: '/work/more', ms: 1 }),
     );
     writeFileSync(`${runDir}/outputs/calls.jsonl`, '{}\n');
     writeFileSync(`${runDir}/outputs/final.md`, 'Done.\n');
@@ -118,7 +118,7 @@ function gradedIteration(metadata: unknown = demeterChainMetadata): string {
     mkdirSync(outputs, { recursive: true });
     writeFileSync(
       `${outputs}/result.json`,
-      JSON.stringify({ cwd: `S:/work/it-${String(index)}`, ms: 1 }),
+      JSON.stringify({ cwd: `/work/it-${String(index)}`, ms: 1 }),
     );
     writeFileSync(`${outputs}/calls.jsonl`, `{"input":"${plugin}/x.ts"}\n`);
     writeFileSync(`${outputs}/final.md`, `Done by ${config}.\n`);
@@ -154,7 +154,7 @@ test('blind gives the judge each run under a letter with its calls, report, meta
   const runJson = (letter: string): unknown =>
     JSON.parse(readFileSync(`${judgeFolder}/${letter}/run.json`, 'utf8'));
   const workingCopy = (runDir: unknown): string =>
-    `S:/work/it-${String(runDir).includes('without_plugin') ? '1' : '0'}`;
+    `/work/it-${String(runDir).includes('without_plugin') ? '1' : '0'}`;
 
   assert.deepEqual(
     [

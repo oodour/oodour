@@ -33,16 +33,16 @@ function temp(): string {
 }
 
 const iteration: Iteration = {
-  configs: { with_plugin: 'D:/repo/plugins/oodour', without_plugin: null },
+  configs: { with_plugin: '/repo/plugins/oodour', without_plugin: null },
   models: ['claude-opus-5-5'],
   runs: { 'claude-opus-5-5': 2 },
-  cases: ['D:/repo/evals/oodour/demeter-chain'],
+  cases: ['/repo/evals/oodour/demeter-chain'],
 };
 
 const evalCase: EvalCase & { readonly id: number } = {
   id: 1,
   name: 'demeter-chain',
-  folder: 'D:/repo/evals/oodour/demeter-chain',
+  folder: '/repo/evals/oodour/demeter-chain',
   prompt: 'Review this.',
   allowedTools: ['Read', 'Glob', 'Grep', 'Skill'],
   maxTurns: 6,
@@ -53,10 +53,10 @@ const evalCase: EvalCase & { readonly id: number } = {
 
 test('planRuns gives each case, configuration, model and run its run folder and a working copy whose name hides the configuration', () => {
   const plan = planRuns(
-    'D:/it/iteration-1',
+    '/it/iteration-1',
     iteration,
     ['demeter-chain'],
-    'D:/work',
+    '/work',
   );
 
   assert.deepEqual(
@@ -64,18 +64,18 @@ test('planRuns gives each case, configuration, model and run its run folder and 
       plan.map(({ config, run, plugin }) => [config, run, plugin]),
       plan[0]?.runDir,
       plan.every(({ workCopy }) =>
-        /^D:\/work\/iteration-1\/[0-9a-f]{10}$/.test(workCopy),
+        /^\/work\/iteration-1\/[0-9a-f]{10}$/.test(workCopy),
       ),
       new Set(plan.map(({ workCopy }) => workCopy)).size,
     ],
     [
       [
-        ['with_plugin', 1, 'D:/repo/plugins/oodour'],
-        ['with_plugin', 2, 'D:/repo/plugins/oodour'],
+        ['with_plugin', 1, '/repo/plugins/oodour'],
+        ['with_plugin', 2, '/repo/plugins/oodour'],
         ['without_plugin', 1, null],
         ['without_plugin', 2, null],
       ],
-      'D:/it/iteration-1/eval-demeter-chain-claude-opus-5-5/with_plugin/run-1',
+      '/it/iteration-1/eval-demeter-chain-claude-opus-5-5/with_plugin/run-1',
       true,
       4,
     ],
@@ -118,25 +118,25 @@ test('permissionRules turns Skill into a rule per skill, gives Bash no rule, pas
 
 test('slimArgs gives run-slim the working copy, prompt, output, plugin, model, timeout and rules, and no plugin for a null config', () => {
   const [withPlugin, , withoutPlugin] = planRuns(
-    'D:/it/iteration-1',
+    '/it/iteration-1',
     iteration,
     ['demeter-chain'],
-    'D:/work',
+    '/work',
   );
   const args = (run: PlannedRun | undefined): string[] =>
     run === undefined
       ? []
-      : slimArgs('D:/it/iteration-1', run, evalCase, ['oodour:oodour']);
+      : slimArgs('/it/iteration-1', run, evalCase, ['oodour:oodour']);
 
   assert.deepEqual(args(withPlugin), [
     '--cwd',
     withPlugin?.workCopy,
     '--prompt-file',
-    'D:/it/iteration-1/eval-demeter-chain-claude-opus-5-5/prompt.md',
+    '/it/iteration-1/eval-demeter-chain-claude-opus-5-5/prompt.md',
     '--out',
-    'D:/it/iteration-1/eval-demeter-chain-claude-opus-5-5/with_plugin/run-1/outputs/result.json',
+    '/it/iteration-1/eval-demeter-chain-claude-opus-5-5/with_plugin/run-1/outputs/result.json',
     '--plugin-dir',
-    'D:/repo/plugins/oodour',
+    '/repo/plugins/oodour',
     '--model',
     'claude-opus-5-5',
     '--timeout-min',
@@ -342,10 +342,10 @@ test('a slot starts runs up to the last millisecond of its start window, counted
 
 test('runAll starts no run once canStart says no, and gives back the runs it did not start', async () => {
   const plan = planRuns(
-    'D:/it/iteration-1',
+    '/it/iteration-1',
     iteration,
     ['demeter-chain'],
-    'D:/work',
+    '/work',
   );
   let started = 0;
 
@@ -368,10 +368,10 @@ test('runAll starts no run once canStart says no, and gives back the runs it did
 
 test('runAll runs at most the concurrency at once, reports a line per run and gives back those that did not exit 0', async () => {
   const plan = planRuns(
-    'D:/it/iteration-1',
+    '/it/iteration-1',
     iteration,
     ['demeter-chain'],
-    'D:/work',
+    '/work',
   );
   const statuses: readonly RunStatus[] = [0, 'limit', 1, 0];
   const lines: string[] = [];
@@ -436,14 +436,14 @@ test('runStatus reads a usage-limit stop from the output file whatever the exit 
 
 test('planRuns gives each run a working copy of its own even where the parts run together alike', () => {
   const plan = planRuns(
-    'D:/it/iteration-1',
+    '/it/iteration-1',
     {
       ...iteration,
       configs: { c: null, bc: null },
       runs: { 'claude-opus-5-5': 1 },
     },
     ['a', 'ab'],
-    'D:/work',
+    '/work',
   );
 
   assert.equal(new Set(plan.map(({ workCopy }) => workCopy)).size, 4);
@@ -508,23 +508,23 @@ function argsAfterOutput(
 ): string[] {
   return run === undefined
     ? []
-    : slimArgs('D:/it/iteration-1', run, { ...evalCase, allowedTools }, [
+    : slimArgs('/it/iteration-1', run, { ...evalCase, allowedTools }, [
         'p:a',
         'p:b',
       ]).slice(6);
 }
 
 const [planWithPlugin, , planWithoutPlugin] = planRuns(
-  'D:/it/iteration-1',
+  '/it/iteration-1',
   iteration,
   ['demeter-chain'],
-  'D:/work',
+  '/work',
 );
 const modelAndRules = [
   ...['--model', 'claude-opus-5-5', '--timeout-min', '15'],
   ...['--rules', 'none', '--offline'],
 ];
-const pluginDir = ['--plugin-dir', 'D:/repo/plugins/oodour'];
+const pluginDir = ['--plugin-dir', '/repo/plugins/oodour'];
 const severalAllowed = 'Skill(p:a) Skill(p:b) Agent WebFetch WebSearch';
 const listed = ['Skill', 'Agent', 'WebFetch', 'WebSearch', 'Bash'];
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, symlinkSync } from 'node:fs';
+import { existsSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { test } from 'node:test';
@@ -8,11 +8,14 @@ import {
   folderWith,
   networkShare,
   outsideAnyRepository,
+  plantGit,
   refusedByGit,
   repositoryWith,
   setForTest,
+  windowsHost,
 } from './fixtures.ts';
 import { runCommand } from './command.ts';
+import type { Host } from './host.ts';
 
 const cli = join(import.meta.dirname, 'oodour.ts');
 // The workspace links the core's package, whose built files a test run does not build first.
@@ -156,31 +159,18 @@ test('a relative folder, and no folder at all, are read from the working folder'
   );
 });
 
-test(
-  'a git program in the working folder is not the Git that runs',
-  { skip: process.platform !== 'win32' },
-  (context) => {
-    const root = repositoryWith(context, [{ 'a.ts': '' }]);
-    copyFileSync(
-      join(
-        process.env['SystemRoot'] ?? 'C:/Windows',
-        'System32',
-        'hostname.exe',
-      ),
-      join(root, 'git.exe'),
-    );
-    const env = { ...process.env };
-    Reflect.deleteProperty(env, 'NoDefaultCurrentDirectoryInExePath');
+test('a git program in the working folder is not the Git that runs', (context) => {
+  const root = repositoryWith(context, [{ 'a.ts': '' }]);
+  plantGit(root, context);
 
-    const run = spawnSync(
-      process.execPath,
-      [sourceCondition, cli, '--trusted-repository', 'hotspots'],
-      { cwd: root, encoding: 'utf8', env },
-    );
+  const run = spawnSync(
+    process.execPath,
+    [sourceCondition, cli, '--trusted-repository', 'hotspots'],
+    { cwd: root, encoding: 'utf8' },
+  );
 
-    assert.deepEqual([run.status, run.stderr], [0, '']);
-  },
-);
+  assert.deepEqual([run.status, run.stderr], [0, '']);
+});
 
 test('a limit of 1 lists one file, with nothing on stderr', (context) => {
   const root = repositoryWith(context, [
@@ -236,19 +226,25 @@ test('a folder that does not exist is named on stderr with exit 1', () => {
   });
 });
 
-test(
-  'a network or device path is refused before anything reads it, with exit 1',
-  { skip: process.platform !== 'win32' },
-  (context) => {
-    const device = `\\\\?\\${repositoryWith(context, [{ 'a.ts': '' }])}`;
+test('a network or device path is refused before anything reads it, with exit 1', () => {
+  const device = '\\\\?\\C:\\repo';
+  const unread = (path: string): never => {
+    throw new Error(`read ${path}`);
+  };
+  const host: Host = {
+    ...windowsHost(device.slice(4), {}),
+    lstat: unread,
+    readlink: unread,
+    readFile: unread,
+    readdir: unread,
+  };
 
-    assert.deepEqual(runCommand(['hotspots', device]), {
-      status: 1,
-      stdout: '',
-      stderr: `oodour: ${device} is a network or device path, or leads to one; audit a local folder\n`,
-    });
-  },
-);
+  assert.deepEqual(runCommand(['hotspots', device], host), {
+    status: 1,
+    stdout: '',
+    stderr: `oodour: ${device} is a network or device path, or leads to one; audit a local folder\n`,
+  });
+});
 
 test('a folder that leads to a network path through a link is refused before anything reads it', (context) => {
   const root = repositoryWith(context, []);

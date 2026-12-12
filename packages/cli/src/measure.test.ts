@@ -11,6 +11,7 @@ import {
   measureTrustedFiles,
   measureUntrustedFiles,
 } from './measure.ts';
+import { nodeHost } from './host.ts';
 
 const unitMetricNames = [
   'complexity',
@@ -28,7 +29,7 @@ function measuredLines(
   const root = folderWith(context, { 'a.ts': lines.join('\n') });
   outsideAnyRepository(context);
 
-  return measureUntrustedFiles(root).files[0];
+  return measureUntrustedFiles(root, nodeHost).files[0];
 }
 
 const functionAndClass = [
@@ -81,7 +82,7 @@ test('an overload signature, which only some metrics measure, and a nested funct
   });
   outsideAnyRepository(context);
 
-  const [measured] = measureUntrustedFiles(root).files;
+  const [measured] = measureUntrustedFiles(root, nodeHost).files;
 
   assert.deepEqual(
     measured?.functions.map((row) => [row['name'], row['line']]),
@@ -143,7 +144,7 @@ test('an overload signature and a nested function take their place in source ord
   });
   outsideAnyRepository(context);
 
-  const [measured] = measureUntrustedFiles(root).files;
+  const [measured] = measureUntrustedFiles(root, nodeHost).files;
 
   assert.deepEqual(
     measured?.functions.map((row) => [row['line'], Object.keys(row).length]),
@@ -163,7 +164,7 @@ test('test files are left out, and a file the parser cannot read is named with w
   });
   outsideAnyRepository(context);
 
-  const measured = measureUntrustedFiles(root);
+  const measured = measureUntrustedFiles(root, nodeHost);
 
   assert.deepEqual(
     measured.files.map(({ file }) => file),
@@ -215,7 +216,7 @@ function assertTypedAccount(typed: MeasuredFile): void {
 test('a trusted repository adds the types, and names a file no project holds as measured without them', (context) => {
   const root = repositoryWith(context, [typedProject]);
 
-  const measured = measureTrustedFiles(root);
+  const measured = measureTrustedFiles(root, nodeHost);
   const typed = measured.files.find(({ file }) => file === 'src/a.ts');
   assert.ok(typed);
 
@@ -277,7 +278,7 @@ test('a trusted repository lists a key of one type given a default in two files,
     },
   ]);
 
-  assert.deepEqual(measureTrustedFiles(root).acrossFiles, [
+  assert.deepEqual(measureTrustedFiles(root, nodeHost).acrossFiles, [
     {
       metric: 'repeated-default',
       type: 'Spec',
@@ -309,7 +310,7 @@ test('a key given a default twice in one file and once in another is listed with
   ]);
 
   assert.deepEqual(
-    measureTrustedFiles(root).acrossFiles.map(({ key, sites }) => [
+    measureTrustedFiles(root, nodeHost).acrossFiles.map(({ key, sites }) => [
       key,
       sites.map(({ file }) => file),
     ]),
@@ -325,7 +326,7 @@ test('a repository not trusted gets no types, so no type-hopping chain, and read
     },
   ]);
 
-  const measured = measureUntrustedFiles(root);
+  const measured = measureUntrustedFiles(root, nodeHost);
 
   assert.deepEqual(
     [

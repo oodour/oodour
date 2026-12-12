@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { localPath } from './below.ts';
+import { type Host, nodeHost } from './host.ts';
 import {
   type Measured,
   measureTrustedScope,
@@ -123,7 +123,11 @@ function hotspotsReport(
   }
 }
 
-function runWith(args: readonly string[], measure: Measure): CommandResult {
+function runWith(
+  args: readonly string[],
+  measure: Measure,
+  host: Host,
+): CommandResult {
   const command = parseCommand(args);
 
   if (typeof command === 'string') {
@@ -132,10 +136,10 @@ function runWith(args: readonly string[], measure: Measure): CommandResult {
 
   const { scope } = command;
   // Windows and Node.js apply a `..` by text, so the folder is checked and read by the same resolved text.
-  const folder = resolve(scope);
+  const folder = host.resolve(scope);
 
   // On Windows, opening \\host\share sends the user's credentials to that host, so the folder's links are read first.
-  if (localPath(folder) === undefined) {
+  if (localPath(folder, host) === undefined) {
     return failure(
       1,
       `oodour: ${scope} is a network or device path, or leads to one; audit a local folder\n`,
@@ -149,10 +153,17 @@ function runWith(args: readonly string[], measure: Measure): CommandResult {
   return hotspotsReport(command, folder, measure);
 }
 
-export function runCommand(args: readonly string[]): CommandResult {
+export function runCommand(
+  args: readonly string[],
+  host: Host = nodeHost,
+): CommandResult {
   if (args[0] === trustFlag) {
-    return runWith(args.slice(1), measureTrustedScope);
+    return runWith(
+      args.slice(1),
+      (folder, since) => measureTrustedScope(folder, since, host),
+      host,
+    );
   }
 
-  return runWith(args, (folder) => measureUntrustedScope(folder));
+  return runWith(args, (folder) => measureUntrustedScope(folder, host), host);
 }

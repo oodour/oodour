@@ -321,7 +321,7 @@ function run({
   const evalDir = `${iteration}/eval-real-audit-measured-opus`;
   const runDir = `${evalDir}/${config}/run-1`;
   mkdirSync(`${runDir}/outputs`, { recursive: true });
-  mkdirSync(`${projects}/D--work-abc`, { recursive: true });
+  mkdirSync(`${projects}/-work-abc`, { recursive: true });
   writeIteration(root, iteration, evalDir);
   writeResult(runDir, stdout);
 
@@ -363,12 +363,12 @@ function writeIteration(
   );
 }
 
-// The run-slim output file of a session s1 in D:\work\abc, with the given stdout or a finished one.
+// The run-slim output file of a session s1 in /work/abc, with the given stdout or a finished one.
 function writeResult(runDir: string, stdout: string | undefined): void {
   writeFileSync(
     `${runDir}/outputs/result.json`,
     JSON.stringify({
-      cwd: 'D:\\work\\abc',
+      cwd: '/work/abc',
       ms: 2000,
       stdout:
         stdout ??
@@ -387,7 +387,7 @@ function writeResult(runDir: string, stdout: string | undefined): void {
 // its result.
 function writeTranscript(projects: string, callResult: string): void {
   writeFileSync(
-    `${projects}/D--work-abc/s1.jsonl`,
+    `${projects}/-work-abc/s1.jsonl`,
     [
       JSON.stringify({
         type: 'assistant',
@@ -556,7 +556,7 @@ test('gradeRunDir writes each call to calls.jsonl, numbered from 1, with its res
   const second = { type: 'tool_use', id: 'u', name: 'Read', input: {} };
 
   appendFileSync(
-    `${projects}/D--work-abc/s1.jsonl`,
+    `${projects}/-work-abc/s1.jsonl`,
     `${JSON.stringify({ type: 'assistant', message: { content: [second] } })}\n`,
   );
   gradeRunDir(runDir, projects);
@@ -626,7 +626,7 @@ test('gradeRunDir refuses a run without its output file, a configuration iterati
 
 test('the command grades each run folder it names against the transcripts in ~/.claude/projects', () => {
   const { runDir, root } = run({ transcript: false });
-  mkdirSync(`${root}/.claude/projects/D--work-abc`, { recursive: true });
+  mkdirSync(`${root}/.claude/projects/-work-abc`, { recursive: true });
   writeTranscript(`${root}/.claude/projects`, 'ok');
 
   const graded = spawnSync(

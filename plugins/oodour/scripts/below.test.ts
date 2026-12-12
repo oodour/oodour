@@ -10,10 +10,11 @@ import {
   placeBelow,
 } from './below.ts';
 import { builtInMockForTest, folderWith, networkShare } from './fixtures.ts';
+import { nodeHost } from './host.ts';
 
 test('a path with no link on the way is direct, whether or not it exists', (context) => {
   const root = folderWith(context, { 'lib/a.ts': '' });
-  const place = placeBelow(root);
+  const place = placeBelow(root, nodeHost);
 
   assert.deepEqual(
     [
@@ -27,7 +28,7 @@ test('a path with no link on the way is direct, whether or not it exists', (cont
 
 test('a name that starts with two dots is below the root', (context) => {
   const root = folderWith(context, { '..lib/a.ts': '', '..b.ts': '' });
-  const place = placeBelow(root);
+  const place = placeBelow(root, nodeHost);
 
   assert.deepEqual(
     [place(join(root, '..lib', 'a.ts')), place(join(root, '..b.ts'))],
@@ -38,7 +39,10 @@ test('a name that starts with two dots is below the root', (context) => {
 test('a path outside the root has no place', (context) => {
   const root = folderWith(context, {});
 
-  assert.equal(placeBelow(join(root, 'inner'))(join(root, 'a.ts')), undefined);
+  assert.equal(
+    placeBelow(join(root, 'inner'), nodeHost)(join(root, 'a.ts')),
+    undefined,
+  );
 });
 
 test('a link whose target stays below the root is linked, a relative target read from the link', (context) => {
@@ -52,8 +56,8 @@ test('a link whose target stays below the root is linked, a relative target read
 
   assert.deepEqual(
     [
-      placeBelow(root)(join(root, 'absolute', 'a.ts')),
-      placeBelow(root)(join(root, 'relative', 'a.ts')),
+      placeBelow(root, nodeHost)(join(root, 'absolute', 'a.ts')),
+      placeBelow(root, nodeHost)(join(root, 'relative', 'a.ts')),
     ],
     ['linked', 'linked'],
   );
@@ -64,7 +68,7 @@ test('a link that leads outside the root has no place', (context) => {
   const root = folderWith(context, {});
   symlinkSync(join(outside, 'a.ts'), join(root, 'a.ts'), 'file');
 
-  assert.equal(placeBelow(root)(join(root, 'a.ts')), undefined);
+  assert.equal(placeBelow(root, nodeHost)(join(root, 'a.ts')), undefined);
 });
 
 test('a path that steps back through a link leading outside has no place', (context) => {
@@ -72,7 +76,7 @@ test('a path that steps back through a link leading outside has no place', (cont
   const root = folderWith(context, { 'a.ts': '' });
   symlinkSync(join(outside, 'x'), join(root, 'out'), 'junction');
 
-  assert.equal(placeBelow(root)('out/../a.ts'), undefined);
+  assert.equal(placeBelow(root, nodeHost)('out/../a.ts'), undefined);
 });
 
 // Windows stores a link's target with its `..` already applied, so only other systems can make this link.
@@ -87,7 +91,10 @@ test(
     symlinkSync('sub/deep/..', join(root, 'back'), 'dir');
 
     // Stryker disable next-line MuirProteusNodeTestAssertCall: the test runs off Windows only, and CI mutates the tests on Windows
-    assert.equal(placeBelow(root)(join(root, 'back', 'a.ts')), undefined);
+    assert.equal(
+      placeBelow(root, nodeHost)(join(root, 'back', 'a.ts')),
+      undefined,
+    );
   },
 );
 
@@ -97,7 +104,10 @@ test('the local path of a path through links is where the links lead', (context)
   symlinkSync(join(elsewhere, 'x'), join(root, 'link'), 'junction');
 
   assert.deepEqual(
-    [localPath(join(root, 'link', 'a.ts')), localPath(join(root, 'plain'))],
+    [
+      localPath(join(root, 'link', 'a.ts'), nodeHost),
+      localPath(join(root, 'plain'), nodeHost),
+    ],
     [join(elsewhere, 'x', 'a.ts'), join(root, 'plain')],
   );
 });
@@ -108,9 +118,9 @@ test('a path that is or leads to a network path has no local path', (context) =>
 
   assert.deepEqual(
     [
-      localPath(join(root, 'share', 'a.ts')),
-      localPath(`${networkShare}${sep}a.ts`),
-      localPath('//oodour-test.invalid/share'),
+      localPath(join(root, 'share', 'a.ts'), nodeHost),
+      localPath(`${networkShare}${sep}a.ts`, nodeHost),
+      localPath('//oodour-test.invalid/share', nodeHost),
     ],
     [undefined, undefined, undefined],
   );
@@ -119,7 +129,7 @@ test('a path that is or leads to a network path has no local path', (context) =>
 test('a step back after a missing folder can still lead to a network path', (context) => {
   const root = folderWith(context, {});
   symlinkSync(networkShare, join(root, 'share'), 'dir');
-  const local = cachedLocalPath();
+  const local = cachedLocalPath(nodeHost);
 
   assert.deepEqual(
     [
@@ -135,9 +145,9 @@ test('the parent of the root, or a path through it, is not below the root', (con
 
   assert.deepEqual(
     [
-      pathBelow(root, '..'),
-      pathBelow(root, join('..', 'a.ts')),
-      pathBelow(root, 'a.ts'),
+      pathBelow(root, '..', nodeHost),
+      pathBelow(root, join('..', 'a.ts'), nodeHost),
+      pathBelow(root, 'a.ts', nodeHost),
     ],
     [undefined, undefined, 'a.ts'],
   );
@@ -145,7 +155,7 @@ test('the parent of the root, or a path through it, is not below the root', (con
 
 test('a relative path that steps back past the root has no place, even after a dot or an empty segment', (context) => {
   const root = folderWith(context, { 'lib/a.ts': '' });
-  const place = placeBelow(root);
+  const place = placeBelow(root, nodeHost);
 
   assert.deepEqual(
     [
@@ -162,7 +172,7 @@ test('an absolute path that steps back out of the root, or back through a link l
   const outside = folderWith(context, { 'x/a.ts': '' });
   const root = folderWith(context, { 'a.ts': '' });
   symlinkSync(join(outside, 'x'), join(root, 'out'), 'junction');
-  const place = placeBelow(root);
+  const place = placeBelow(root, nodeHost);
 
   assert.deepEqual(
     [
@@ -180,7 +190,10 @@ test('a link whose relative target leads outside has no place', (context) => {
   const root = folderWith(context, { 'a.ts': '' });
   symlinkSync(join('..', basename(outside), 'x'), join(root, 'out'), 'dir');
 
-  assert.equal(placeBelow(root)(join(root, 'out', 'a.ts')), undefined);
+  assert.equal(
+    placeBelow(root, nodeHost)(join(root, 'out', 'a.ts')),
+    undefined,
+  );
 });
 
 test('a path through forty links has a place and one through forty-one has none', (context) => {
@@ -196,7 +209,7 @@ test('a path through forty links has a place and one through forty-one has none'
   };
   chainOf('forty', 40);
   chainOf('more', 41);
-  const place = placeBelow(root);
+  const place = placeBelow(root, nodeHost);
 
   assert.deepEqual(
     [place(join(root, 'forty0', 'a.ts')), place(join(root, 'more0', 'a.ts'))],
@@ -209,7 +222,7 @@ test('a child of the filesystem root takes no second separator', (context) => {
   const filesystemRoot = parse(root).root;
 
   assert.deepEqual(
-    [childPath(filesystemRoot, 'a.ts'), childPath(root, 'a.ts')],
+    [childPath(filesystemRoot, 'a.ts', sep), childPath(root, 'a.ts', sep)],
     [`${filesystemRoot}a.ts`, `${root}${sep}a.ts`],
   );
 });
@@ -217,13 +230,16 @@ test('a child of the filesystem root takes no second separator', (context) => {
 test('two separators inside a path do not make it a network path', (context) => {
   const root = folderWith(context, {});
 
-  assert.equal(localPath(`${root}${sep}${sep}a.ts`), join(root, 'a.ts'));
+  assert.equal(
+    localPath(`${root}${sep}${sep}a.ts`, nodeHost),
+    join(root, 'a.ts'),
+  );
 });
 
 test('a path the system refuses to read for another reason than an unreachable entry throws', (context) => {
   const root = folderWith(context, {});
 
-  assert.throws(() => localPath(join(root, 'a\0b.ts')), {
+  assert.throws(() => localPath(join(root, 'a\0b.ts'), nodeHost), {
     code: 'ERR_INVALID_ARG_VALUE',
   });
 });
@@ -232,7 +248,7 @@ test('nothing below a missing entry is read, not even a name the system refuses 
   const root = folderWith(context, {});
   const below = join(root, 'missing', 'a\0b.ts');
 
-  assert.equal(localPath(below), below);
+  assert.equal(localPath(below, nodeHost), below);
 });
 
 // The system's refusals are replaced for the test: no one account and system gives all three for an entry on disk.
@@ -264,19 +280,22 @@ test('nothing below an entry the system cannot reach is read, so a link there is
   );
   const through = codes.map((code) => join(root, code, 'link', 'a.ts'));
 
-  assert.deepEqual(through.map(localPath), through);
+  assert.deepEqual(
+    through.map((path) => localPath(path, nodeHost)),
+    through,
+  );
 });
 
 test('the cached local path reads each entry once, so a link made afterwards goes unseen', (context) => {
   const elsewhere = folderWith(context, { 'a.ts': '' });
   const root = folderWith(context, {});
-  const local = cachedLocalPath();
+  const local = cachedLocalPath(nodeHost);
   const throughLater = join(root, 'later', 'a.ts');
   const before = local(throughLater);
   symlinkSync(elsewhere, join(root, 'later'), 'junction');
 
   assert.deepEqual(
-    [before, local(throughLater), localPath(throughLater)],
+    [before, local(throughLater), localPath(throughLater, nodeHost)],
     [throughLater, throughLater, join(elsewhere, 'a.ts')],
   );
 });
@@ -286,5 +305,5 @@ test('links that lead to each other have no place', (context) => {
   symlinkSync(join(root, 'b'), join(root, 'a'), 'dir');
   symlinkSync(join(root, 'a'), join(root, 'b'), 'dir');
 
-  assert.equal(placeBelow(root)(join(root, 'a', 'c.ts')), undefined);
+  assert.equal(placeBelow(root, nodeHost)(join(root, 'a', 'c.ts')), undefined);
 });

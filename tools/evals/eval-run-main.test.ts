@@ -567,15 +567,12 @@ test('main setup without --case sets up every case of the iteration, numbering t
   assert.deepEqual([logs.length, evalId('demo'), evalId('other')], [4, 1, 2]);
 });
 
-test('main run without --work-root looks for the working copies under D:/tmp/slim-claude-p/oodour-evals', async () => {
+test('main run without --work-root refuses, naming the option', async () => {
   const { iteration } = round();
 
   await assert.rejects(
     main(['run', iteration, '--case', 'demo'], recorded().deps),
-    {
-      message:
-        /^these runs have no working copy; run setup first: \S+ \(\S*D:\/tmp\/slim-claude-p\/oodour-evals\/iteration-1\/[0-9a-f]{10}\)/,
-    },
+    { message: /^--work-root is required: a folder outside the home folder/ },
   );
 });
 

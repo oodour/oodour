@@ -39,6 +39,7 @@ import {
 } from '@typescript-eslint/typescript-estree';
 import { type Ignored, type Sources, sources } from './files.ts';
 import { gitIn } from './git.ts';
+import type { Host } from './host.ts';
 
 type Row = Record<string, unknown>;
 
@@ -168,18 +169,24 @@ const typedFileMetrics = [
 ];
 
 /** Every metric of the core on the production files of a scope, with the program's types where the parser has them. */
-export function measureTrustedFiles(scope: string): MeasuredScope {
+export function measureTrustedFiles(scope: string, host: Host): MeasuredScope {
   return {
     trusted: true,
-    ...measureSources(sources(scope, gitIn(scope)), typedWherePossible),
+    ...measureSources(
+      sources(scope, gitIn(scope, host), host),
+      typedWherePossible,
+    ),
   };
 }
 
 /** Every metric of the core that needs no types on the production files of a scope. */
-export function measureUntrustedFiles(scope: string): MeasuredScope {
+export function measureUntrustedFiles(
+  scope: string,
+  host: Host,
+): MeasuredScope {
   return {
     trusted: false,
-    ...measureSources(sources(scope, undefined), parsedWithoutTypes),
+    ...measureSources(sources(scope, undefined, host), parsedWithoutTypes),
   };
 }
 
