@@ -160,9 +160,10 @@ complex).
   the session measured it, from the hot-spot table or a count it ran or read off a file inside the scope, and say what
   was counted: the file's lines, a class from its first to its last line, importers inside the scope. Leave out a
   figure you did not measure; do not estimate it. Search nothing outside the scope to count callers or importers: say
-  they were not counted.
-- Say which files you opened: the hot spots and the callers and tests you read. A count across the scope comes from a
-  search of the scope or from the table, not from reading every file; say which, and claim no read you did not make.
+  they were not counted. A search's count is a count of matching lines: report it as lines, or count the uses on each
+  line before you call it uses.
+- Name the files you read only from calls that printed them in this session, by name and not as a number. The table's
+  file count and a search's hits count files; they are no read of them.
 - Say where churn stands in for likely change.
 - Say what is healthy and should be left alone, and why.
 - Recommend an order of work. Code is opened up for a specific change only once that change has been requested. Without
