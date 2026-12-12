@@ -4,11 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Tests only the branch it starts on, with no input naming another commit: checking out other code would run it with
+  # write access to that branch's npm cache, main's included.
   workflow_dispatch:
-    inputs:
-      ref:
-        description: The commit, branch or tag to test. Empty tests the branch the run starts from.
-        type: string
 
 permissions:
   contents: read
@@ -18,7 +16,7 @@ env:
   NX_NO_CLOUD: 'true'
 
 # A newer push to a branch or pull request replaces its run, as the runs are costly. A run started by hand is never
-# replaced, so it gives a result for the one commit it names.
+# replaced, so it finishes on the commit its branch held when it started.
 concurrency:
   group: mutation-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
@@ -142,7 +140,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           path: oodour
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -182,7 +179,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           path: oodour
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

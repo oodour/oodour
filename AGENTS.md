@@ -247,7 +247,8 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   mutates the test files themselves (`stryker.tests.config.ts`), so an assertion that cannot fail shows as a survivor.
   Every configuration runs the `@muirjs/*` Stryker packages (Lars, 2026-12-11: "replace them with the now released
   `@muirjs/*` packages from the `muirjs/muir` repo"). A newer push replaces a running mutation run; to keep
-  the result for one commit, start the workflow by hand with that commit as its `ref`, which no later run cancels.
+  the result for one commit, push a branch that points at it and start the workflow by hand on that branch
+  (`gh workflow run mutation.yml --ref <branch>`), which no later run cancels; delete the branch afterwards.
 - The mutation jobs are sized for the shortest time from push to result, with no fixed limit per job. The account runs
   at most 20 jobs at once and CI holds 3 of them for its first four minutes or so, so the matrix holds jobs of about
   equal length, about 17 of them; the 18 jobs of 18beb80 took 14 minutes from first to last. The same ESLint rule job
@@ -292,6 +293,18 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
 - Never set `NX_DAEMON=false` or pass `--skip-nx-cache` (Lars, 2026-11-15: "this Nx workspace may never use
   `NX_DAEMON=false` or `--skip-nx-cache` which is always a smell indicating a misconfigured workspace or
   environment"). Fix the configuration instead.
+- npm `overrides` hold dependencies on versions that fix a security advisory where a dependent's range admits no fixed
+  release. Drop one once `npm explain <package>` prints no `overridden` line, that is, once every dependent's own range
+  admits the fixed version. The root `package.json` and `plugins/oodour/package.json` each need their own, as the
+  plugin is no npm workspace and keeps its own lockfile. Neither carries over to the published packages' users.
+  - `minimatch` `^11.0.12` (both): the 10.x line has no fix for GHSA-g3hv-75wg-m249 or GHSA-c859-jr93-m5j4, yet
+    Stryker and editorconfig (under eslint-doc-generator) ask for `~10.2.4`, ESLint 10.13, typescript-estree 8.72 and
+    eslint-plugin-sonarjs for `^10`; Nx and `@nx/devkit` 24.1.1 pin 11.0.8 (GHSA-3924-r96c-gp9w). The override is a
+    major above what most of them ask for: minimatch 11 removed `makeRe`, which Nx before 24.1 calls, so Nx stays at
+    24.1 or later while it holds.
+  - `qs` `^6.17.2` (root): typed-rest-client 2.3.1, under Stryker, pins 6.15.1 (GHSA-q8mj-m7cp-5q26,
+    GHSA-6pq8-jhm2-2vcw).
+  - `deepmerge-ts` `^8.0.2` (root): eslint-plugin-functional asks for `^7` (GHSA-ggr8-5vv4-36mx).
 - Avoid adding environment variables of the repository's own. When one is needed, prefix a public one (a plugin user
   may set it) with `OODOUR_` and an internal one (tests, tooling) with `_OODOUR_INTERNAL_` (Lars, 2026-11-24, before
   the rename: "Keep in mind that env variables for internal use should be prexifed with `_LZ_OOP_INTERNAL_`" and
