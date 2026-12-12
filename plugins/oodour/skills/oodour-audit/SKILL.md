@@ -141,8 +141,8 @@ JavaScript or TypeScript form.
 Before you report a choice as a smell, look for why it was made: an ADR, a comment, or the commit that introduced it
 (`git log -S <name>`, `git blame`). A finding that goes against a recorded choice says so and names the record. No
 change is in hand in an audit, so where judging-design.md asks which change is likely, answer from churn and the commit
-history, not from a guess at features. When no commits were counted, say the likely change is unknown, and call no
-file stable or seldom changed.
+history, not from a guess at features. When no commits were counted, say the likely change is unknown (step 2,
+complex).
 
 ## 4. Report
 
@@ -157,10 +157,12 @@ file stable or seldom changed.
 - The reader has the code, not this plugin: state each cure, step and reason in the report itself, and name no file of
   the plugin (no reference, skill or script name).
 - Put a figure (a line count, a line range, a complexity, a count of dependents or of places) in the report only when
-  the session measured it, from the hot-spot table or a count it ran inside the scope, and say what was counted: the
-  file's lines, a class from its first to its last line, importers inside the scope. Leave out a figure you did not
-  measure; do not estimate it. Search nothing outside the scope to count callers or importers: say they were not
-  counted.
+  the session measured it, from the hot-spot table or a count it ran or read off a file inside the scope, and say what
+  was counted: the file's lines, a class from its first to its last line, importers inside the scope. Leave out a
+  figure you did not measure; do not estimate it. Search nothing outside the scope to count callers or importers: say
+  they were not counted.
+- Say which files you opened: the hot spots and the callers and tests you read. A count across the scope comes from a
+  search of the scope or from the table, not from reading every file; say which, and claim no read you did not make.
 - Say where churn stands in for likely change.
 - Say what is healthy and should be left alone, and why.
 - Recommend an order of work. Code is opened up for a specific change only once that change has been requested. Without
