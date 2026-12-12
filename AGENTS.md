@@ -247,7 +247,8 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   mutates the test files themselves (`stryker.tests.config.ts`), so an assertion that cannot fail shows as a survivor.
   Every configuration runs the `@muirjs/*` Stryker packages (Lars, 2026-12-11: "replace them with the now released
   `@muirjs/*` packages from the `muirjs/muir` repo"). A newer push replaces a running mutation run; to keep
-  the result for one commit, start the workflow by hand with that commit as its `ref`, which no later run cancels.
+  the result for one commit, push a branch that points at it and start the workflow by hand on that branch
+  (`gh workflow run mutation.yml --ref <branch>`), which no later run cancels; delete the branch afterwards.
 - The mutation jobs are sized for the shortest time from push to result, with no fixed limit per job. The account runs
   at most 20 jobs at once and CI holds 3 of them for its first four minutes or so, so the matrix holds jobs of about
   equal length, about 17 of them; the 18 jobs of 18beb80 took 14 minutes from first to last. The same ESLint rule job
