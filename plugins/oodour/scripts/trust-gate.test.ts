@@ -102,7 +102,7 @@ test('in auto mode a Bash path whose backslashes Bash would remove or change ask
   const commands = [
     `node ${backslashed} hotspots -- D:/repo`,
     `node C:\\plugins/oodour/1.0.0/scripts/oodour.ts hotspots -- D:/repo`,
-    `node "${backslashed.replace('\\', '\\\\')}" hotspots -- D:/repo`,
+    `node "C:\\\\plugins\\oodour\\1.0.0\\scripts\\oodour.ts" hotspots -- D:/repo`,
   ];
 
   assert.deepEqual(
