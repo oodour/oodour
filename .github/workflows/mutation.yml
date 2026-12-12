@@ -27,7 +27,8 @@ jobs:
   # where the configurations' own formula would take three.
   #
   # The jobs are sized for the shortest run from push to result. The account runs at most 20 jobs at once and a push
-  # starts CI's three beside these, so 17 start at once and the rest once CI's jobs end, after about four minutes;
+  # starts CI's four jobs beside these 19 and the tests job below, so four of the 24 wait until others end (on cf18b4d,
+  # one mutation job for about four minutes and three of CI's);
   # GitHub, not the list's order, picks which job waits. The matrix therefore holds jobs of about equal length, a little
   # under the longest's, so a job that waits still ends near the others; each job also spends one to two minutes
   # installing before Stryker starts. A configuration too long for one such job is shared out between file sets, and one
@@ -168,7 +169,8 @@ jobs:
           if-no-files-found: error
 
   # Mutates the tests themselves (stryker.tests.config.ts): every assertion must be able to fail. Windows, where the
-  # scripts' and the CLI's Windows-only tests run. The CLI's tests alone took about 2 minutes locally.
+  # scripts' and the CLI's Windows-only tests run. About 7 minutes. Its steps repeat the matrix job's, as
+  # mutation-shards.test.ts reads every matrix entry as a run of its project's mutate target.
   stryker-tests:
     name: tests
     runs-on: windows-latest

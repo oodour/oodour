@@ -250,10 +250,11 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   the result for one commit, push a branch that points at it and start the workflow by hand on that branch
   (`gh workflow run mutation.yml --ref <branch>`), which no later run cancels; delete the branch afterwards.
 - The mutation jobs are sized for the shortest time from push to result, with no fixed limit per job. The account runs
-  at most 20 jobs at once and CI holds 3 of them for its first four minutes or so, so the matrix holds jobs of about
-  equal length, about 17 of them; the 18 jobs of 18beb80 took 14 minutes from first to last. The same ESLint rule job
+  at most 20 jobs at once and a push also starts CI's 4, so a few jobs wait for a free one and the matrix holds jobs of
+  about equal length; the 20 mutation jobs of cf18b4d took 15 minutes from first to last. The same ESLint rule job
   took 13 to over 20 minutes on different runners, so the jobs' 30-minute timeout only guards against a hung run, and
-  the costliest rules have jobs of their own, 19 jobs in all. Lars, 2026-12-01: "When
+  the costliest rules have jobs of their own: 19 matrix jobs and the job that mutates the tests, 20 in all. Lars,
+  2026-12-01: "When
   you're done, you may resize mutation testing CI jobs to optimize for overall wall-clock CI time, taking into account
   how many standard runners run in parallel on a public repo." and "Resizing the mutation testing CI jobs to optimize
   for wall-clock CI time possibly means extending the 15 minutes CI job limit". This replaces his limit of 2026-11-28,
