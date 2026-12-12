@@ -2,8 +2,8 @@
 // run as its own slim `claude -p` session, where a skill's own `allowed-tools` grant its command. Repository-only;
 // nothing here ships with the plugin.
 //
-//   node tools/evals/eval-run.ts setup <iteration dir> [--case <glob>] [--work-root <dir>]
-//   node tools/evals/eval-run.ts run <iteration dir> [--case <glob>] [--concurrency 2] [--work-root <dir>]
+//   node tools/evals/eval-run.ts setup <iteration dir> --work-root <dir> [--case <glob>]
+//   node tools/evals/eval-run.ts run <iteration dir> --work-root <dir> [--case <glob>] [--concurrency 2]
 //     [--run-slim <run-slim.ts>] [--lock <heavy-lock.ts> --lock-owner <name>]
 //   node tools/evals/eval-run.ts rerun <iteration dir> <run dir>... [the options of run]
 //
@@ -455,7 +455,7 @@ function heavyLock(lock: Lock, deps: RunDeps): SlotHolder {
 }
 
 const usage =
-  'usage: eval-run.ts setup|run <iteration dir> | rerun <iteration dir> <run dir>... [--case <glob>] [--concurrency n] [--work-root <dir>] [--run-slim <file>] [--lock <heavy-lock.ts> --lock-owner <name>]';
+  'usage: eval-run.ts setup|run <iteration dir> | rerun <iteration dir> <run dir>... --work-root <dir> [--case <glob>] [--concurrency n] [--run-slim <file>] [--lock <heavy-lock.ts> --lock-owner <name>]';
 
 const commands = ['setup', 'run', 'rerun'] as const;
 
@@ -490,10 +490,7 @@ function parsed(args: readonly string[]) {
     options: {
       case: { type: 'string', default: '*' },
       concurrency: { type: 'string', default: '2' },
-      'work-root': {
-        type: 'string',
-        default: 'D:/tmp/slim-claude-p/oodour-evals',
-      },
+      'work-root': { type: 'string' },
       'run-slim': { type: 'string', default: defaultRunSlim },
       lock: { type: 'string' },
       'lock-owner': { type: 'string' },
@@ -545,6 +542,17 @@ function lockOf(
   return script === undefined || owner === undefined ? null : { script, owner };
 }
 
+// No default: the OS temporary folder lies under the home folder on Windows, where run-slim refuses to run.
+function workRootOf(dir: string | undefined): string {
+  if (dir === undefined) {
+    throw new Error(
+      '--work-root is required: a folder outside the home folder for the working copies of the runs',
+    );
+  }
+
+  return absolute(dir);
+}
+
 function optionsOf(args: readonly string[]): Options {
   const { values, positionals } = parsed(args);
 
@@ -552,9 +560,9 @@ function optionsOf(args: readonly string[]): Options {
     ...invocationOf(positionals),
     caseGlob: values.case,
     concurrency: concurrencyOf(values.concurrency),
-    workRoot: absolute(values['work-root']),
     runSlim: values['run-slim'],
     lock: lockOf(values.lock, values['lock-owner']),
+    workRoot: workRootOf(values['work-root']),
   };
 }
 

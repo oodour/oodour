@@ -276,8 +276,8 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   plugin root and the cases stay out of the distributed plugin. It passes `--allow-tools Write Edit`, because the eval
   withholds those tools unless the run grants them; a case still gets only the tools its `allowed_tools` lists, and
   audit-own-change is the one that lists them. `nx run oodour:eval-real` does the same for the
-  real-repository cases in `evals/oodour-real/`, whose scaffold scripts unpack a pinned commit of a local clone, and
-  passes `--scaffold` so those scripts run. No case can run the plugin's command on Windows: `claude plugin eval`
+  real-repository cases in `evals/oodour-real/`, whose scaffold scripts fetch a pinned commit from GitHub and unpack
+  some of its paths, so they need the network, and passes `--scaffold` so those scripts run. No case can run the plugin's command on Windows: `claude plugin eval`
   refuses a run that grants Bash or PowerShell where it has no sandbox for them (Claude Code 2.1.327), so a slim
   `claude -p` run checks the command instead. Until the packages are published, `nx run oodour:cli-copy` writes
   `dist/eval/oodour-cli/`, a copy whose `scripts/` holds only the trust gate and a thin `oodour.ts` that calls
