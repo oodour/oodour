@@ -123,7 +123,8 @@ Then weigh the table:
   - complex, seldom changed: usually leave it. Ugly code that nothing depends on, that depends on nothing, and that
     hides behind one message costs nothing until it has to change;
   - complex: shown in place of complex, seldom changed when no commits were counted. How often it changes is unknown,
-    so judge it by its dependents and its code, and say in the report that history was not read;
+    so judge it by its dependents and its code, and say in the report that history was not read. Call no file stable,
+    settled, seldom or rarely changed: its rate of change is unknown;
   - simple: skip.
 
 ## 3. Judge the hot spots
@@ -140,7 +141,8 @@ JavaScript or TypeScript form.
 Before you report a choice as a smell, look for why it was made: an ADR, a comment, or the commit that introduced it
 (`git log -S <name>`, `git blame`). A finding that goes against a recorded choice says so and names the record. No
 change is in hand in an audit, so where judging-design.md asks which change is likely, answer from churn and the commit
-history, not from a guess at features.
+history, not from a guess at features. When no commits were counted, say the likely change is unknown, and call no
+file stable or seldom changed.
 
 ## 4. Report
 
@@ -154,6 +156,11 @@ history, not from a guess at features.
   `${CLAUDE_PLUGIN_ROOT}/references/changing-in-steps.md` gives.
 - The reader has the code, not this plugin: state each cure, step and reason in the report itself, and name no file of
   the plugin (no reference, skill or script name).
+- Put a figure (a line count, a line range, a complexity, a count of dependents or of places) in the report only when
+  the session measured it, from the hot-spot table or a count it ran inside the scope, and say what was counted: the
+  file's lines, a class from its first to its last line, importers inside the scope. Leave out a figure you did not
+  measure; do not estimate it. Search nothing outside the scope to count callers or importers: say they were not
+  counted.
 - Say where churn stands in for likely change.
 - Say what is healthy and should be left alone, and why.
 - Recommend an order of work. Code is opened up for a specific change only once that change has been requested. Without
