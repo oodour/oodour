@@ -43,7 +43,7 @@ test('refuses a name that reaches outside the coverage folder or is not one fold
     ['core/nested', 'core/nested'],
     ['../sibling', '../sibling'],
     ['an absolute path', parent],
-  ])('refuses %s', { parent: context }, (_label, name: string) => {
+  ])('refuses %s', { parent: context }, (_label, name) => {
     assert.throws(() => {
       cleanCoverage(root, name);
     }, /names no project folder/);

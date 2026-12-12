@@ -444,7 +444,7 @@ muirTestEach(['metz-cited-articles', 'beck-writing'])(
 muirTestEach([
   ['a header that names no title column', '| Name | Venue |\n| --- | --- |\n'],
   ['no header', ''],
-])('titles come from the first column under %s', (_header, header: string) => {
+])('titles come from the first column under %s', (_header, header) => {
   const dir = talksWithIndex(
     `${header}| Patient Gardens Grow Slowly | Big Conf Hall |\n`,
     gardens,

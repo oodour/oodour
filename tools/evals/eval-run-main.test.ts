@@ -196,7 +196,7 @@ muirTestEach(['0', '1.5', 'two'])(
 muirTestEach([
   ['a lock without its owner', lockOptions.slice(0, 2)],
   ['an owner without its lock', lockOptions.slice(2)],
-])('main refuses %s', async (_what, lock: string[]) => {
+])('main refuses %s', async (_what, lock) => {
   const { iteration } = round();
 
   await assert.rejects(main(['run', iteration, ...lock], recorded().deps), {
