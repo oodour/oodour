@@ -1,4 +1,5 @@
 import ignore, { type Ignore } from 'ignore';
+import type { Host } from './host.ts';
 
 // One ignore file: the folder its rules apply to, as a path from the repository's top that ends in `/`, or '' for the
 // top itself.
@@ -7,23 +8,21 @@ export interface IgnoreFile {
   readonly rules: Ignore;
 }
 
-// Git sets core.ignoreCase on the file systems of Windows and macOS when it creates a repository.
-export const ignoresCase = (platform: NodeJS.Platform): boolean =>
-  platform === 'win32' || platform === 'darwin';
-
-const hostIgnoresCase = ignoresCase(process.platform);
-
-export const isNamed = (name: string, gitName: string): boolean =>
-  (hostIgnoresCase ? name.toLowerCase() : name) === gitName;
+// Whether Git takes `name` for `gitName` on a system with these case rules.
+export const isNamed = (
+  name: string,
+  gitName: string,
+  host: Pick<Host, 'ignoresCase'>,
+): boolean => (host.ignoresCase ? name.toLowerCase() : name) === gitName;
 
 export function ignoreFileIn(
   folder: string,
   text: string,
-  ignorecase = hostIgnoresCase,
+  host: Pick<Host, 'ignoresCase'>,
 ): IgnoreFile {
   return {
     base: folder === '' ? '' : `${folder}/`,
-    rules: ignore({ ignorecase }).add(text),
+    rules: ignore({ ignorecase: host.ignoresCase }).add(text),
   };
 }
 

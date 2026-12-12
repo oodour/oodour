@@ -1,6 +1,7 @@
-// CI runs this configuration on Windows only. Nine of the scripts' tests run on Windows only (drive and network paths)
-// and two off Windows only (links and FIFOs), and some disable reasons hold only on Windows (a platform constant is true
-// where the mutants run), so the scripts reach their score there. A run on Linux or macOS shows survivors.
+// CI runs this configuration on Windows only. Three of the scripts' tests run on Windows only (folder names that ignore
+// case, and an include name Git for Windows decodes) and two off Windows only (links and FIFOs), and some disable
+// reasons hold only on Windows (a platform constant is true where the mutants run), so the scripts reach their score
+// there. A run on Linux or macOS shows survivors.
 import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
 import {
   installProductionMutators,

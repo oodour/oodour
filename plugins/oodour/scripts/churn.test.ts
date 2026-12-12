@@ -25,11 +25,12 @@ import {
   writeFiles,
 } from './fixtures.ts';
 import { type Git, gitIn } from './git.ts';
+import { nodeHost } from './host.ts';
 
 const hash = (digit: string): string => digit.repeat(40);
 
 function gitOf(folder: string): Git {
-  const repository = gitIn(folder);
+  const repository = gitIn(folder, nodeHost);
   assert.ok(repository);
 
   return repository.git;

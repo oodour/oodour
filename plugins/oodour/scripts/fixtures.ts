@@ -10,13 +10,15 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, win32 } from 'node:path';
 import type { TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { type Host, type Kind, type Listed, nodeHost } from './host.ts';
 
 type Files = Readonly<Record<string, string>>;
 
@@ -252,6 +254,155 @@ export function builtInMockForTest<
 
   return mocked;
 }
+
+// A program named git that is not Git, where the system looks for a program before PATH: in the working folder, which
+// Windows searches first, and elsewhere through a `.` at the start of PATH. Node.js started as `git` fails on Git's
+// arguments, so a Git call that runs it fails.
+export function plantGit(folder: string, context: TestContext): void {
+  if (process.platform === 'win32') {
+    symlinkSync(process.execPath, join(folder, 'git.exe'), 'file');
+    setForTest(context, 'NoDefaultCurrentDirectoryInExePath', undefined);
+  } else {
+    symlinkSync(process.execPath, join(folder, 'git'), 'file');
+    setForTest(context, 'PATH', `.${delimiter}${process.env['PATH'] ?? ''}`);
+  }
+}
+
+// This system's files, with the case rules of a system whose names have no case.
+export const caseInsensitiveHost: Host = { ...nodeHost, ignoresCase: true };
+
+export type FakeEntry =
+  | { readonly file: string }
+  | { readonly link: string }
+  | { readonly folder: true };
+
+const fakeError = (code: string, path: string): Error =>
+  Object.assign(new Error(`${code}: ${path}`), { code });
+
+const kindOf = (entry: FakeEntry): Kind => ({
+  isFile: () => 'file' in entry,
+  isDirectory: () => 'folder' in entry,
+  isSymbolicLink: () => 'link' in entry,
+});
+
+// The key of a Windows path in the fake host: names have no case there, and a separator at the end names the same
+// entry.
+const fakeKey = (path: string): string => {
+  const normal = win32.normalize(path).toLowerCase();
+
+  return normal.endsWith('\\') && win32.parse(normal).root !== normal
+    ? normal.slice(0, -1)
+    : normal;
+};
+
+interface HeldEntry {
+  readonly name: string;
+  readonly entry: FakeEntry;
+}
+
+type Held = ReadonlyMap<string, HeldEntry>;
+
+// A Windows system in memory, working in `cwd`, that holds `entries` and the folders above them, for tests of Windows
+// path rules on any system. Its home folder is the working folder, so a `~/` name stays inside what the test holds.
+export const windowsHost = (
+  cwd: string,
+  entries: Readonly<Record<string, FakeEntry>>,
+): Host => ({
+  path: win32,
+  resolve: fakeResolve(cwd),
+  homedir: () => cwd,
+  ignoresCase: true,
+  ...fakeFiles(heldEntries(entries)),
+});
+
+// A name such as `D:sub` on a drive other than the working folder's is read from that drive's root, as Windows does in
+// a process that never changed folder on it.
+function fakeResolve(cwd: string): Host['resolve'] {
+  const cwdDrive = win32.parse(cwd).root.slice(0, 2).toLowerCase();
+
+  // shortcut: a drive-relative name is taken as one only when it is the call's only name, which is how the scripts call it.
+  return (...paths) =>
+    win32.resolve(
+      cwd,
+      ...(paths.length === 1
+        ? paths.map((path) => fromDriveRoot(path, cwdDrive))
+        : paths),
+    );
+}
+
+// `D:sub` names `D:\sub` when D: is not the working folder's drive; any other name stays as it is.
+function fromDriveRoot(path: string, cwdDrive: string): string {
+  const [, drive = cwdDrive, rest = ''] =
+    /^([a-z]:)(?![\\/])(.*)/is.exec(path) ?? [];
+
+  return drive.toLowerCase() === cwdDrive ? path : `${drive}\\${rest}`;
+}
+
+function heldEntries(entries: Readonly<Record<string, FakeEntry>>): Held {
+  const held = new Map<string, HeldEntry>();
+
+  for (const [path, entry] of Object.entries(entries)) {
+    for (
+      let folder = win32.dirname(path);
+      !held.has(fakeKey(folder));
+      folder = win32.dirname(folder)
+    ) {
+      held.set(fakeKey(folder), {
+        name: win32.basename(folder),
+        entry: { folder: true },
+      });
+    }
+
+    held.set(fakeKey(path), { name: win32.basename(path), entry });
+  }
+
+  return held;
+}
+
+// The fake's files; reading an entry as a kind it is not fails as reading a missing one does.
+function fakeFiles(
+  held: Held,
+): Pick<Host, 'lstat' | 'readlink' | 'readFile' | 'readdir'> {
+  const entryAt = (path: string): FakeEntry | undefined =>
+    held.get(fakeKey(path))?.entry;
+  const missing = (path: string): never => {
+    throw fakeError('ENOENT', path);
+  };
+
+  return {
+    lstat: (path) => {
+      const entry = entryAt(path);
+
+      return entry && kindOf(entry);
+    },
+    readlink: (path) => {
+      const entry = entryAt(path);
+
+      return entry !== undefined && 'link' in entry
+        ? entry.link
+        : missing(path);
+    },
+    readFile: (path) => {
+      const entry = entryAt(path);
+
+      return entry !== undefined && 'file' in entry
+        ? Buffer.from(entry.file)
+        : missing(path);
+    },
+    readdir: (folder) => {
+      const entry = entryAt(folder);
+
+      return entry !== undefined && 'folder' in entry
+        ? listedIn(held, fakeKey(folder))
+        : missing(folder);
+    },
+  };
+}
+
+const listedIn = (held: Held, key: string): readonly Listed[] =>
+  [...held]
+    .filter(([path]) => path !== key && fakeKey(win32.dirname(path)) === key)
+    .map(([, child]) => ({ name: child.name, ...kindOf(child.entry) }));
 
 export function setForTest(
   context: TestContext,

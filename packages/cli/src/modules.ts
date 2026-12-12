@@ -7,6 +7,7 @@ import {
 } from '@oodour/core';
 import ts from 'typescript';
 import { placeBelow } from './below.ts';
+import type { Host } from './host.ts';
 
 // TypeScript's own defaults resolve an import as a bundler does, to a JavaScript file too.
 const withoutConfig: ts.CompilerOptions = {};
@@ -16,8 +17,9 @@ export function readModules(
   root: string,
   files: readonly string[],
   shapes: ReadonlyMap<string, ModuleShape>,
+  host: Host,
 ): ReadonlyMap<string, ModuleFacts> {
-  return linkModules(shapes, importResolver(root, files));
+  return linkModules(shapes, importResolver(root, files, host));
 }
 
 const present = <T>(value: T | undefined): T[] =>
@@ -30,8 +32,8 @@ interface BoundedFiles extends ts.ParseConfigFileHost {
 }
 
 // On Windows, reading a path such as \\host\share\x.json sends the user's credentials to that host.
-export function boundedTo(root: string): BoundedFiles {
-  const place = placeBelow(root);
+export function boundedTo(root: string, host: Host): BoundedFiles {
+  const place = placeBelow(root, host);
   const inside = (path: string): boolean => place(path) !== undefined;
 
   return {
@@ -49,9 +51,13 @@ export function boundedTo(root: string): BoundedFiles {
 }
 
 // Imports resolve as TypeScript resolves them, through a file system that ends at the root, to scanned files only.
-function importResolver(root: string, files: readonly string[]): ResolveImport {
+function importResolver(
+  root: string,
+  files: readonly string[],
+  host: Host,
+): ResolveImport {
   const scanned = new Set(files);
-  const system = boundedTo(root);
+  const system = boundedTo(root, host);
   const optionsFor = compilerOptions(system);
   // One cache per set of compiler options: without it TypeScript probes the same folders again for every import.
   const caches = new Map<ts.CompilerOptions, ts.ModuleResolutionCache>();

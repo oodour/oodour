@@ -1,8 +1,8 @@
 import { statSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { rankHotSpots } from '@oodour/core';
 import { localPath } from './below.ts';
+import { type Host, nodeHost } from './host.ts';
 import {
   type Measured,
   measureTrustedScope,
@@ -113,15 +113,15 @@ interface Measures {
   readonly files: (folder: string) => MeasuredScope;
 }
 
-const trustedMeasures: Measures = {
-  scope: measureTrustedScope,
-  files: measureTrustedFiles,
-};
+const trustedMeasures = (host: Host): Measures => ({
+  scope: (folder, since) => measureTrustedScope(folder, since, host),
+  files: (folder) => measureTrustedFiles(folder, host),
+});
 
-const untrustedMeasures: Measures = {
-  scope: (folder) => measureUntrustedScope(folder),
-  files: measureUntrustedFiles,
-};
+const untrustedMeasures = (host: Host): Measures => ({
+  scope: (folder) => measureUntrustedScope(folder, host),
+  files: (folder) => measureUntrustedFiles(folder, host),
+});
 
 function report(command: Command, folder: string, measures: Measures): string {
   if (command.name === 'measure') {
@@ -146,9 +146,13 @@ const failure = (status: number, message: string): CommandResult => ({
 });
 
 // Why the folder cannot be audited, or undefined when it can.
-function unauditable(scope: string, folder: string): string | undefined {
+function unauditable(
+  scope: string,
+  folder: string,
+  host: Host,
+): string | undefined {
   // On Windows, opening \\host\share sends the user's credentials to that host, so the folder's links are read first.
-  if (localPath(folder) === undefined) {
+  if (localPath(folder, host) === undefined) {
     return `${scope} is a network or device path, or leads to one; audit a local folder`;
   }
 
@@ -159,15 +163,22 @@ function unauditable(scope: string, folder: string): string | undefined {
   return undefined;
 }
 
-export function runCommand(args: readonly string[]): CommandResult {
+export function runCommand(
+  args: readonly string[],
+  host: Host = nodeHost,
+): CommandResult {
   if (args[0] === trustFlag) {
-    return runWith(args.slice(1), trustedMeasures);
+    return runWith(args.slice(1), trustedMeasures(host), host);
   }
 
-  return runWith(args, untrustedMeasures);
+  return runWith(args, untrustedMeasures(host), host);
 }
 
-function runWith(args: readonly string[], measures: Measures): CommandResult {
+function runWith(
+  args: readonly string[],
+  measures: Measures,
+  host: Host,
+): CommandResult {
   const command = parseCommand(args);
 
   if (typeof command === 'string') {
@@ -175,8 +186,8 @@ function runWith(args: readonly string[], measures: Measures): CommandResult {
   }
 
   // Windows and Node.js apply a `..` by text, so the folder is checked and read by the same resolved text.
-  const folder = resolve(command.scope);
-  const unfit = unauditable(command.scope, folder);
+  const folder = host.resolve(command.scope);
+  const unfit = unauditable(command.scope, folder, host);
 
   if (unfit !== undefined) {
     return failure(1, unfit);

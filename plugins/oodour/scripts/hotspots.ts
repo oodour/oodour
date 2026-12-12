@@ -5,6 +5,7 @@ import { type FunctionComplexity, functionComplexity } from './complexity.ts';
 import { type Ignored, isTest, type Sources, sources } from './files.ts';
 import { gitIn, repositoryTop } from './git.ts';
 import { type History, historyOf, uncountedHistory } from './history.ts';
+import type { Host } from './host.ts';
 import {
   dependentsThroughReexports,
   type ModuleFacts,
@@ -61,33 +62,43 @@ interface Surveyed {
   readonly history: History;
 }
 
-export function measureTrustedScope(scope: string, since: string): Measured {
-  const repository = gitIn(scope);
-  const found = sources(scope, repository);
+export function measureTrustedScope(
+  scope: string,
+  since: string,
+  host: Host,
+): Measured {
+  const repository = gitIn(scope, host);
+  const found = sources(scope, repository, host);
 
   return measureCounted(
     found,
     repository
       ? historyOf(churn(repository.git, since))
       : uncountedHistory('no repository'),
+    host,
   );
 }
 
 // A repository not trusted runs no Git: Git starts programs its config names and opens paths its metadata names.
-export function measureUntrustedScope(scope: string): Measured {
-  const found = sources(scope, undefined);
+export function measureUntrustedScope(scope: string, host: Host): Measured {
+  const found = sources(scope, undefined, host);
 
   return measureCounted(
     found,
     uncountedHistory(
-      repositoryTop(scope) !== undefined ? 'untrusted' : 'no repository',
+      repositoryTop(scope, host) !== undefined ? 'untrusted' : 'no repository',
     ),
+    host,
   );
 }
 
-function measureCounted(found: Sources, history: History): Measured {
+function measureCounted(
+  found: Sources,
+  history: History,
+  host: Host,
+): Measured {
   const { root, all, inScope, skipped, ignored } = found;
-  const modules = readModules(root, all);
+  const modules = readModules(root, all, host);
   const survey = {
     root,
     modules,

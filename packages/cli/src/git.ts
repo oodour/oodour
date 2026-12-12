@@ -1,8 +1,8 @@
 import { execFileSync, spawnSync, type StdioOptions } from 'node:child_process';
-import { lstatSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { realpathSync } from 'node:fs';
 import { pathBelow } from './below.ts';
 import { gitText } from './git-text.ts';
+import type { Host } from './host.ts';
 import { assertLocalMetadata } from './metadata.ts';
 import type { ConfigReader } from './metadata-config.ts';
 
@@ -23,9 +23,10 @@ const overrides = [
   'core.commitGraph=false',
 ] as const;
 
+// `folder` is absolute: Git resolves a relative one from the scripts' folder, where it starts.
 const safely = (folder: string, args: readonly string[]): readonly string[] => [
   '-C',
-  resolve(folder),
+  folder,
   ...overrides.flatMap((setting) => ['-c', setting]),
   ...args,
 ];
@@ -66,15 +67,13 @@ const readConfig: ConfigReader = (file) =>
   );
 
 // Finds a repository the way Git starts to, by a `.git` entry in the folder or one above it, without starting Git.
-export function repositoryTop(folder: string): string | undefined {
+export function repositoryTop(folder: string, host: Host): string | undefined {
   for (
-    let current = resolve(folder), above = dirname(current);
+    let current = host.resolve(folder), above = host.path.dirname(current);
     ;
-    current = above, above = dirname(current)
+    current = above, above = host.path.dirname(current)
   ) {
-    if (
-      lstatSync(join(current, '.git'), { throwIfNoEntry: false }) !== undefined
-    ) {
+    if (host.lstat(host.path.join(current, '.git')) !== undefined) {
       return current;
     }
 
@@ -98,9 +97,10 @@ const failedToStart = (error: Error): boolean =>
   error.syscall.startsWith('spawn');
 
 // Each start of Git costs tens of milliseconds on Windows, so one rev-parse answers every question about the folder.
-export function gitIn(folder: string): Repository | undefined {
-  assertLocalMetadataWhereGitRuns(folder);
-  const shown = shownByGit(folder);
+export function gitIn(folder: string, host: Host): Repository | undefined {
+  assertLocalMetadataWhereGitRuns(folder, host);
+  const absolute = host.resolve(folder);
+  const shown = shownByGit(absolute);
 
   if (shown === undefined) {
     return undefined;
@@ -110,18 +110,18 @@ export function gitIn(folder: string): Repository | undefined {
   // Stryker disable next-line StringLiteral: Git prints both lines whenever it exits with 0, so neither default is used
   const [shownTop = '', prefix = ''] = lines;
   // The repository's own config can set its work tree anywhere, a network share included.
-  const top = resolve(shownTop);
-  assertOwnWorkTree(top, folder);
+  const top = host.resolve(shownTop);
+  assertOwnWorkTree(top, folder, host);
 
   // Git names the folder from the top folder itself, so a short or differently cased path to either cannot mislead it.
-  return { git: gitAt(folder), top, prefix };
+  return { git: gitAt(absolute), top, prefix };
 }
 
 // Throws when the metadata names anything that is not local. Without Git there is nothing to check, and shownByGit
 // finds no repository.
-function assertLocalMetadataWhereGitRuns(folder: string): void {
+function assertLocalMetadataWhereGitRuns(folder: string, host: Host): void {
   try {
-    assertLocalMetadata(folder, readConfig);
+    assertLocalMetadata(folder, readConfig, host);
   } catch (error) {
     if (!notInstalled(error)) {
       throw error;
@@ -164,14 +164,17 @@ function assertNoRepository(stderr: string): void {
   }
 }
 
-function assertOwnWorkTree(top: string, folder: string): void {
-  if (pathBelow(top, realpathSync.native(resolve(folder))) === undefined) {
+function assertOwnWorkTree(top: string, folder: string, host: Host): void {
+  if (
+    pathBelow(top, realpathSync.native(host.resolve(folder)), host) ===
+    undefined
+  ) {
     throw new Error(
       `git: the repository's work tree ${top} does not hold ${folder}`,
     );
   }
 
-  if (lstatSync(join(top, '.git'), { throwIfNoEntry: false }) === undefined) {
+  if (host.lstat(host.path.join(top, '.git')) === undefined) {
     throw new Error(
       `git: the repository's work tree ${top} has no .git of its own, so its config moved it there`,
     );

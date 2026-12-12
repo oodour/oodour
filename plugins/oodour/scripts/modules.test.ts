@@ -8,6 +8,7 @@ import {
   dependentsThroughReexports,
   readModules,
 } from './modules.ts';
+import { nodeHost } from './host.ts';
 
 function modulesOf(
   context: TestContext,
@@ -20,6 +21,7 @@ function modulesOf(
   return readModules(
     root,
     Object.keys(files).filter((file) => /(?<!\.d)\.[cm]?[jt]sx?$/.test(file)),
+    nodeHost,
   );
 }
 
@@ -119,7 +121,7 @@ const answersAbout = (
 test('configs and imports are read through a file system that has nothing outside the root', (context) => {
   const outside = folderWith(context, { 'x.json': '{}', 'sub/w.json': '{}' });
   const root = folderWith(context, { 'y.json': '{}', 'lib/z.json': '{}' });
-  const files = boundedTo(root);
+  const files = boundedTo(root, nodeHost);
 
   assert.deepEqual(
     answersAbout(files, join(outside, 'x.json'), outside, outside),
@@ -135,7 +137,7 @@ test('a link inside the root that leads outside it leads nowhere', (context) => 
   const outside = folderWith(context, { 'x.json': '{}' });
   const root = folderWith(context, {});
   symlinkSync(outside, join(root, 'linked'), 'junction');
-  const files = boundedTo(root);
+  const files = boundedTo(root, nodeHost);
   const through = join(root, 'linked', 'x.json');
 
   assert.deepEqual(
@@ -153,7 +155,9 @@ test('reading a config lists no folders, since only its compiler options count',
   const root = folderWith(context, { 'y.json': '{}' });
 
   assert.deepEqual(
-    boundedTo(root).readDirectory(root, ['.json'], undefined, ['**/*']),
+    boundedTo(root, nodeHost).readDirectory(root, ['.json'], undefined, [
+      '**/*',
+    ]),
     [],
   );
 });

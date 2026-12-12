@@ -17,6 +17,7 @@ import {
   measureUntrustedScope,
   renderHotspots,
 } from './hotspots.ts';
+import { nodeHost } from './host.ts';
 
 function measures(
   file: string,
@@ -54,7 +55,7 @@ test("measuring a scope joins each production file's commits, dependents, larges
   const root = repositoryWith(context, storeCommits);
   writeFiles(root, { 'src/draft.ts': 'export const draft = 1;' });
 
-  const measured = measureTrustedScope(root, '12 months ago');
+  const measured = measureTrustedScope(root, '12 months ago', nodeHost);
 
   assert.deepEqual(
     measured.files.toSorted((a, b) => a.file.localeCompare(b.file)),
@@ -202,7 +203,7 @@ test("a file's largest function is the first of its most complex ones", (context
   outsideAnyRepository(context);
 
   assert.deepEqual(
-    measureUntrustedScope(root).files.map(({ largest }) => largest),
+    measureUntrustedScope(root, nodeHost).files.map(({ largest }) => largest),
     [{ name: "Function 'two'", line: 4, complexity: 2 }],
   );
 });
@@ -219,7 +220,7 @@ test('of nested functions as complex as each other, the largest is the outer one
   outsideAnyRepository(context);
 
   assert.deepEqual(
-    measureUntrustedScope(root).files.map(({ largest }) => largest),
+    measureUntrustedScope(root, nodeHost).files.map(({ largest }) => largest),
     [{ name: "Function 'outer'", line: 1, complexity: 2 }],
   );
 });
@@ -229,7 +230,11 @@ test('a file the parser cannot read is left out and named with where it stopped'
     { 'a.ts': 'export const a = 1;', 'broken.ts': 'function (\n' },
   ]);
 
-  const { files, parseErrors } = measureTrustedScope(root, '12 months ago');
+  const { files, parseErrors } = measureTrustedScope(
+    root,
+    '12 months ago',
+    nodeHost,
+  );
 
   assert.deepEqual(
     files.map(({ file }) => file),
@@ -242,7 +247,7 @@ test('outside a repository there is no history and the report shows no commit co
   const root = folderWith(context, { 'a.ts': 'export const a = 1;' });
   outsideAnyRepository(context);
 
-  const measured = measureTrustedScope(root, '12 months ago');
+  const measured = measureTrustedScope(root, '12 months ago', nodeHost);
   const report = renderHotspots(
     root,
     '12 months ago',
@@ -268,8 +273,8 @@ test('a folder not trusted is still named as outside any repository when no .git
 
   assert.deepEqual(
     [
-      measureUntrustedScope(join(root, 'lib')).history,
-      measureUntrustedScope(repositoryWith(context, [])).history,
+      measureUntrustedScope(join(root, 'lib'), nodeHost).history,
+      measureUntrustedScope(repositoryWith(context, []), nodeHost).history,
     ],
     [uncountedHistory('no repository'), uncountedHistory('untrusted')],
   );
@@ -281,7 +286,7 @@ test('the report names what the walk did not enter, so the reader leaves it unre
   symlinkSync(outside, join(root, 'linked'), 'junction');
   outsideAnyRepository(context);
 
-  const measured = measureUntrustedScope(root);
+  const measured = measureUntrustedScope(root, nodeHost);
 
   assert.match(
     renderHotspots(
@@ -308,7 +313,7 @@ test('a listing that applied ignore files names the folders they left out, also 
   });
   mkdirSync(join(root, '.git'));
 
-  const measured = measureTrustedScope(root, '12 months ago');
+  const measured = measureTrustedScope(root, '12 months ago', nodeHost);
 
   assert.match(
     renderHotspots(
@@ -331,7 +336,7 @@ test('one ignored folder is named as one folder', (context) => {
   });
   mkdirSync(join(root, '.git'));
 
-  const measured = measureUntrustedScope(root);
+  const measured = measureUntrustedScope(root, nodeHost);
 
   assert.match(
     renderHotspots(
@@ -348,7 +353,7 @@ test('a listing in a repository with no ignore file still says what it does not 
   const root = folderWith(context, { 'a.ts': 'export const a = 1;' });
   mkdirSync(join(root, '.git'));
 
-  const measured = measureUntrustedScope(root);
+  const measured = measureUntrustedScope(root, nodeHost);
 
   assert.match(
     renderHotspots(
@@ -369,7 +374,7 @@ test('a scope inside an ignored folder says so, since its table is empty', (cont
   mkdirSync(join(root, '.git'));
   const scope = join(root, 'vendor', 'x');
 
-  const measured = measureUntrustedScope(scope);
+  const measured = measureUntrustedScope(scope, nodeHost);
 
   assert.match(
     renderHotspots(
@@ -385,7 +390,7 @@ test('a scope inside an ignored folder says so, since its table is empty', (cont
 test('a full history is stated as such', (context) => {
   const root = repositoryWith(context, [{ 'a.ts': 'export const a = 1;' }]);
 
-  const measured = measureTrustedScope(root, '12 months ago');
+  const measured = measureTrustedScope(root, '12 months ago', nodeHost);
 
   assert.match(
     renderHotspots(
@@ -408,7 +413,7 @@ test('a treeless clone shows no commit counts and says why', (context) => {
     'tree:0',
   );
 
-  const measured = measureTrustedScope(clone, '12 months ago');
+  const measured = measureTrustedScope(clone, '12 months ago', nodeHost);
   const report = renderHotspots(
     clone,
     '12 months ago',
@@ -429,7 +434,7 @@ test("a partial clone's history says renames are not followed", (context) => {
     repositoryWith(context, [{ 'a.ts': 'export const a = 1;' }]),
   );
 
-  const measured = measureTrustedScope(clone, '12 months ago');
+  const measured = measureTrustedScope(clone, '12 months ago', nodeHost);
 
   assert.match(
     renderHotspots(

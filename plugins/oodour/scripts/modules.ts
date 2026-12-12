@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import ts from 'typescript';
 import { placeBelow } from './below.ts';
+import type { Host } from './host.ts';
 
 export interface ModuleFacts {
   readonly imports: readonly string[];
@@ -46,8 +47,9 @@ interface Parsed {
 export function readModules(
   root: string,
   files: readonly string[],
+  host: Host,
 ): ReadonlyMap<string, ModuleFacts> {
-  const resolverFor = importResolver(root, files);
+  const resolverFor = importResolver(root, files, host);
   const parsed = new Map(
     files.map((file) => {
       const path = join(root, file);
@@ -353,8 +355,8 @@ interface BoundedFiles extends ts.ParseConfigFileHost {
 }
 
 // On Windows, reading a path such as \\host\share\x.json sends the user's credentials to that host.
-export function boundedTo(root: string): BoundedFiles {
-  const place = placeBelow(root);
+export function boundedTo(root: string, host: Host): BoundedFiles {
+  const place = placeBelow(root, host);
   const inside = (path: string): boolean => place(path) !== undefined;
 
   return {
@@ -375,9 +377,10 @@ export function boundedTo(root: string): BoundedFiles {
 function importResolver(
   root: string,
   files: readonly string[],
+  host: Host,
 ): (path: string) => (specifier: string) => string | undefined {
   const scanned = new Set(files);
-  const system = boundedTo(root);
+  const system = boundedTo(root, host);
   const optionsFor = compilerOptions(system);
   // One cache per set of compiler options: without it TypeScript probes the same folders again for every import.
   const caches = new Map<ts.CompilerOptions, ts.ModuleResolutionCache>();

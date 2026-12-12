@@ -2,14 +2,13 @@ import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import {
   appendFileSync,
-  copyFileSync,
   mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
   symlinkSync,
 } from 'node:fs';
-import { join, parse, relative } from 'node:path';
+import { join, parse, posix, relative, win32 } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import {
@@ -18,16 +17,20 @@ import {
   gitAtLeast,
   networkShare,
   outsideAnyRepository,
+  plantGit,
   refusedByGit,
   repositoryHolding,
   repositoryWith,
   runGit,
   setForTest,
+  windowsHost,
   writeFiles,
 } from './fixtures.ts';
 import { gitIn, notInstalled } from './git.ts';
+import { type Host, nodeHost } from './host.ts';
 import { assertLocalMetadata } from './metadata.ts';
 import type { ConfigReader } from './metadata-config.ts';
+import { from } from './metadata-paths.ts';
 
 test('only a failed start of a program counts as Git not installed, not a file that vanished', (context) => {
   const missingFile = join(folderWith(context, {}), 'gone');
@@ -57,7 +60,7 @@ function errorOf(action: () => unknown): unknown {
 test('in a repository, Git runs in the folder it was asked about', (context) => {
   const root = repositoryWith(context, [{ 'lib/a.ts': '' }]);
 
-  assert.equal(gitIn(`${root}/lib`)?.prefix, 'lib/');
+  assert.equal(gitIn(`${root}/lib`, nodeHost)?.prefix, 'lib/');
 });
 
 test('finding a repository starts Git twice: to read its config, then to ask where the folder is in it', (context) => {
@@ -69,7 +72,7 @@ test('finding a repository starts Git twice: to read its config, then to ask whe
     context.mock.method(childProcess, 'execFileSync'),
   );
 
-  const repository = gitIn(join(root, 'lib'));
+  const repository = gitIn(join(root, 'lib'), nodeHost);
 
   assert.equal(spawned.mock.callCount() + executed.mock.callCount(), 2);
   assert.deepEqual(
@@ -91,13 +94,13 @@ test('in a submodule, Git runs in the submodule', (context) => {
     'lib',
   ]);
 
-  assert.equal(gitIn(join(root, 'lib'))?.prefix, '');
+  assert.equal(gitIn(join(root, 'lib'), nodeHost)?.prefix, '');
 });
 
 test('a folder whose name starts with two dots is in the repository', (context) => {
   const root = repositoryWith(context, [{ '..lib/a.ts': '' }]);
 
-  assert.equal(gitIn(join(root, '..lib'))?.prefix, '..lib/');
+  assert.equal(gitIn(join(root, '..lib'), nodeHost)?.prefix, '..lib/');
 });
 
 test('Git reaches no remote, whatever the repository allows', (context) => {
@@ -107,7 +110,7 @@ test('Git reaches no remote, whatever the repository allows', (context) => {
   runGit(clone, ['config', 'protocol.file.allow', 'always']);
 
   assert.throws(
-    () => gitIn(clone)?.git(['fetch', '-q']),
+    () => gitIn(clone, nodeHost)?.git(['fetch', '-q']),
     /transport 'file' not allowed/,
   );
 });
@@ -118,7 +121,7 @@ test('a repository whose work tree is elsewhere than the folder is refused', (co
   runGit(root, ['config', 'core.worktree', elsewhere]);
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: the repository's work tree .+ does not hold /,
   );
 });
@@ -131,7 +134,7 @@ test('a repository whose work tree is a folder above it is refused', (context) =
   runGit(root, ['config', 'core.worktree', above]);
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: the repository's work tree .+ has no \.git of its own/,
   );
 });
@@ -143,7 +146,7 @@ test('a repository whose config names a network path is refused before Git runs'
   runGit(root, ['config', 'core.hooksPath', `${share}\\hooks`]);
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: core\.hookspath in .+config names a network path \([\\/]{2}oodour-test\.invalid[\\/]share\\hooks\)$/,
   );
 });
@@ -153,7 +156,7 @@ test('a repository whose remote is a network path is accepted, since Git reaches
   runGit(root, ['remote', 'add', 'origin', `${share}\\repo.git`]);
   runGit(root, ['config', 'remote.origin.pushurl', `${share}\\repo.git`]);
 
-  assert.equal(gitIn(root)?.prefix, '');
+  assert.equal(gitIn(root, nodeHost)?.prefix, '');
 });
 
 test('a config value that cannot name a file is no path Git could open', (context) => {
@@ -161,7 +164,7 @@ test('a config value that cannot name a file is no path Git could open', (contex
   runGit(root, ['config', 'alias.long', `!echo ${'x'.repeat(300)}`]);
   runGit(root, ['config', 'core.excludesFile', 'a.ts/ignore']);
 
-  assert.equal(gitIn(root)?.prefix, '');
+  assert.equal(gitIn(root, nodeHost)?.prefix, '');
 });
 
 test('a config value that names a network path after a prefix Git strips is refused before Git runs', (context) => {
@@ -177,7 +180,7 @@ test('a config value that names a network path after a prefix Git strips is refu
     runGit(root, ['config', key, value]);
 
     assert.throws(
-      () => gitIn(root),
+      () => gitIn(root, nodeHost),
       /^Error: git: .+ in .+config names a network path/,
       value,
     );
@@ -190,7 +193,7 @@ test('a config value that leads to a network path through a link is refused befo
   runGit(root, ['config', 'core.excludesFile', 'shared/ignore']);
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: core\.excludesfile in .+config leads to a network path \(shared\/ignore\)$/,
   );
 });
@@ -203,7 +206,7 @@ test('a config file an include names is checked like the config itself', (contex
   runGit(root, ['config', 'include.path', join(elsewhere, 'included')]);
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: mailmap\.file in .+included names a network path/,
   );
 });
@@ -238,7 +241,7 @@ test('a config value that starts with ~/ is read from the home folder', (context
   });
 
   assert.throws(() => {
-    assertLocalMetadata(root, readConfig);
+    assertLocalMetadata(root, readConfig, nodeHost);
   }, /core\.excludesfile in .+ leads to a network path \(~\/shared\/ignore\)$/);
 });
 
@@ -251,7 +254,7 @@ test('an include that starts with ~/ is read from the home folder', (context) =>
   });
 
   assert.throws(() => {
-    assertLocalMetadata(root, readConfig);
+    assertLocalMetadata(root, readConfig, nodeHost);
   }, /core\.hookspath in .+included names a network path/);
 });
 
@@ -263,6 +266,7 @@ test('a key with no value names no path, even when a path by its name leads to a
     assertLocalMetadata(
       root,
       configsOf({ [join(root, '.git', 'config')]: [['core.shared']] }),
+      nodeHost,
     );
   });
 });
@@ -276,6 +280,7 @@ test("only a remote's own url and pushurl may name a network path", (context) =>
         assertLocalMetadata(
           root,
           configsOf({ [join(root, '.git', 'config')]: [[key, share]] }),
+          nodeHost,
         );
       },
       /names a network path/,
@@ -296,7 +301,7 @@ test('only include.path and includeIf.<condition>.path keys are read as includes
     });
 
     return () => {
-      assertLocalMetadata(root, readConfig);
+      assertLocalMetadata(root, readConfig, nodeHost);
     };
   };
 
@@ -330,6 +335,7 @@ test('a prefix Git strips from the start of a value is not stripped from inside 
         configsOf({
           [join(root, '.git', 'config')]: [['core.excludesfile', value]],
         }),
+        nodeHost,
       );
     }, value);
   }
@@ -337,7 +343,11 @@ test('a prefix Git strips from the start of a value is not stripped from inside 
 
 test(
   'an include whose name is not UTF-8 is read as Git reads it',
-  { skip: process.platform !== 'win32' },
+  {
+    skip:
+      process.platform !== 'win32' &&
+      'Git opens the raw bytes of such a name off Windows, so the file this test writes is one Git never opens',
+  },
   (context) => {
     const root = repositoryHolding(context, { 'a.ts': '' });
     appendFileSync(
@@ -349,7 +359,7 @@ test(
     });
 
     assert.throws(
-      () => gitIn(root),
+      () => gitIn(root, nodeHost),
       /^Error: git: core\.hookspath in .+évil names a network path/,
     );
   },
@@ -368,7 +378,7 @@ test('a relative include in a config file that is a link is read from where Git 
   });
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: core\.hookspath in .+included names a network path/,
   );
 });
@@ -385,7 +395,7 @@ test('a relative include in a git folder reached through a .git link is read fro
   });
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: core\.hookspath in .+included names a network path/,
   );
 });
@@ -402,89 +412,109 @@ test('an include that steps back after a link is read with the step taken by its
   });
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: core\.hookspath in .+included names a network path/,
   );
 });
 
-test(
-  'an include named from its drive is read from the folder Git runs in',
-  { skip: process.platform !== 'win32' },
-  (context) => {
-    const root = repositoryHolding(context, { 'a.ts': '' });
-    writeFiles(root, {
-      'sub/cfg': `[core]\n\thooksPath = ${share.replaceAll('\\', '/')}\n`,
-    });
-    runGit(root, ['config', 'include.path', `${root.slice(0, 2)}sub/cfg`]);
+// A Windows repository in memory whose config includes `included`, and whose sub\cfg names a network path.
+function includingRepository(
+  repo: string,
+  included: string,
+): { readonly host: Host; readonly readConfig: ConfigReader } {
+  const config = win32.join(repo, '.git', 'config');
+  const cfg = win32.join(repo, 'sub', 'cfg');
 
-    assert.throws(
-      () => gitIn(root),
-      /^Error: git: core\.hookspath in .+cfg names a network path/,
-    );
-  },
-);
+  return {
+    host: windowsHost(win32.parse(repo).root, {
+      [config]: { file: '' },
+      [cfg]: { file: '' },
+    }),
+    readConfig: configsOf({
+      [config]: [['include.path', included]],
+      [cfg]: [['core.hookspath', '//oodour-test.invalid/share']],
+    }),
+  };
+}
 
-test(
-  'an include named from the drive root is read on the drive Git runs on',
-  { skip: process.platform !== 'win32' },
-  (context) => {
-    const root = repositoryHolding(context, { 'a.ts': '' });
-    writeFiles(root, {
-      'sub/cfg': `[core]\n\thooksPath = ${share.replaceAll('\\', '/')}\n`,
-    });
-    runGit(root, ['config', 'include.path', `${root.slice(2)}\\sub\\cfg`]);
+test('an include named from its drive is read from the folder Git runs in', () => {
+  const repo = 'C:\\work\\repo';
+  const { host, readConfig } = includingRepository(
+    repo,
+    `${repo.slice(0, 2)}sub/cfg`,
+  );
 
-    assert.throws(
-      () => gitIn(root),
-      /^Error: git: core\.hookspath in .+cfg names a network path/,
-    );
-  },
-);
+  assert.throws(() => {
+    assertLocalMetadata(repo, readConfig, host);
+  }, /^Error: git: core\.hookspath in .+cfg names a network path/);
+});
 
-test(
-  'a .git file that names its folder from its drive is read from the folder Git runs in',
-  { skip: process.platform !== 'win32' },
-  (context) => {
-    const root = folderWith(context, { '.git': '', 'sub/a.ts': '' });
-    writeFiles(root, { '.git': `gitdir: ${root.slice(0, 2)}gd\n` });
-    symlinkSync(share, join(root, 'sub', 'gd'), 'dir');
+test('an include named from the drive root is read on the drive Git runs on', () => {
+  const repo = 'C:\\work\\repo';
+  const { host, readConfig } = includingRepository(
+    repo,
+    `${repo.slice(2)}\\sub\\cfg`,
+  );
 
-    assert.throws(
-      () => gitIn(join(root, 'sub')),
-      /^Error: git: .+\.git points to a path that leads to a network path \(.:gd\)$/,
-    );
-  },
-);
+  assert.throws(() => {
+    assertLocalMetadata(repo, readConfig, host);
+  }, /^Error: git: core\.hookspath in .+cfg names a network path/);
+});
+
+test('a .git file that names its folder from its drive is read from the folder Git runs in', () => {
+  const repo = 'C:\\work\\repo';
+  const host = windowsHost(repo, {
+    [win32.join(repo, '.git')]: { file: `gitdir: ${repo.slice(0, 2)}gd\n` },
+    [win32.join(repo, 'sub', 'a.ts')]: { file: '' },
+    [win32.join(repo, 'sub', 'gd')]: { link: '//oodour-test.invalid/share' },
+  });
+
+  assert.throws(() => {
+    assertLocalMetadata(win32.join(repo, 'sub'), () => '', host);
+  }, /^Error: git: .+\.git points to a path that leads to a network path \(C:gd\)$/);
+});
 
 test('a .git file that names its folder by a relative name is read from its own folder only', (context) => {
   const root = folderWith(context, { '.git': 'gitdir: gd\n', 'sub/a.ts': '' });
   symlinkSync(share, join(root, 'sub', 'gd'), 'dir');
 
   assert.doesNotThrow(() => {
-    assertLocalMetadata(join(root, 'sub'), () => '');
+    assertLocalMetadata(join(root, 'sub'), () => '', nodeHost);
   });
 });
 
-test(
-  'a config value named from another drive is not read from the folder Git runs in',
-  { skip: process.platform !== 'win32' },
-  (context) => {
-    const root = folderWith(context, { '.git/config': '' });
-    const otherDrive = /^q/i.test(root) ? 'R:' : 'Q:';
-    symlinkSync(share, join(root, 'sub'), 'dir');
+test('a config value named from another drive is not read from the folder Git runs in', () => {
+  const repo = 'C:\\work\\repo';
+  const host = windowsHost(repo, {
+    [win32.join(repo, '.git', 'config')]: { file: '' },
+    [win32.join(repo, 'sub')]: { link: '//oodour-test.invalid/share' },
+  });
 
-    assert.doesNotThrow(() => {
-      assertLocalMetadata(root, () => `core.hookspath\n${otherDrive}sub`);
-    });
-  },
-);
+  assert.doesNotThrow(() => {
+    assertLocalMetadata(repo, () => 'core.hookspath\nQ:sub', host);
+  });
+});
+
+test('off Windows, a name such as C:sub or \\sub is a plain name read from the folder', () => {
+  const repo = '/work/repo';
+  const host: Host = {
+    ...nodeHost,
+    path: posix,
+    resolve: (...paths) => posix.resolve(repo, ...paths),
+  };
+
+  assert.deepEqual(
+    ['C:sub', '\\sub'].map((name) => from(repo, name, host)),
+    [[posix.join(repo, 'C:sub')], [posix.join(repo, '\\sub')]],
+  );
+});
 
 test('a config value with a colon past its first folder is read from the folder, not from a drive', (context) => {
   const root = folderWith(context, { '.git/config': '' });
   symlinkSync(share, join(root, 'shared'), 'dir');
 
   assert.throws(() => {
-    assertLocalMetadata(root, () => 'core.excludesfile\nshared/a:b');
+    assertLocalMetadata(root, () => 'core.excludesfile\nshared/a:b', nodeHost);
   }, /^Error: git: core\.excludesfile in .+config leads to a network path \(shared\/a:b\)$/);
 });
 
@@ -497,13 +527,17 @@ test('a config value is read from every folder a work tree could start at, up to
   );
 
   assert.throws(() => {
-    assertLocalMetadata(root, () => `core.excludesfile\n${fromFileSystemRoot}`);
+    assertLocalMetadata(
+      root,
+      () => `core.excludesfile\n${fromFileSystemRoot}`,
+      nodeHost,
+    );
   }, /^Error: git: core\.excludesfile in .+config leads to a network path \(.+ignore\)$/);
 });
 
 test('a folder that is a network path is refused before anything in it is read', () => {
   assert.throws(() => {
-    assertLocalMetadata(share, () => '');
+    assertLocalMetadata(share, () => '', nodeHost);
   }, /^Error: git: [\\/]{2}oodour-test\.invalid[\\/]share is a network or device path, or leads to one$/);
 });
 
@@ -526,30 +560,39 @@ test('an include more than 10 deep is refused', (context) => {
     assertLocalMetadata(
       root,
       includeChain((file) => `c${String(file)}`),
+      nodeHost,
     );
   }, /[\\/]c11 is included more than 10 deep$/);
 });
 
-test(
-  'an include named from the drive root is refused by the path Git reads',
-  { skip: process.platform !== 'win32' },
-  (context) => {
-    const root = folderWith(context, chainFiles);
-    const gitFolder = join(root, '.git');
+test('an include named from the drive root is refused by the path Git reads', () => {
+  const repo = 'C:\\work\\repo';
+  const gitFolder = win32.join(repo, '.git');
+  const host = windowsHost(
+    repo,
+    Object.fromEntries(
+      Object.keys(chainFiles).map((file) => [
+        win32.join(repo, file),
+        { file: '' },
+      ]),
+    ),
+  );
 
-    assert.throws(
-      () => {
-        assertLocalMetadata(
-          root,
-          includeChain((file) => join(gitFolder, `c${String(file)}`).slice(2)),
-        );
-      },
-      {
-        message: `git: ${join(gitFolder, 'c11')} is included more than 10 deep`,
-      },
-    );
-  },
-);
+  assert.throws(
+    () => {
+      assertLocalMetadata(
+        repo,
+        includeChain((file) =>
+          win32.join(gitFolder, `c${String(file)}`).slice(2),
+        ),
+        host,
+      );
+    },
+    {
+      message: `git: ${win32.join(gitFolder, 'c11')} is included more than 10 deep`,
+    },
+  );
+});
 
 test('a .git file that points to a network path is refused before Git runs', (context) => {
   const root = folderWith(context, {
@@ -558,7 +601,7 @@ test('a .git file that points to a network path is refused before Git runs', (co
   });
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: .+\.git points to a network path \(\/\/oodour-test\.invalid\/share\/repo\.git\)$/,
   );
 });
@@ -571,7 +614,7 @@ test('a .git link to a .git file is read like the file', (context) => {
   symlinkSync(join(elsewhere, 'gitfile'), join(root, '.git'), 'file');
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: .+gitfile points to a network path \(\/\/oodour-test\.invalid\/share\/repo\.git\)$/,
   );
 });
@@ -581,7 +624,7 @@ test('a .git file is read as Git reads it, keeping the spaces after `gitdir: `',
   symlinkSync(share, join(root, ' linked'), 'dir');
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: .+\.git points to a path that leads to a network path \( linked\)$/,
   );
 });
@@ -591,7 +634,7 @@ test('a .git file is read without all the line ends at its end', (context) => {
   symlinkSync(share, join(root, 'shared'), 'dir');
 
   assert.throws(() => {
-    assertLocalMetadata(root, () => '');
+    assertLocalMetadata(root, () => '', nodeHost);
   }, /points to a path that leads to a network path \(shared\)$/);
 });
 
@@ -600,7 +643,7 @@ test('a .git file keeps a line end inside the name, as Git does, so the name wit
   symlinkSync(share, join(root, 'sharedlink'), 'dir');
 
   assert.doesNotThrow(() => {
-    assertLocalMetadata(root, () => '');
+    assertLocalMetadata(root, () => '', nodeHost);
   });
 });
 
@@ -609,7 +652,7 @@ test('a .git file without `gitdir: ` names no folder', (context) => {
   symlinkSync(share, join(root, 'shared'), 'dir');
 
   assert.doesNotThrow(() => {
-    assertLocalMetadata(root, () => '');
+    assertLocalMetadata(root, () => '', nodeHost);
   });
 });
 
@@ -622,7 +665,7 @@ test("a work tree whose repository's common folder is a network path is refused 
   });
 
   assert.throws(
-    () => gitIn(tree),
+    () => gitIn(tree, nodeHost),
     /^Error: git: .+commondir points to a network path/,
   );
 });
@@ -641,7 +684,7 @@ test('a commondir that steps back after a link is read with the step taken by it
   });
 
   assert.throws(
-    () => gitIn(tree),
+    () => gitIn(tree, nodeHost),
     /^Error: git: core\.hookspath in .+config names a network path/,
   );
 });
@@ -659,7 +702,7 @@ test('a commondir file that is a link is read like any other', (context) => {
   );
 
   assert.throws(
-    () => gitIn(tree),
+    () => gitIn(tree, nodeHost),
     /^Error: git: .+commondir points to a network path/,
   );
 });
@@ -670,7 +713,7 @@ test('a commondir file that is a link to a network path is refused, naming the f
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     {
       message: `git: ${join(root, '.git', 'commondir')} leads to a network path`,
@@ -684,7 +727,7 @@ test('a config file that is a link to a network path is refused, naming the file
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     { message: `git: ${join(root, '.git', 'config')} leads to a network path` },
   );
@@ -696,7 +739,7 @@ test('a link in the git folder that leads to a network path is refused before Gi
   symlinkSync(share, join(root, '.git', 'info'), 'dir');
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: .+info leads to a network path$/,
   );
 });
@@ -709,7 +752,7 @@ test('a link in a folder that a link in the git folder leads to is checked too',
   symlinkSync(elsewhere, join(root, '.git', 'info'), 'dir');
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: .+heads leads to a network path$/,
   );
 });
@@ -724,7 +767,7 @@ test('a link that leads to a network path in a folder below the git folder is re
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     { message: `git: ${link} leads to a network path` },
   );
@@ -736,7 +779,7 @@ test('a .git that is a link to a network path is refused, naming the .git', (con
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     { message: `git: ${join(root, '.git')} leads to a network path` },
   );
@@ -759,7 +802,7 @@ test("a folder that holds only some of a bare repository's parts is not read as 
       file === join(root, 'config') ? `core.hookspath\n${share}` : '';
 
     return () => {
-      assertLocalMetadata(root, sharedHooks);
+      assertLocalMetadata(root, sharedHooks, nodeHost);
     };
   };
 
@@ -785,7 +828,7 @@ test("from a linked work tree, the repository's own config is checked", (context
   runGit(root, ['config', 'core.hooksPath', share]);
 
   assert.throws(
-    () => gitIn(tree),
+    () => gitIn(tree, nodeHost),
     /^Error: git: core\.hookspath in .+config names a network path/,
   );
 });
@@ -796,7 +839,7 @@ test("a bare repository's config is checked like any other", (context) => {
   runGit(bare, ['config', 'core.hooksPath', share]);
 
   assert.throws(
-    () => gitIn(join(bare, 'refs')),
+    () => gitIn(join(bare, 'refs'), nodeHost),
     /^Error: git: core\.hookspath in .+config names a network path/,
   );
 });
@@ -809,7 +852,7 @@ test('a bare repository whose HEAD is a link is checked like any other', (contex
   symlinkSync('refs/heads/main', join(bare, 'HEAD'), 'file');
 
   assert.throws(
-    () => gitIn(bare),
+    () => gitIn(bare, nodeHost),
     /^Error: git: core\.hookspath in .+config names a network path/,
   );
 });
@@ -821,7 +864,7 @@ test('an empty .git folder in a bare repository does not hide its config', (cont
   mkdirSync(join(bare, '.git'));
 
   assert.throws(
-    () => gitIn(bare),
+    () => gitIn(bare, nodeHost),
     /^Error: git: core\.hookspath in .+config names a network path/,
   );
 });
@@ -832,7 +875,7 @@ test('an empty .git folder does not hide the config of the repository above it',
   runGit(root, ['config', 'core.hooksPath', share]);
 
   assert.throws(
-    () => gitIn(join(root, 'sub')),
+    () => gitIn(join(root, 'sub'), nodeHost),
     /^Error: git: core\.hookspath in .+config names a network path/,
   );
 });
@@ -845,7 +888,7 @@ test('a repository inside one that borrows objects from a local repository is ac
   mkdirSync(inner);
   runGit(inner, ['init', '-q']);
 
-  assert.equal(gitIn(inner)?.prefix, '');
+  assert.equal(gitIn(inner, nodeHost)?.prefix, '');
 });
 
 test('a link to a network path in the objects a repository borrows is refused', (context) => {
@@ -859,7 +902,7 @@ test('a link to a network path in the objects a repository borrows is refused', 
   symlinkSync(share, join(lender, '.git', 'objects', 'info'), 'dir');
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: .+info leads to a network path$/,
   );
 });
@@ -871,7 +914,7 @@ test('a repository that borrows objects from a network path is refused', (contex
   });
 
   assert.throws(
-    () => gitIn(root),
+    () => gitIn(root, nodeHost),
     /^Error: git: .+alternates names a network path \(\/\/oodour-test\.invalid\/share\/objects\)$/,
   );
 });
@@ -889,7 +932,7 @@ test(
     });
 
     assert.throws(
-      () => gitIn(root),
+      () => gitIn(root, nodeHost),
       /^Error: git: .+tables\.list names a path that leads to a network path \(\.\.\/\.\.\/shared\/table\.ref\)$/,
     );
   },
@@ -920,7 +963,7 @@ test('a link to a network path in the sixth object store of a borrowing chain is
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     { message: `git: ${link} leads to a network path` },
   );
@@ -931,7 +974,7 @@ test('a link to a network path in the seventh object store of a borrowing chain 
   symlinkSync(share, join(lent[6] ?? '', 'pack'), 'dir');
 
   assert.doesNotThrow(() => {
-    assertLocalMetadata(root, () => '');
+    assertLocalMetadata(root, () => '', nodeHost);
   });
 });
 
@@ -942,7 +985,7 @@ test('an http-alternates file that names a network path is refused like an alter
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     {
       message: `git: ${join(root, '.git', 'objects', 'info', 'http-alternates')} names a network path (${share}\\objects)`,
@@ -955,7 +998,7 @@ test('a link in the git folder that leads back to it is walked once', (context) 
   symlinkSync(join(root, '.git'), join(root, '.git', 'again'), 'dir');
 
   assert.doesNotThrow(() => {
-    assertLocalMetadata(root, () => '');
+    assertLocalMetadata(root, () => '', nodeHost);
   });
 });
 
@@ -966,12 +1009,25 @@ test('a reftable table named by a network path is refused, naming the list and t
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     {
       message: `git: ${join(root, '.git', 'reftable', 'tables.list')} names a network path (${share}\\table.ref)`,
     },
   );
+});
+
+test('a reftable table named from its drive is also read from the root of that drive', () => {
+  const repo = 'C:\\work\\repo';
+  const list = win32.join(repo, '.git', 'reftable', 'tables.list');
+  const host = windowsHost('C:\\elsewhere', {
+    [list]: { file: 'C:table.ref\n' },
+    'C:\\table.ref': { link: '//oodour-test.invalid/share/table.ref' },
+  });
+
+  assert.throws(() => {
+    assertLocalMetadata(repo, () => '', host);
+  }, /^Error: git: .+tables\.list names a path that leads to a network path \(C:table\.ref\)$/);
 });
 
 test('a list of tables that is a link to a network path is refused, naming the list', (context) => {
@@ -985,7 +1041,7 @@ test('a list of tables that is a link to a network path is refused, naming the l
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     {
       message: `git: ${join(root, '.git', 'reftable', 'tables.list')} leads to a network path`,
@@ -1006,7 +1062,7 @@ test('a list of tables that is a link to a network path, in a git folder behind 
 
   assert.throws(
     () => {
-      assertLocalMetadata(root, () => '');
+      assertLocalMetadata(root, () => '', nodeHost);
     },
     {
       message: `git: ${join(root, '.git', 'reftable', 'tables.list')} leads to a network path`,
@@ -1014,24 +1070,12 @@ test('a list of tables that is a link to a network path, in a git folder behind 
   );
 });
 
-test(
-  'a git program in the folder is not the Git that runs',
-  { skip: process.platform !== 'win32' },
-  (context) => {
-    const root = repositoryWith(context, [{ 'lib/a.ts': '' }]);
-    copyFileSync(
-      join(
-        process.env['SystemRoot'] ?? 'C:/Windows',
-        'System32',
-        'hostname.exe',
-      ),
-      join(root, 'lib', 'git.exe'),
-    );
-    setForTest(context, 'NoDefaultCurrentDirectoryInExePath', undefined);
+test('a git program in the folder is not the Git that runs', (context) => {
+  const root = repositoryWith(context, [{ 'lib/a.ts': '' }]);
+  plantGit(join(root, 'lib'), context);
 
-    assert.equal(gitIn(`${root}/lib`)?.prefix, 'lib/');
-  },
-);
+  assert.equal(gitIn(`${root}/lib`, nodeHost)?.prefix, 'lib/');
+});
 
 test('a .git file that points to a missing folder leaves the folder outside any repository', (context) => {
   const root = folderWith(context, {
@@ -1040,21 +1084,21 @@ test('a .git file that points to a missing folder leaves the folder outside any 
   });
   outsideAnyRepository(context);
 
-  assert.equal(gitIn(root), undefined);
+  assert.equal(gitIn(root, nodeHost), undefined);
 });
 
 test('a folder outside any repository has no Git', (context) => {
   const folder = folderWith(context, {});
   outsideAnyRepository(context);
 
-  assert.equal(gitIn(folder), undefined);
+  assert.equal(gitIn(folder, nodeHost), undefined);
 });
 
 test('without git installed there is no Git', (context) => {
   const root = repositoryWith(context, []);
   setForTest(context, 'PATH', '');
 
-  assert.equal(gitIn(root), undefined);
+  assert.equal(gitIn(root, nodeHost), undefined);
 });
 
 test('a git that is not a program fails, rather than counting as no Git', (context) => {
@@ -1064,14 +1108,14 @@ test('a git that is not a program fails, rather than counting as no Git', (conte
   });
   setForTest(context, 'PATH', notAProgram);
 
-  assert.throws(() => gitIn(root), /^Error: spawnSync git /);
+  assert.throws(() => gitIn(root, nodeHost), /^Error: spawnSync git /);
 });
 
 test('without git installed a folder outside any repository has no Git either', (context) => {
   const folder = folderWith(context, {});
   setForTest(context, 'PATH', '');
 
-  assert.equal(gitIn(folder), undefined);
+  assert.equal(gitIn(folder, nodeHost), undefined);
 });
 
 test('a git that is not a program fails for a folder outside any repository too', (context) => {
@@ -1081,19 +1125,25 @@ test('a git that is not a program fails for a folder outside any repository too'
   });
   setForTest(context, 'PATH', notAProgram);
 
-  assert.throws(() => gitIn(folder), /^Error: spawnSync git /);
+  assert.throws(() => gitIn(folder, nodeHost), /^Error: spawnSync git /);
 });
 
 test('a repository Git refuses to open fails with what Git said, without its last newline', (context) => {
   const root = repositoryWith(context, []);
   refusedByGit(context);
 
-  assert.throws(() => gitIn(root), /^Error: git: .*dubious ownership.*\S$/s);
+  assert.throws(
+    () => gitIn(root, nodeHost),
+    /^Error: git: .*dubious ownership.*\S$/s,
+  );
 });
 
 test('Git output past a mebibyte is read whole', (context) => {
   const text = 'x'.repeat(1024 ** 2 + 1);
   const root = repositoryWith(context, [{ 'big.txt': text }]);
 
-  assert.equal(gitIn(root)?.git(['cat-file', '-p', 'HEAD:big.txt']), text);
+  assert.equal(
+    gitIn(root, nodeHost)?.git(['cat-file', '-p', 'HEAD:big.txt']),
+    text,
+  );
 });

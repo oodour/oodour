@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import {
   builtInMockForTest,
+  caseInsensitiveHost,
   folderWith,
   outsideAnyRepository,
   repositoryWith,
@@ -26,6 +27,7 @@ import {
 import { filesBelow, isTest, sources } from './files.ts';
 import { gitIn } from './git.ts';
 import { ignoreFileIn, isFileIgnored } from './gitignore.ts';
+import { nodeHost } from './host.ts';
 
 const lockFor = (folder: string, on: boolean): void => {
   if (process.platform === 'win32') {
@@ -81,7 +83,7 @@ test("a repository's JavaScript and TypeScript files are its sources, named from
   });
   runGit(root, ['init', '-q']);
 
-  assert.deepEqual(sources(root, gitIn(root)), {
+  assert.deepEqual(sources(root, gitIn(root, nodeHost), nodeHost), {
     root,
     all: ['src/a.ts', 'src/b.jsx'],
     inScope: ['src/a.ts', 'src/b.jsx'],
@@ -99,14 +101,18 @@ test('a folder of a repository scopes the sources to the files below it', (conte
   runGit(root, ['init', '-q']);
   const scope = join(root, 'lib');
 
-  assert.deepEqual(sources(scope, gitIn(scope)).inScope, ['lib/a.ts']);
+  assert.deepEqual(sources(scope, gitIn(scope, nodeHost), nodeHost).inScope, [
+    'lib/a.ts',
+  ]);
 });
 
 test('a file Git still lists but the working tree no longer has is no source', (context) => {
   const root = repositoryWith(context, [{ 'a.ts': '', 'b.ts': '' }]);
   rmSync(join(root, 'b.ts'));
 
-  assert.deepEqual(sources(root, gitIn(root)).all, ['a.ts']);
+  assert.deepEqual(sources(root, gitIn(root, nodeHost), nodeHost).all, [
+    'a.ts',
+  ]);
 });
 
 test("listing the sources runs no program the repository's own config names", (context) => {
@@ -120,7 +126,7 @@ test("listing the sources runs no program the repository's own config names", (c
     `sh "${hook.replaceAll('\\', '/')}/hook.sh"`,
   ]);
 
-  sources(root, gitIn(root));
+  sources(root, gitIn(root, nodeHost), nodeHost);
 
   assert.equal(existsSync(join(hook, 'ran')), false);
 });
@@ -134,7 +140,9 @@ test("a file the user's own global exclude file ignores is no source", (context)
   const root = repositoryWith(context, [{ 'a.ts': '' }]);
   writeFiles(root, { 'b.ts': '' });
 
-  assert.deepEqual(sources(root, gitIn(root)).all, ['a.ts']);
+  assert.deepEqual(sources(root, gitIn(root, nodeHost), nodeHost).all, [
+    'a.ts',
+  ]);
 });
 
 test('a linked file or folder is no source, so nothing outside the repository is read', (context) => {
@@ -143,7 +151,9 @@ test('a linked file or folder is no source, so nothing outside the repository is
   symlinkSync(join(outside, 'b.ts'), join(root, 'b.ts'), 'file');
   symlinkSync(join(outside, 'lib'), join(root, 'lib'), 'junction');
 
-  assert.deepEqual(sources(root, gitIn(root)).all, ['a.ts']);
+  assert.deepEqual(sources(root, gitIn(root, nodeHost), nodeHost).all, [
+    'a.ts',
+  ]);
 });
 
 test('outside a repository a linked file or folder is no source either', (context) => {
@@ -153,7 +163,7 @@ test('outside a repository a linked file or folder is no source either', (contex
   symlinkSync(join(outside, 'lib'), join(root, 'lib'), 'junction');
   outsideAnyRepository(context);
 
-  assert.deepEqual(sources(root, undefined).all, ['a.ts']);
+  assert.deepEqual(sources(root, undefined, nodeHost).all, ['a.ts']);
 });
 
 test('in a repository not trusted, a file its .gitignore ignores is no source, as Git would leave it out', (context) => {
@@ -164,7 +174,7 @@ test('in a repository not trusted, a file its .gitignore ignores is no source, a
   });
   runGit(root, ['init', '-q']);
 
-  assert.deepEqual(sources(root, undefined).all, ['src/b.ts']);
+  assert.deepEqual(sources(root, undefined, nodeHost).all, ['src/b.ts']);
 });
 
 test("in a repository not trusted, a scope folder's own .gitignore applies to the files below it", (context) => {
@@ -175,14 +185,16 @@ test("in a repository not trusted, a scope folder's own .gitignore applies to th
   });
   runGit(root, ['init', '-q']);
 
-  assert.deepEqual(sources(join(root, 'lib'), undefined).all, ['b.ts']);
+  assert.deepEqual(sources(join(root, 'lib'), undefined, nodeHost).all, [
+    'b.ts',
+  ]);
 });
 
 test('in a repository not trusted, a file not named .gitignore is not read as one', (context) => {
   const root = folderWith(context, { 'a.ts': 'b.ts\n', 'b.ts': 'a.ts\n' });
   runGit(root, ['init', '-q']);
 
-  assert.deepEqual(sources(root, undefined).all, ['a.ts', 'b.ts']);
+  assert.deepEqual(sources(root, undefined, nodeHost).all, ['a.ts', 'b.ts']);
 });
 
 test("in a repository not trusted, a deeper .gitignore's anchored rule applies only below its own folder", (context) => {
@@ -195,8 +207,8 @@ test("in a repository not trusted, a deeper .gitignore's anchored rule applies o
   runGit(root, ['init', '-q']);
 
   assert.deepEqual(
-    sources(root, undefined).all,
-    sources(root, gitIn(root)).all,
+    sources(root, undefined, nodeHost).all,
+    sources(root, gitIn(root, nodeHost), nodeHost).all,
   );
 });
 
@@ -210,7 +222,9 @@ test('in a repository not trusted, the ignore files above the scope and in .git/
   runGit(root, ['init', '-q']);
   writeFiles(root, { '.git/info/exclude': 'gen/\n' });
 
-  assert.deepEqual(sources(join(root, 'lib'), undefined).all, ['b.ts']);
+  assert.deepEqual(sources(join(root, 'lib'), undefined, nodeHost).all, [
+    'b.ts',
+  ]);
 });
 
 test('in a repository not trusted, a scope inside an ignored folder holds no source, as Git re-includes nothing there', (context) => {
@@ -221,7 +235,7 @@ test('in a repository not trusted, a scope inside an ignored folder holds no sou
   });
   runGit(root, ['init', '-q']);
 
-  assert.deepEqual(sources(join(root, 'a', 'b'), undefined).all, []);
+  assert.deepEqual(sources(join(root, 'a', 'b'), undefined, nodeHost).all, []);
 });
 
 test('in a repository not trusted, the listing names the folders it left out as ignored, from the scope', (context) => {
@@ -235,7 +249,7 @@ test('in a repository not trusted, the listing names the folders it left out as 
   });
   runGit(root, ['init', '-q']);
 
-  assert.deepEqual(sources(join(root, 'lib'), undefined).ignored, [
+  assert.deepEqual(sources(join(root, 'lib'), undefined, nodeHost).ignored, [
     'dist',
     'sub/gen',
   ]);
@@ -249,45 +263,58 @@ test('in a repository not trusted, .git is never named an ignored folder, as Git
   });
   runGit(root, ['init', '-q']);
 
-  assert.deepEqual(sources(root, undefined).ignored, ['.cache']);
+  assert.deepEqual(sources(root, undefined, nodeHost).ignored, ['.cache']);
 });
 
-test(
-  'a node_modules folder named in another case is walked, as Git lists its files',
-  { skip: process.platform === 'linux' },
-  (context) => {
-    const root = folderWith(context, { 'a.ts': '', 'NODE_MODULES/b.ts': '' });
-    runGit(root, ['init', '-q']);
+test('a node_modules folder named in another case is walked where names have no case, as Git lists its files', (context) => {
+  const root = folderWith(context, { 'a.ts': '', 'NODE_MODULES/b.ts': '' });
+  runGit(root, ['init', '-q']);
 
-    assert.deepEqual(
-      sources(root, undefined).all,
-      sources(root, gitIn(root)).all,
-    );
-  },
-);
+  assert.deepEqual(
+    sources(root, undefined, caseInsensitiveHost).all,
+    sources(root, gitIn(root, nodeHost), nodeHost).all,
+  );
+});
 
 test('a repository nested below the scope is reported, not walked, as Git lists it as one entry', (context) => {
   const root = folderWith(context, { 'a.ts': '', 'n/b.ts': '' });
   runGit(root, ['init', '-q']);
   runGit(join(root, 'n'), ['init', '-q']);
 
-  const { all, skipped } = sources(root, undefined);
+  const { all, skipped } = sources(root, undefined, nodeHost);
 
   assert.deepEqual({ all, skipped }, { all: ['a.ts'], skipped: ['n'] });
 });
 
+// A repository with a nested one in `n`, whose .git is named .GIT.
+function withNestedUpperCaseGit(context: TestContext): string {
+  const root = folderWith(context, { 'a.ts': '', 'n/b.ts': '' });
+  runGit(root, ['init', '-q']);
+  runGit(join(root, 'n'), ['init', '-q']);
+  renameSync(join(root, 'n', '.git'), join(root, 'n', '.GIT'));
+
+  return root;
+}
+
+test('a nested repository whose .git is named in another case is not walked where names have no case', (context) => {
+  const root = withNestedUpperCaseGit(context);
+
+  assert.deepEqual(sources(root, undefined, caseInsensitiveHost).all, ['a.ts']);
+});
+
 test(
   'a nested repository whose .git is named in another case is not walked where Git reads it so',
-  { skip: process.platform === 'linux' },
+  {
+    skip:
+      process.platform === 'linux' &&
+      'Git takes .GIT for a git folder only on a file system whose names have no case',
+  },
   (context) => {
-    const root = folderWith(context, { 'a.ts': '', 'n/b.ts': '' });
-    runGit(root, ['init', '-q']);
-    runGit(join(root, 'n'), ['init', '-q']);
-    renameSync(join(root, 'n', '.git'), join(root, 'n', '.GIT'));
+    const root = withNestedUpperCaseGit(context);
 
     assert.deepEqual(
-      sources(root, undefined).all,
-      sources(root, gitIn(root)).all,
+      sources(root, undefined, nodeHost).all,
+      sources(root, gitIn(root, nodeHost), nodeHost).all,
     );
   },
 );
@@ -301,8 +328,8 @@ test('in a repository not trusted, an ignore file named in another case is read 
   runGit(root, ['init', '-q']);
 
   assert.deepEqual(
-    sources(root, undefined).all,
-    sources(root, gitIn(root)).all,
+    sources(root, undefined, nodeHost).all,
+    sources(root, gitIn(root, nodeHost), nodeHost).all,
   );
 });
 
@@ -369,8 +396,8 @@ test('in a repository not trusted, the sources are the files Git itself would li
   runGit(root, ['init', '-q']);
 
   assert.deepEqual(
-    sources(root, undefined).all,
-    sources(root, gitIn(root)).all,
+    sources(root, undefined, nodeHost).all,
+    sources(root, gitIn(root, nodeHost), nodeHost).all,
   );
 });
 
@@ -382,7 +409,7 @@ test('outside a repository a folder whose name ends in a dot holds no source and
   writeFileSync(exact(join(root, 'odd.', 'x.ts')), '');
   outsideAnyRepository(context);
 
-  assert.deepEqual(sources(root, undefined), {
+  assert.deepEqual(sources(root, undefined, nodeHost), {
     root,
     all: ['a.ts'],
     inScope: ['a.ts'],
@@ -393,12 +420,18 @@ test('outside a repository a folder whose name ends in a dot holds no source and
 
 test(
   'a folder renamed only in case outside Git keeps its sources',
-  { skip: process.platform === 'linux' },
+  {
+    skip:
+      process.platform === 'linux' &&
+      'only a file system whose names have no case finds src/a.ts at Src/a.ts',
+  },
   (context) => {
     const root = repositoryWith(context, [{ 'src/a.ts': '' }]);
     renameSync(join(root, 'src'), join(root, 'Src'));
 
-    assert.deepEqual(sources(root, gitIn(root)).all, ['src/a.ts']);
+    assert.deepEqual(sources(root, gitIn(root, nodeHost), nodeHost).all, [
+      'src/a.ts',
+    ]);
   },
 );
 
@@ -407,7 +440,7 @@ test('the walk enters no link, so no file behind one is listed', (context) => {
   const root = folderWith(context, { 'a.ts': '' });
   symlinkSync(outside, join(root, 'linked'), 'junction');
 
-  assert.deepEqual(filesBelow(root).files, ['a.ts']);
+  assert.deepEqual(filesBelow(root, nodeHost).files, ['a.ts']);
 });
 
 test('the walk lists nothing in a .git or node_modules folder', (context) => {
@@ -417,7 +450,7 @@ test('the walk lists nothing in a .git or node_modules folder', (context) => {
     'node_modules/x/c.ts': '',
   });
 
-  const { files, skipped } = filesBelow(root);
+  const { files, skipped } = filesBelow(root, nodeHost);
 
   assert.deepEqual({ files, skipped }, { files: ['a.ts'], skipped: [] });
 });
@@ -428,7 +461,7 @@ test('the walk reports the links it did not enter, so nothing reads through them
   symlinkSync(join(outside, 'x.ts'), join(root, 'b.ts'), 'file');
   symlinkSync(join(outside, 'lib'), join(root, 'sub', 'linked'), 'junction');
 
-  const { files, skipped } = filesBelow(root);
+  const { files, skipped } = filesBelow(root, nodeHost);
 
   assert.deepEqual(
     { files, skipped },
@@ -444,7 +477,7 @@ test('the walk reports a name ending in a dot or a space, which Windows may open
   writeFileSync(exact(join(root, 'odd.', 'x.ts')), '');
   writeFileSync(exact(join(root, 'b.ts ')), '');
 
-  const { files, skipped } = filesBelow(root);
+  const { files, skipped } = filesBelow(root, nodeHost);
 
   assert.deepEqual(
     { files, skipped },
@@ -464,7 +497,7 @@ test('the walk reports a folder it may not list instead of failing', (context) =
       return;
     }
 
-    const { files, skipped } = filesBelow(root);
+    const { files, skipped } = filesBelow(root, nodeHost);
 
     // Stryker disable next-line MuirProteusNodeTestAssertCall: CI's account lists a locked folder, so the test skips itself there
     assert.deepEqual(
@@ -488,7 +521,7 @@ test('the walk fails on a scope it may not list, rather than report it empty', (
     }
 
     // Stryker disable next-line MuirProteusNodeTestAssertCall,MuirProteusNodeTestAssertValidator: CI's account lists a locked folder, so the test skips itself there
-    assert.throws(() => filesBelow(root), {
+    assert.throws(() => filesBelow(root, nodeHost), {
       code: process.platform === 'win32' ? 'EPERM' : 'EACCES',
     });
   } finally {
@@ -504,7 +537,7 @@ test(
     spawnSync('mkfifo', [join(root, 'pipe.ts')]);
 
     // Stryker disable next-line MuirProteusNodeTestAssertCall: the test runs off Windows only, and CI mutates the tests on Windows
-    assert.deepEqual(filesBelow(root).files, ['a.ts']);
+    assert.deepEqual(filesBelow(root, nodeHost).files, ['a.ts']);
   },
 );
 
@@ -528,7 +561,7 @@ test('the walk reports a folder the system refuses to list, for either reason it
     return asItIs();
   });
 
-  const { files, skipped } = filesBelow(root);
+  const { files, skipped } = filesBelow(root, nodeHost);
 
   assert.deepEqual(
     { files, skipped },
@@ -546,7 +579,7 @@ test('the walk fails on a folder the system cannot list for another reason than 
     return asItIs();
   });
 
-  assert.throws(() => filesBelow(root), { code: 'EIO' });
+  assert.throws(() => filesBelow(root, nodeHost), { code: 'EIO' });
 });
 
 test('the walk fails on a scope the system refuses to list, whatever the account may list', (context) => {
@@ -559,7 +592,7 @@ test('the walk fails on a scope the system refuses to list, whatever the account
     return asItIs();
   });
 
-  assert.throws(() => filesBelow(root), { code: 'EPERM' });
+  assert.throws(() => filesBelow(root, nodeHost), { code: 'EPERM' });
 });
 
 test('the walk lists no entry that is neither a plain file nor a folder, on any system', (context) => {
@@ -572,7 +605,7 @@ test('the walk lists no entry that is neither a plain file nor a folder, on any 
     ),
   );
 
-  assert.deepEqual(filesBelow(root).files, ['a.ts']);
+  assert.deepEqual(filesBelow(root, nodeHost).files, ['a.ts']);
 });
 
 test('the walk reports what it skipped in order, wherever it found it', (context) => {
@@ -581,7 +614,7 @@ test('the walk reports what it skipped in order, wherever it found it', (context
   symlinkSync(join(outside, 'lib'), join(root, 'z'), 'junction');
   symlinkSync(join(outside, 'lib'), join(root, 'a', 'y'), 'junction');
 
-  assert.deepEqual(filesBelow(root).skipped, ['a/y', 'z']);
+  assert.deepEqual(filesBelow(root, nodeHost).skipped, ['a/y', 'z']);
 });
 
 test('outside a repository a .gitignore leaves no file out, as no Git reads it', (context) => {
@@ -592,7 +625,7 @@ test('outside a repository a .gitignore leaves no file out, as no Git reads it',
   });
   outsideAnyRepository(context);
 
-  assert.deepEqual(sources(root, undefined).all, ['a.ts', 'b.ts']);
+  assert.deepEqual(sources(root, undefined, nodeHost).all, ['a.ts', 'b.ts']);
 });
 
 test('in a repository not trusted, a scope folder its parent .gitignore ignores holds no source', (context) => {
@@ -600,7 +633,7 @@ test('in a repository not trusted, a scope folder its parent .gitignore ignores 
   runGit(root, ['init', '-q']);
   const scope = join(root, 'b');
 
-  assert.deepEqual(sources(scope, undefined), {
+  assert.deepEqual(sources(scope, undefined, nodeHost), {
     root: scope,
     all: [],
     inScope: [],
@@ -615,7 +648,10 @@ test('in a repository not trusted, a .git/info/exclude that ignores everything b
   writeFiles(root, { '.git/info/exclude': '*\n!*.ts\n' });
 
   assert.deepEqual(
-    { ours: sources(root, undefined).all, git: sources(root, gitIn(root)).all },
+    {
+      ours: sources(root, undefined, nodeHost).all,
+      git: sources(root, gitIn(root, nodeHost), nodeHost).all,
+    },
     { ours: ['a.ts'], git: ['a.ts'] },
   );
 });
@@ -629,12 +665,15 @@ test('in a repository not trusted, the listing names the ignored folders in orde
   });
   runGit(root, ['init', '-q']);
 
-  assert.deepEqual(sources(root, undefined).ignored, ['a/gen', 'zdist']);
+  assert.deepEqual(sources(root, undefined, nodeHost).ignored, [
+    'a/gen',
+    'zdist',
+  ]);
 });
 
 test("an ignore file's rules apply only to paths below its own folder", () => {
   assert.equal(
-    isFileIgnored([ignoreFileIn('lib', 'x.ts\n')], 'other/x.ts'),
+    isFileIgnored([ignoreFileIn('lib', 'x.ts\n', nodeHost)], 'other/x.ts'),
     false,
   );
 });
@@ -674,7 +713,7 @@ test('outside a repository the sources are the files below the scope, without no
   });
   outsideAnyRepository(context);
 
-  assert.deepEqual(sources(root, undefined), {
+  assert.deepEqual(sources(root, undefined, nodeHost), {
     root,
     all: ['b.mjs', 'src/a.ts'],
     inScope: ['b.mjs', 'src/a.ts'],

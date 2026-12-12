@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import { test } from 'node:test';
 import {
   builtInMockForTest,
   folderWith,
   repositoryWith,
   runGit,
+  windowsHost,
 } from './fixtures.ts';
 
 test("the tests' Git reads neither the system's nor the developer's config", (context) => {
@@ -64,6 +65,84 @@ test('_OODOUR_INTERNAL_TEST_TEMP names the temporary folder of the tests and of 
 
   assert.equal(shown.trim(), temp);
   assert.ok(existsSync(temp));
+});
+
+test('the fake Windows host resolves a name on its own drive from its working folder and on another from that root', () => {
+  const work = 'C:\\work';
+  const host = windowsHost(work, {});
+  const drive = work.slice(0, 2);
+  const otherDrive = 'Q:';
+
+  assert.deepEqual(
+    [
+      host.resolve(`${drive}sub`),
+      host.resolve(`${otherDrive}sub`),
+      host.resolve('\\sub'),
+    ],
+    [
+      win32.join(work, 'sub'),
+      `${otherDrive}\\sub`,
+      win32.join(win32.parse(work).root, 'sub'),
+    ],
+  );
+});
+
+// A fake Windows host in `work` holding a.ts and Sub\link, which leads to a.ts.
+function fakeWork(work: string) {
+  const file = win32.join(work, 'a.ts');
+  const link = win32.join(work, 'Sub', 'link');
+  const host = windowsHost(work, {
+    [file]: { file: 'text' },
+    [link]: { link: file },
+  });
+
+  return { host, file, link };
+}
+
+test('the fake Windows host tells files, folders and links apart, whatever the case of their names', () => {
+  const work = 'C:\\work';
+  const { host, file, link } = fakeWork(work);
+  const kind = (path: string) => {
+    const found = host.lstat(path);
+
+    return (
+      found && [found.isFile(), found.isDirectory(), found.isSymbolicLink()]
+    );
+  };
+
+  assert.deepEqual(
+    [
+      win32.parse(work).root,
+      `${work.toUpperCase()}\\`,
+      file.toUpperCase(),
+      link.toLowerCase(),
+      win32.join(work, 'b.ts'),
+    ].map(kind),
+    [
+      [false, true, false],
+      [false, true, false],
+      [true, false, false],
+      [false, false, true],
+      undefined,
+    ],
+  );
+});
+
+test('the fake Windows host reads a file, a link and a folder, and fails to read an entry as another kind', () => {
+  const work = 'C:\\work';
+  const { host, file, link } = fakeWork(work);
+
+  assert.deepEqual(
+    [
+      host.readFile(file).toString(),
+      host.readlink(link),
+      host.readdir(work).map((entry) => entry.name),
+    ],
+    ['text', file, ['a.ts', 'Sub']],
+  );
+  assert.throws(() => host.readFile(work), { code: 'ENOENT' });
+  assert.throws(() => host.readlink(file), { code: 'ENOENT' });
+  assert.throws(() => host.readdir(file), { code: 'ENOENT' });
 });
 
 test('a repository with other commits is built for them', (context) => {
