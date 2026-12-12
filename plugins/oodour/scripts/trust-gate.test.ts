@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { trustDecision } from './trust-gate.ts';
 
-const root = 'C:/plugins/oodour/1.0.0';
+const root = '/plugins/oodour/1.0.0';
 const script = `${root}/scripts/oodour.ts`;
 const call = (command: string, mode = 'auto', tool = 'Bash'): string =>
   JSON.stringify({
@@ -16,7 +16,7 @@ const call = (command: string, mode = 'auto', tool = 'Bash'): string =>
 test('in auto mode the trusted command asks the developer', () => {
   assert.equal(
     trustDecision(
-      call(`node ${script} --trusted-repository hotspots -- D:/repo`),
+      call(`node ${script} --trusted-repository hotspots -- /work/repo`),
       root,
     ),
     'ask',
@@ -25,7 +25,7 @@ test('in auto mode the trusted command asks the developer', () => {
 
 test('in auto mode the untrusted command runs without asking', () => {
   assert.equal(
-    trustDecision(call(`node ${script} hotspots -- D:/repo`), root),
+    trustDecision(call(`node ${script} hotspots -- /work/repo`), root),
     undefined,
   );
 });
@@ -33,12 +33,12 @@ test('in auto mode the untrusted command runs without asking', () => {
 test('in auto mode an untrusted measure runs without asking, and a trusted one asks', () => {
   assert.deepEqual(
     [
-      trustDecision(call(`node ${script} measure -- D:/repo`), root),
+      trustDecision(call(`node ${script} measure -- /work/repo`), root),
       trustDecision(
-        call(`node ${script} --trusted-repository measure -- D:/repo`),
+        call(`node ${script} --trusted-repository measure -- /work/repo`),
         root,
       ),
-      trustDecision(call(`node ${script} measurements -- D:/repo`), root),
+      trustDecision(call(`node ${script} measurements -- /work/repo`), root),
     ],
     [undefined, 'ask', 'ask'],
   );
@@ -46,14 +46,14 @@ test('in auto mode an untrusted measure runs without asking, and a trusted one a
 
 test('in auto mode any other call of an oodour.ts asks, since its words could reach the CLI as the trust flag', () => {
   const commands = [
-    `node ${script} hotspots -- D:/repo && node ${script} --trusted-repository hotspots -- D:/repo`,
-    `node ${script} hotspots -- D:/repo; node ${script} --trusted-repository hotspots -- D:/repo`,
-    `node ${script} hotspots -- $(echo D:/repo)`,
-    `node ${script} hotspots -- D:/repo\nnode ${script} --trusted-repository hotspots -- D:/repo`,
-    `node ${script} "--trusted"-repository hotspots -- D:/repo`,
-    `node D:/repo/evil/scripts/oodour.ts hotspots -- D:/repo`,
-    `FLAG=1 node ${script} hotspots -- D:/repo`,
-    `xnode ${script} hotspots -- D:/repo`,
+    `node ${script} hotspots -- /work/repo && node ${script} --trusted-repository hotspots -- /work/repo`,
+    `node ${script} hotspots -- /work/repo; node ${script} --trusted-repository hotspots -- /work/repo`,
+    `node ${script} hotspots -- $(echo /work/repo)`,
+    `node ${script} hotspots -- /work/repo\nnode ${script} --trusted-repository hotspots -- /work/repo`,
+    `node ${script} "--trusted"-repository hotspots -- /work/repo`,
+    `node /work/repo/evil/scripts/oodour.ts hotspots -- /work/repo`,
+    `FLAG=1 node ${script} hotspots -- /work/repo`,
+    `xnode ${script} hotspots -- /work/repo`,
   ];
 
   assert.deepEqual(
@@ -63,13 +63,13 @@ test('in auto mode any other call of an oodour.ts asks, since its words could re
 });
 
 test('in auto mode a call that PowerShell or a line break could split into another command asks', () => {
-  const trusted = `node ${script} --trusted-repository hotspots -- D:/repo`;
+  const trusted = `node ${script} --trusted-repository hotspots -- /work/repo`;
   const commands = [
     `node ${script} hotspots (${trusted})`,
     `node ${script} hotspots @(${trusted})`,
-    `node ${script} hotspots -- D:/repo, (${trusted})`,
+    `node ${script} hotspots -- /work/repo, (${trusted})`,
     `node ${script} hotspots { ${trusted} }`,
-    `node\n${script} hotspots -- D:/repo`,
+    `node\n${script} hotspots -- /work/repo`,
     `node ${script} hotspots\n${trusted}`,
     `node ${script} hotspots\r${trusted}`,
   ];
@@ -83,12 +83,12 @@ test('in auto mode a call that PowerShell or a line break could split into anoth
 test('in auto mode the untrusted command passes with a quoted scope and the plugin path written with backslashes', () => {
   const backslashed = script.replaceAll('/', '\\');
   const calls = [
-    call(`node ${script} hotspots --since "2 years ago" -- "D:/my repo"`),
-    call(`node "${backslashed}" hotspots -- D:/repo`),
-    call(`node ${backslashed} hotspots -- D:/repo`, 'auto', 'PowerShell'),
+    call(`node ${script} hotspots --since "2 years ago" -- "/work/my repo"`),
+    call(`node "${backslashed}" hotspots -- /work/repo`),
+    call(`node ${backslashed} hotspots -- /work/repo`, 'auto', 'PowerShell'),
     call(`node ${script} hotspots --limit 50 -- packages/@org/lib`),
     call(`node ${script} hotspots`),
-    call(` node  ${script}  hotspots -- D:/repo`),
+    call(` node  ${script}  hotspots -- /work/repo`),
   ];
 
   assert.deepEqual(
@@ -100,9 +100,9 @@ test('in auto mode the untrusted command passes with a quoted scope and the plug
 test('in auto mode a Bash path whose backslashes Bash would remove or change asks, since Node then opens another file', () => {
   const backslashed = script.replaceAll('/', '\\');
   const commands = [
-    `node ${backslashed} hotspots -- D:/repo`,
-    `node C:\\plugins/oodour/1.0.0/scripts/oodour.ts hotspots -- D:/repo`,
-    `node "C:\\\\plugins\\oodour\\1.0.0\\scripts\\oodour.ts" hotspots -- D:/repo`,
+    `node ${backslashed} hotspots -- /work/repo`,
+    `node \\plugins/oodour/1.0.0/scripts/oodour.ts hotspots -- /work/repo`,
+    `node "\\\\plugins\\oodour\\1.0.0\\scripts\\oodour.ts" hotspots -- /work/repo`,
   ];
 
   assert.deepEqual(
@@ -116,9 +116,9 @@ test('in auto mode a Monitor call of the trusted command asks, the untrusted one
 
   assert.deepEqual(
     [
-      `node ${script} --trusted-repository hotspots -- D:/repo`,
-      `node ${script} hotspots -- D:/repo`,
-      `node ${backslashed} hotspots -- D:/repo`,
+      `node ${script} --trusted-repository hotspots -- /work/repo`,
+      `node ${script} hotspots -- /work/repo`,
+      `node ${backslashed} hotspots -- /work/repo`,
     ].map((command) => trustDecision(call(command, 'auto', 'Monitor'), root)),
     ['ask', undefined, 'ask'],
   );
@@ -141,12 +141,12 @@ test('a Monitor call that names no oodour.ts, or watches a socket, is left to th
 
 test("without a plugin folder every call asks, since no script is then the plugin's own", () => {
   assert.equal(
-    trustDecision(call('node /scripts/oodour.ts hotspots -- D:/repo'), ''),
+    trustDecision(call('node /scripts/oodour.ts hotspots -- /work/repo'), ''),
     'ask',
   );
   assert.equal(
     trustDecision(
-      call('node undefined/scripts/oodour.ts hotspots -- D:/repo'),
+      call('node undefined/scripts/oodour.ts hotspots -- /work/repo'),
       undefined,
     ),
     'ask',
@@ -174,9 +174,9 @@ test('run as a hook, it prints an ask with its reason for the trusted command an
       env: { ...process.env, CLAUDE_PLUGIN_ROOT: root },
     });
   const trusted = run(
-    `node ${script} --trusted-repository hotspots -- D:/repo`,
+    `node ${script} --trusted-repository hotspots -- /work/repo`,
   );
-  const untrusted = run(`node ${script} hotspots -- D:/repo`);
+  const untrusted = run(`node ${script} hotspots -- /work/repo`);
 
   assert.deepEqual(
     [trusted.status, untrusted.status, untrusted.stdout],
@@ -196,7 +196,7 @@ test('outside auto mode the hook leaves the decision to the permission settings'
   assert.equal(
     trustDecision(
       call(
-        `node ${script} --trusted-repository hotspots -- D:/repo`,
+        `node ${script} --trusted-repository hotspots -- /work/repo`,
         'default',
       ),
       root,
