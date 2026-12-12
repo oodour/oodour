@@ -3,9 +3,6 @@ launch-templates:
   linux-large-js:
     resource-class: docker_linux_amd64/large
     image: ubuntu24.04-node24.22-v2
-    env:
-      # The newest Node.js line that GitHub Actions CI also runs.
-      NODE_VERSION: '26'
     init-steps:
       - name: Checkout
         uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/checkout/main.yaml # v6.1.1
@@ -15,6 +12,9 @@ launch-templates:
           key: 'package-lock.json'
           paths: 'node_modules'
           base-branch: 'main'
+      # The install-node step reads only .nvmrc or NODE_VERSION, so the version comes from .node-version through it.
+      - name: Read the Node.js version
+        script: echo "NODE_VERSION=$(cat .node-version)" >> "$NX_CLOUD_ENV"
       - name: Install Node.js
         uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/install-node/main.yaml # v6.1.1
       - name: Install node_modules
