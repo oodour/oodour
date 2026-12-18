@@ -141,13 +141,15 @@ JavaScript or TypeScript form.
 Before you report a choice as a smell, look for why it was made: an ADR, a comment, or the commit that introduced it
 (`git log -S <name>`, `git blame`). A finding that goes against a recorded choice says so and names the record. No
 change is in hand in an audit, so where judging-design.md asks which change is likely, answer from churn and the commit
-history, not from a guess at features. When no commits were counted, say the likely change is unknown (step 2,
-complex).
+history, not from a guess at features. When no commits were counted, say the likely change is unknown and use none of
+the words for its rate of change that step 2's complex quadrant rules out.
 
 ## 4. Report
 
-- Lead with the hot-spot table from step 2, cut to the rows your findings and the healthy files you name rest on, with
-  its lines on the history and the thresholds.
+- Open the report with the hot-spot table from step 2, cut to the rows your findings and the healthy files you name rest
+  on, with the lines the command prints above it. Before it put only a title, step 1's line on trust and, when you relay
+  an auditor's findings, the line saying an auditor wrote them. When the command printed no table, open with why, then
+  any counts step 2 had you make by hand in its place.
 - Then the findings, ranked by cost: the files and lines, the smell's name, what change it makes expensive, the cure,
   and the first small step. For a hot spot whose logic no test reaches, that first step is characterisation tests
   (`${CLAUDE_PLUGIN_ROOT}/references/javascript-and-typescript.md`, Characterisation tests), before any cure. Group
@@ -157,13 +159,15 @@ complex).
 - The reader has the code, not this plugin: state each cure, step and reason in the report itself, and name no file of
   the plugin (no reference, skill or script name).
 - Put a figure (a line count, a line range, a complexity, a count of dependents or of places) in the report only when
-  the session measured it, from the hot-spot table or a count it ran or read off a file inside the scope, and say what
-  was counted: the file's lines, a class from its first to its last line, importers inside the scope. Leave out a
-  figure you did not measure; do not estimate it. Search nothing outside the scope to count callers or importers: say
-  they were not counted. A search's count is a count of matching lines: report it as lines, or count the uses on each
-  line before you call it uses.
-- Name the files you read only from calls that printed them in this session, by name and not as a number. The table's
-  file count and a search's hits count files; they are no read of them.
+  the session measured it, from the hot-spot table, a count it ran inside the scope, or the line numbers a read of a
+  file there printed, and say what was counted: the file's lines, a class from its first to its last line, importers
+  inside the scope. A number the code or its docs state is not a measurement. Leave out a figure you did not measure;
+  do not estimate it. Search nothing outside the scope to count callers or importers: say they were not counted. A
+  search's count is a count of matching lines: report it as lines, or count the uses on each line before you call it
+  uses.
+- Say you read a file only when a call in this session printed it, and name each such file. Claim no read of a folder,
+  of every file or of a number of files, in the report or in any sentence before it. The table's rows and a search's
+  hits are not reads.
 - Say where churn stands in for likely change.
 - Say what is healthy and should be left alone, and why.
 - Recommend an order of work. Code is opened up for a specific change only once that change has been requested. Without
