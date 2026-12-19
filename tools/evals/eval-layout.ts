@@ -151,7 +151,7 @@ export interface CommandAssertion extends Grader {
 export type Assertion = JudgedAssertion | CheckedAssertion | CommandAssertion;
 
 export function isJudged(assertion: Assertion): assertion is JudgedAssertion {
-  return assertion.toolUsed === null;
+  return assertion.toolUsed === null && !('command' in assertion);
 }
 
 function isToolUsedCheck(value: unknown): value is ToolUsedCheck {
@@ -170,7 +170,16 @@ export function isAssertion(value: unknown): value is Assertion {
     typeof value['name'] === 'string' &&
     typeof value['text'] === 'string' &&
     typeof value['withOnly'] === 'boolean' &&
-    (value['toolUsed'] === null || isToolUsedCheck(value['toolUsed']))
+    (value['toolUsed'] === null || isToolUsedCheck(value['toolUsed'])) &&
+    (!('command' in value) || isCommand(value['command']))
+  );
+}
+
+export function isCommand(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((part) => typeof part === 'string')
   );
 }
 
@@ -273,6 +282,11 @@ export function runFolder(
 // What the session left: the run-slim `--out` file, and the final report and calls the grader writes beside it.
 export function outputsFolder(runDir: string): string {
   return `${runDir}/outputs`;
+}
+
+// How each check grader's command ended, written by eval-run.ts right after the session.
+export function checksFile(runDir: string): string {
+  return `${outputsFolder(runDir)}/checks.json`;
 }
 
 export function resultFile(runDir: string): string {

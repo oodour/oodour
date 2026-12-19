@@ -1,7 +1,7 @@
 // Grades one hybrid eval run: `timing.json` from its slim `claude -p` output file, and `grading.json` in
 // skill-creator's schema (`expectations` of `{text, passed, evidence}`, `summary`, `execution_metrics`), each
-// `tool_used` grader graded from the session transcript and each `llm` grader from the judges' majority.
-// Repository-only; nothing here ships with the plugin.
+// `tool_used` grader graded from the session transcript, each `check` grader from the exit status eval-run.ts
+// recorded, and each `llm` grader from the judges' majority. Repository-only; nothing here ships with the plugin.
 //
 //   node tools/evals/eval-grade.ts <run dir>...
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
   callsFile,
+  checksFile,
   configOf,
   evalFolderOf,
   finalFile,
@@ -123,6 +124,33 @@ export function toolUsedVerdict(
   };
 }
 
+// How each check grader's command ended in the run's work copy after the session, by grader name.
+export interface CheckResult {
+  readonly status: number | null;
+  readonly output: string;
+}
+
+export type CheckResults = Readonly<Record<string, CheckResult>>;
+
+function checkVerdict(
+  command: readonly string[],
+  result: CheckResult | undefined,
+): Pick<Expectation, 'passed' | 'evidence'> {
+  if (result === undefined) {
+    return {
+      passed: false,
+      evidence: `${command.join(' ')} never ran: the run recorded no result for this check`,
+    };
+  }
+
+  const lastLine = result.output.trim().split('\n').at(-1) ?? '';
+
+  return {
+    passed: result.status === 0,
+    evidence: `${command.join(' ')} exited ${String(result.status)}: ${lastLine}`,
+  };
+}
+
 // The judges' majority on one assertion, with the agreeing judges' evidence; 'split' when they divide evenly.
 function judgedVerdict(
   text: string,
@@ -152,16 +180,33 @@ function judgedVerdict(
   };
 }
 
+// How the run ended: why the session gave no result (or null), and what its check commands did afterwards.
+export interface RunEnd {
+  readonly sessionError: string | null;
+  readonly checks: CheckResults;
+}
+
+const endedCleanly: RunEnd = { sessionError: null, checks: {} };
+
 function verdict(
   assertion: Assertion,
   calls: readonly ToolCall[],
   judges: readonly (readonly Expectation[])[],
-  sessionError: string | null,
+  { sessionError, checks }: RunEnd,
 ): GradedExpectation | 'split' | undefined {
   const { name, text, withOnly } = assertion;
 
   if (sessionError !== null) {
     return { name, text, withOnly, passed: false, evidence: sessionError };
+  }
+
+  if ('command' in assertion) {
+    return {
+      name,
+      text,
+      withOnly,
+      ...checkVerdict(assertion.command, checks[name]),
+    };
   }
 
   if (!isJudged(assertion)) {
@@ -186,10 +231,10 @@ export function grading(
   calls: readonly ToolCall[],
   assertions: readonly Assertion[],
   judges: readonly (readonly Expectation[])[],
-  sessionError: string | null = null,
+  ended: RunEnd = endedCleanly,
 ): Grading {
   const graded = assertions.map((assertion) =>
-    verdict(assertion, calls, judges, sessionError),
+    verdict(assertion, calls, judges, ended),
   );
   const expectations = graded.filter(
     (expectation) => expectation !== undefined && expectation !== 'split',
@@ -206,7 +251,7 @@ export function grading(
       ),
       workarounds: [],
     },
-    session_error: sessionError,
+    session_error: ended.sessionError,
   };
 }
 
@@ -402,7 +447,43 @@ export function gradeRunDir(runDir: string, projects: string): void {
   writeRunOutputs(runDir, output, calls);
   writeJson(
     gradingFile(runDir),
-    grading(calls, assertions, judges, sessionError(output)),
+    grading(calls, assertions, judges, {
+      sessionError: sessionError(output),
+      checks: runChecks(runDir),
+    }),
+  );
+}
+
+// What the run recorded for its check graders; none when the case has no check or the run never got to them.
+function runChecks(runDir: string): CheckResults {
+  const file = checksFile(runDir);
+
+  if (!existsSync(file)) {
+    return {};
+  }
+
+  const checks = readJson(file);
+
+  if (!isRecord(checks)) {
+    throw new Error(`${file} is not a record of check results`);
+  }
+
+  return Object.fromEntries(
+    Object.entries(checks).map(([name, result]) => {
+      if (!isCheckResult(result)) {
+        throw new Error(`${file} is not a record of check results`);
+      }
+
+      return [name, result];
+    }),
+  );
+}
+
+function isCheckResult(value: unknown): value is CheckResult {
+  return (
+    isRecord(value) &&
+    (value['status'] === null || typeof value['status'] === 'number') &&
+    typeof value['output'] === 'string'
   );
 }
 

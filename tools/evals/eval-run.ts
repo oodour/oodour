@@ -29,8 +29,10 @@ import {
   readCase,
   type EvalCase,
 } from './eval-cases.ts';
+import type { CheckResult } from './eval-grade.ts';
 import {
   absolute,
+  checksFile,
   evalFolder,
   outputsFolder,
   promptFile,
@@ -38,9 +40,10 @@ import {
   resultFile,
   runFolder,
   writeEvalMetadata,
+  type Assertion,
   type Iteration,
 } from './eval-layout.ts';
-import { isRecord, readJson } from './json-values.ts';
+import { isRecord, readJson, writeJson } from './json-values.ts';
 import { slimOutput, stopReason, type StopReason } from './slim-output.ts';
 
 export interface PlannedRun {
@@ -391,6 +394,8 @@ export interface RunDeps {
   readonly pid: number;
   /** The clock, in milliseconds, that decides whether a run still fits in its slot. */
   readonly now: () => number;
+  /** Runs a check grader's command (program and arguments, no shell) in the folder, and gives back how it ended. */
+  readonly runCheck: (command: readonly string[], cwd: string) => CheckResult;
 }
 
 interface Lock {
@@ -684,8 +689,33 @@ function sessionStarter(
       skillsOf(run.plugin),
     );
 
-    return runStatus(await deps.slimRun(options.runSlim, args, out), out);
+    const status = await deps.slimRun(options.runSlim, args, out);
+    recordChecks(
+      run,
+      caseNamed(chosen, run.caseName).assertions,
+      deps.runCheck,
+    );
+
+    return runStatus(status, out);
   };
+}
+
+// Runs each check grader's command in the run's working copy, where the session left its edits, so grading only reads.
+function recordChecks(
+  run: PlannedRun,
+  assertions: readonly Assertion[],
+  runCheck: RunDeps['runCheck'],
+): void {
+  const checks = assertions.flatMap((assertion) =>
+    'command' in assertion
+      ? [[assertion.name, runCheck(assertion.command, run.workCopy)] as const]
+      : [],
+  );
+
+  if (checks.length > 0) {
+    mkdirSync(outputsFolder(run.runDir), { recursive: true });
+    writeJson(checksFile(run.runDir), Object.fromEntries(checks));
+  }
 }
 
 // The worst case of one session: the longest timeout of the chosen cases, with two minutes' margin.
@@ -793,9 +823,24 @@ function bashScaffold(script: string, cwd: string): void {
   }
 }
 
+// No shell, so a check names a program file such as `node`; on Windows `npm` is `npm.cmd` and would not start. The
+// output kept is the end, where a test runner prints its summary.
+function runCheck(command: readonly string[], cwd: string): CheckResult {
+  const [program = '', ...args] = command;
+  const result = spawnSync(program, args, {
+    cwd,
+    encoding: 'utf8',
+    timeout: 10 * 60_000,
+  });
+  const output = `${result.stdout}${result.stderr}${result.error?.message ?? ''}`;
+
+  return { status: result.status, output: output.slice(-4000) };
+}
+
 const realDeps: RunDeps = {
   slimRun,
   scaffold: bashScaffold,
+  runCheck,
   heavyLock: (script, args) =>
     spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' })
       .status ?? 1,
