@@ -5,12 +5,19 @@ description: Run a round of OOdour's eval cases as slim `claude -p` sessions, gr
 
 # OOdour hybrid eval rounds
 
-The cases are the ones `claude plugin eval` runs: `evals/oodour/<case>/` and `evals/oodour-real/<case>/`
+The cases are the ones `claude plugin eval` runs, `evals/oodour/<case>/` and `evals/oodour-real/<case>/`, and the
+change cases below, `evals/oodour-change/<case>/`
 (`prompt.md`, `graders/*.md`, `case.yaml` for a case with a scaffold script). On Windows `claude plugin eval` refuses
 any run that grants Bash or PowerShell, so no case there can run the plugin's command. The hybrid runs each case as a
 slim `claude -p` session through `run-slim.ts`, where a skill's own `allowed-tools` grant its command. Scripts grade
 the `tool_used` graders from the session transcript; blind judge agents grade the `llm` graders. The method is
 skill-creator's: iterations, two configurations, expectations `{text, passed, evidence}`, a benchmark and an analyst.
+
+A case that changes code can also hold `check` graders, which only the hybrid runs: `claude plugin eval` has no grader
+that runs a command, so such cases live in `evals/oodour-change/<case>/`, where it does not look. A `check` grader's
+front matter names a `command`, a list of strings run with no shell in the run's working copy after the session; it
+passes when the command exits 0. Name a program that starts without a shell, such as `node`, never `npm` (on Windows
+that is `npm.cmd`, which needs a shell).
 
 Lars's rules for every round:
 
@@ -99,7 +106,8 @@ Done when every run exited 0.
 1. `node tools/evals/eval-grade.ts <run dir>...` for every run writes `outputs/calls.jsonl`, `outputs/final.md`,
    `timing.json` and `grading.json`. It grades each `tool_used` grader by counting the matching calls in the
    transcripts of the session and its subagents (`~/.claude/projects/<slug>/<session>.jsonl`; a denied call does not
-   count), leaves the with-only graders out for a configuration without a plugin, and puts each `llm` grader no judge
+   count), grades each `check` grader from the exit the run recorded in `outputs/checks.json` (a check with no record
+fails as never run), leaves the with-only graders out for a configuration without a plugin, and puts each `llm` grader no judge
    has graded under `needs_review`. A run without a session result fails every grader with the reason.
 2. First judge, per case: `node tools/evals/eval-blind.ts blind <iteration dir> <case> 1` copies every run of the case
    to `judge-<case>-1/<letter>/`. Send one judge agent (`opus-medium` type) briefed from
