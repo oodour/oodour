@@ -8,6 +8,7 @@ import {
   gradedRuns,
   isAssertion,
   isCheck,
+  isCheckResult,
   isJudged,
   iterationOf,
   metadataFile,
@@ -165,10 +166,24 @@ test('isAssertion takes a check grader with a list of strings for its command, a
   };
 
   assert.deepEqual(
-    [['node', '--test'], [], ['node', 3], 'node --test'].map((command) =>
-      isAssertion({ ...grader, command }),
+    [['node', '--test'], ['node'], [], ['node', 3], 'node --test'].map(
+      (command) => isAssertion({ ...grader, command }),
     ),
-    [true, false, false, false],
+    [true, true, false, false, false],
+  );
+});
+
+test('isCheckResult takes an exit status or null with the output, and refuses any other status or a missing output', () => {
+  assert.deepEqual(
+    [
+      { status: 0, output: '' },
+      { status: null, output: 'spawn node ENOENT' },
+      { status: '0', output: '' },
+      { output: '' },
+      { status: 1 },
+      'exited 0',
+    ].map((value) => isCheckResult(value)),
+    [true, true, false, false, false, false],
   );
 });
 

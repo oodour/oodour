@@ -139,7 +139,8 @@ function checkVerdict(
     };
   }
 
-  const lastLine = result.output.trim().split('\n').at(-1) ?? '';
+  const output = result.output.trim();
+  const lastLine = output.slice(output.lastIndexOf('\n') + 1);
   const ended =
     result.status === null
       ? 'did not finish'

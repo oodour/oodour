@@ -30,7 +30,7 @@ const config: PartialStrykerOptions = {
   }),
   // The tests that read the real eval cases run here, so the sandbox keeps them.
   ignorePatterns: sharedOptions.ignorePatterns.filter(
-    (pattern) => pattern !== '/evals',
+    (pattern) => !pattern.includes('/evals'),
   ),
   // An assertion's mutants compile whenever the assertion does, so no checker runs.
   checkers: [],

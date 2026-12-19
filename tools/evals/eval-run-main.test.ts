@@ -287,6 +287,18 @@ test("main run runs each check grader's command in the run's working copy after 
   );
 });
 
+test('main run runs no check and writes no checks.json for a case without check graders', async () => {
+  const fixture = await setUpRound();
+  const { deps, checks } = recorded();
+
+  await main(['run', fixture.iteration, ...fixture.options], deps);
+
+  assert.deepEqual(
+    [checks, existsSync(`${runDir(fixture, 'first')}/outputs/checks.json`)],
+    [[], false],
+  );
+});
+
 test("main run books each check grader's time limit in the heavy-lock slot, beside the session's", async () => {
   const fixture = round();
   const graders = `${dirname(fixture.iteration)}/oodour-change/demo/graders`;
