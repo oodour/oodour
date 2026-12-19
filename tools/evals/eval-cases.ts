@@ -147,8 +147,8 @@ function checkGrader(
     );
   }
 
-  // The suite folder holds the case folder, which holds `graders/`. Its scaffolds are written in this repository, so
-  // no checked-out code from elsewhere runs on the host.
+  // The suite folder holds the case folder, which holds `graders/`. A test keeps that suite's scaffolds from fetching
+  // code, so a check runs only code the scaffold and the session wrote.
   if (basename(dirname(dirname(dirname(file)))) !== 'oodour-change') {
     throw new Error(
       `${file}: a check grader runs on the host, so only a case in evals/oodour-change/ may hold one`,

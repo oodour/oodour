@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -144,6 +145,19 @@ test('a check grader takes the command it runs in the work copy, and counts for 
       },
     ],
   );
+});
+
+test('no change case scaffold fetches code, since its checks run on the host', () => {
+  const suite = join(import.meta.dirname, '..', '..', 'evals', 'oodour-change');
+  const fetching = readdirSync(suite)
+    .map((name) => join(suite, name, 'scaffold.sh'))
+    .filter(
+      (script) =>
+        existsSync(script) &&
+        /\b(?:curl|wget|git)\b/.test(readFileSync(script, 'utf8')),
+    );
+
+  assert.deepEqual(fetching, []);
 });
 
 test('a check grader outside the oodour-change suite refuses, since its scaffold may hold code from elsewhere', () => {
