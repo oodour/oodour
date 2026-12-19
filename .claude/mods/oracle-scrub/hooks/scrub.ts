@@ -25,15 +25,16 @@ export const failClosed = {
 } as const;
 
 // A store path further in counts too, as under a folder whose name holds a space.
+function namesStore(line: string): boolean {
+  return storeLine.test(line) || storeMention.test(line);
+}
+
 export function keep(line: string): boolean {
-  return !storeLine.test(line) && !storeMention.test(line);
+  return !namesStore(line);
 }
 
 export function listsStore(text: string): boolean {
-  return text
-    .replace(colourCode, '')
-    .split(/\r?\n/)
-    .some((line) => storeLine.test(line) || storeMention.test(line));
+  return text.replace(colourCode, '').split(/\r?\n/).some(namesStore);
 }
 
 function field(result: unknown, key: 'stdout' | 'stderr'): string {
