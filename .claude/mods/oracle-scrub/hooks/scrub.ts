@@ -24,8 +24,9 @@ export const failClosed = {
   deny: 'oracle-scrub: its scrub failed, so the output was withheld.',
 } as const;
 
+// A store path further in counts too, as under a folder whose name holds a space.
 export function keep(line: string): boolean {
-  return !storeLine.test(line);
+  return !storeLine.test(line) && !storeMention.test(line);
 }
 
 export function listsStore(text: string): boolean {

@@ -46,6 +46,16 @@ test('a line that starts with a store path is a store line, in every listing sha
   }
 });
 
+test('a Glob or Grep line under a folder whose name holds a space is dropped when it names a path inside the store', () => {
+  for (const line of [
+    'C:\\Users\\Some User\\repo\\.oracle\\x.md',
+    'D:\\My Projects\\repo\\.oracle\\a.md:12:text',
+    'D:/My Projects/repo/.oracle/a.md',
+  ]) {
+    assert.equal(keep(line), false, line);
+  }
+});
+
 test('a line that only mentions the store, or names the folder alone, is kept', () => {
   for (const line of [
     'AGENTS.md:12:keep out of .oracle/ entirely',
