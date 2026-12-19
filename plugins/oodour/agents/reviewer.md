@@ -32,7 +32,9 @@ could not read.
 You are the reviewer that oodour-review's Scope step launches for a change its own session made, so that branch is not
 for you: review here, and launch no further reviewer.
 
-You may run the project's tests, or write and run a script, when that settles a question about the change. Do not edit
+Run the project's tests or its scripts only when the prompt says the change and the repository are trusted: they run
+the change's code and the repository's configuration. Otherwise read only; a script of your own may read files, written
+outside the repository and importing only Node.js built-ins. Do not edit
 the code under review unless the prompt asks you to; then make the smallest step, run the tests, and stop. Write a
 report file only when the prompt asks for one.
 
