@@ -58,6 +58,9 @@ test("a run keeps the CLI's compiled code in the temporary folder, for the next 
     TEMP: temp,
     TMP: temp,
     TMPDIR: temp,
+    // Node.js 26.15.1 and later keep no compile cache while collecting V8 coverage, and a child started without this
+    // key gets the parent's value back, so an empty value is what turns coverage off.
+    NODE_V8_COVERAGE: '',
   };
   Reflect.deleteProperty(env, 'NODE_COMPILE_CACHE');
   Reflect.deleteProperty(env, 'NODE_DISABLE_COMPILE_CACHE');
