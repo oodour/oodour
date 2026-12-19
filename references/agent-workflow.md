@@ -1,6 +1,6 @@
 # Agent workflow around the oracle
 
-How Lars's skills and the pstack and lz-tdd plugins apply to oracle work in this repository:
+How Lars's skills and the pstack and tddux (formerly lz-tdd) plugins apply to oracle work in this repository:
 which to reach for, why, and what each must not do near the store. `AGENTS.md` and
 [`oracle-firewall.md`](oracle-firewall.md) win wherever a skill's own steps differ. These skills
 live in Lars's user scope; another contributor without them follows `AGENTS.md` alone.
@@ -28,7 +28,7 @@ not oracle agents. The guard denies them the store, which is correct. So:
 | Drafting a document from the sources | `/lars-mode`, poteto-mode Feature for the document | Oracle rounds, then the draft, then `node tools/source-overlap.ts`, then `oracle-reviewer` until it passes. `pstack:technical-writing` and `pstack:unslop` for the prose. |
 | Reviewing drafts | `/lars-review` | Its reviewers judge structure and prose without the store; fidelity to the source is `oracle-reviewer`'s, run once per entry the draft cites. |
 | A contested reading of a source | `/lars-board` or `pstack:interrogate` | Feed every member the same oracle answers; members never get the store. A disagreement about what the source says goes back to an oracle, not to a vote. |
-| Changing a hook, the mod, or a tool in `tools/` | `/lars-mode`, poteto-mode Bug fix or Feature | The script bar in `~/.claude/references/lars-skill-authoring.md` (Scripts): erasable `.ts`, a `.test.ts` beside it, `npm run check` green on Node.js 22, 24 and 26, code and security review, `/deslop`. Test-first through `lz-tdd:lz-red`, `lz-tdd:lz-tpp` and `lz-tdd:lz-refactor`, per `~/.claude/skills/lars-mode/references/test-first.md`. `pstack:blast-radius` before trusting a small change to the guard's pattern. `lars-mutation-testing` at a checkpoint; the mod's `register.ts` is left out of Stryker's `mutate`, because only the mod engine runs it and the `tooling:test-mods` target checks it. |
+| Changing a hook, a mod, or a tool in `tools/` | `/lars-mode`, poteto-mode Bug fix or Feature | The script bar in `~/.claude/references/lars-skill-authoring.md` (Scripts): erasable `.ts`, a `.test.ts` beside it, `npm run check` green on Node.js 22, 24 and 26, code and security review, `/deslop`. Test-first through `tddux:tddux-red`, `tddux:tddux-tpp` and `tddux:tddux-refactor`, per `~/.claude/skills/lars-mode/references/test-first.md`. `pstack:blast-radius` before trusting a small change to the guard's pattern. `lars-mutation-testing` at a checkpoint; each mod's `register.ts` is left out of Stryker's `mutate`, because only the mod engine runs it and the `tooling:test-mods` target checks it. |
 | Changing an oracle agent's prompt | poteto-mode Authoring or modifying a skill | `plugin-dev:agent-development` for the format. Re-run one live oracle question after the change; a prompt edit is not verified by reading it. |
 | Changing `GLOSSARY.md` or an ADR in `docs/adr/` | `/lars-mode` | `mattpocock-skills:domain-modeling`, with `references/glossary-and-adrs.md` for this repository's rules. An ADR's reasons come from records, never from the store or from memory of the sources. |
 | Changing `AGENTS.md`, a page in `references/`, a skill or an agent | `/lars-mode` | `mattpocock-skills:writing-for-agents`. An agent reviews every `AGENTS.md` or `references/*.md` change before it counts as done. A shipped skill or agent also goes through the oracle rounds and `oracle-reviewer` above. |
@@ -74,9 +74,10 @@ node tools/source-overlap.ts --corpus 'D:\projects\github\microsoft\TypeScript-W
 
 ## The plugin itself
 
-`oodour` stays independent of `lz-tdd` and every other plugin (c642f84); its test-first practices come
-from its own oracle-sourced references. lz-tdd still drives test-first work on this repository's code.
-Issues and findings about lz-tdd seen along the way go in [`lz-tdd-ledger.md`](lz-tdd-ledger.md).
+`oodour` stays independent of tddux and every other plugin (c642f84); its test-first practices come
+from its own oracle-sourced references. tddux still drives test-first work on this repository's code.
+Issues and findings about tddux seen along the way go in [`lz-tdd-ledger.md`](lz-tdd-ledger.md), named
+for the plugin's earlier name.
 
 Both Opus 5.5 and Sonnet 5.5 run the plugin's skills and read its references, whatever model writes them. Before
 writing or revising plugin text, read `~/.claude/references/prompting-opus-5-5.md` and `prompting-sonnet-5-5.md`, not

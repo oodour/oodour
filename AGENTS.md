@@ -2,18 +2,17 @@
 
 Agent-agnostic rules for this repository. `CLAUDE.md` imports this file.
 
-This repository will hold OOdour (`oodour`), a Claude Code marketplace plugin that helps people design
+This repository holds OOdour (`oodour`), a Claude Code marketplace plugin that helps people design
 object-oriented code the way Sandi Metz teaches it. It was named lz-oop until 2026-11-26 (Lars: "The name is
 "OOdour", not "Oodour", "OO" as in "OOP"."); quotes from before then keep the old name. Prose writes OOdour; package,
-file, skill and agent names write `oodour`, and the npm scope is `@oodour`. Its research draws on her copyrighted book,
+file, skill and agent names write `oodour`, and the npm scope is `@oodour`. Its research draws on copyrighted books,
 talks and articles, held locally in full text behind a firewall. The firewall is the most
 important rule here.
 
 ## Oracle firewall
 
-`.oracle/` holds the full text of copyrighted works: Sandi Metz, Katrina Owen and TJ Stankus,
-*99 Bottles of OOP*, 2nd edition, JavaScript, and its companion code; transcripts of Sandi Metz
-talks; and her articles and example code.
+`.oracle/` holds the full text of copyrighted works: the books, talk transcripts, articles and
+companion code that the access table below lists, with Sandi Metz's work first among them.
 It is git-ignored and must stay that way.
 
 The plugin must be original work. Text an agent has read shapes the text it then writes, so
@@ -28,12 +27,12 @@ dedicated agents whose output is checked to never carry it back out.
 
 Everything below applies that rule. When a situation is not covered here, decide by the rule.
 
-### The tier
+### Access
 
 Every entry in the store is **sealed**: you may not open its text. Reach it only through the
 oracle agents. A source gets a row here in the same change that admits it.
 
-| Entry | Path | Tier |
+| Entry | Path | Access |
 | --- | --- | --- |
 | Metz, Owen and Stankus, *99 Bottles of OOP*, 2nd edition, JavaScript | `.oracle/99-bottles-2e-js/` | Sealed |
 | Sandi Metz talk transcripts (30 talks, interviews, podcasts and Q&A sessions, 2009 to 2022) | `.oracle/metz-talks/` | Sealed |
@@ -100,7 +99,7 @@ output), stop reading it, do not use it, and tell Lars.
   any other Metz or Owen source written in JS/TS, then Fowler's *Refactoring*, 2nd edition (Lars,
   2026-11-16: "99 Bottles is *the* authorative source on JS/TS as well as any other Metz/Owen source
   using JS/TS, with Fowler's Reactoring 2e in a close second."). The other JavaScript and TypeScript
-  entries in the tier table come after these, equal among themselves (Claude's ordering, 2026-11-16, under that
+  entries in the access table come after these, equal among themselves (Claude's ordering, 2026-11-16, under that
   ruling; Lars has not ruled on it). Every JS/TS choice that does not come
   straight from Metz or Owen (this plugin's own idiom, a form taken from Fowler, a translation of a
   Ruby idiom) must still comply with their principles, patterns and practices: gate it with
@@ -139,14 +138,14 @@ What each layer misses, and the detailed reading, writing and citing rules:
 [`references/oracle-firewall.md`](references/oracle-firewall.md). The store's layout, how to
 admit a source, and the record of what was imported and left out:
 [`references/oracle-store.md`](references/oracle-store.md). Which of Lars's skills, pstack and
-lz-tdd to use for oracle work, and what each must not do near the store:
+tddux (formerly lz-tdd) to use for oracle work, and what each must not do near the store:
 [`references/agent-workflow.md`](references/agent-workflow.md).
 
-The hooks, the mod and the tools meet the script bar in `~/.claude/references/lars-skill-authoring.md`
+The hooks, the mods and the tools meet the script bar in `~/.claude/references/lars-skill-authoring.md`
 (Lars, 2026-11-15: "Claude mod and hook scripts should meet the same bar as those I require for user-scope
 skill scripts"): erasable-syntax TypeScript with `.test.ts` tests on Node.js 22, 24 and 26, the three LTS lines
-(Lars, 2026-11-28: "1-2: OK", to adding 26). `npm run check` type-checks, lints and tests all of them; CI runs it
-on each of the three.
+(Lars, 2026-11-28: "1-2: OK", to adding 26). `npm run check` type-checks, lints and tests all of them; CI runs
+`npm run check:ci` on each of the three.
 
 ## Words and decisions
 
@@ -207,7 +206,7 @@ on each of the three.
 
 ## Nx workspace
 
-The repository is an Nx workspace with seven projects: `tooling` (the hooks, the mod and the tools, from
+The repository is an Nx workspace with seven projects: `tooling` (the hooks, the mods and the tools, from
 `project.json`), `oodour` (the plugin, inferred by `tools/nx/claude-plugin.ts` from its manifest), and the five
 packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (each from its `project.json` under
 `packages/`, published as `@oodour/<name>`). Run Nx as `npm exec -- nx`.
@@ -243,7 +242,7 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   module out of type-check and lint. Those run locally only; each mod's `tsconfig.ci.json` type-checks the rest of its
   modules under the mod's own compiler settings. Add a new check to both scripts, or say here why CI cannot
   run it. `.github/workflows/mutation.yml` runs every project's `mutate` target on each push to main and each pull
-  request, shared out into jobs; the scripts' jobs run on Windows. Its `tests` job runs `tooling:mutate-tests`, which
+  request, shared out into jobs; the scripts', the CLI's and the tests' jobs run on Windows. Its `tests` job runs `tooling:mutate-tests`, which
   mutates the test files themselves (`stryker.tests.config.ts`), so an assertion that cannot fail shows as a survivor.
   Every configuration runs the `@muirjs/*` Stryker packages (Lars, 2026-12-11: "replace them with the now released
   `@muirjs/*` packages from the `muirjs/muir` repo"). A newer push replaces a running mutation run; to keep
@@ -263,7 +262,7 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   the print width `.editorconfig` sets: 80 columns, 120 for JSON, HTML and YAML (Lars, 2026-11-28: "Prettier should
   cover almost everything the repo with a print width of 80 (JSON, HTML, Markdown, and YAML may be extended to 120 or
   no line limit), configured by a root EditorConfig. I would suggest excluding Markdown from Prettier formatting to
-  prevent formatting churn."). `.git-blame-ignore-revs` lists the commit that reformatted the repository. A
+  prevent formatting churn."). `.git-blame-ignore-revs` lists the commit that reformatted the repository.
   Stryker reads a directive only as the leading comment of a node, and a `// Stryker disable next-line` covers only the
   line where that node starts, so when Prettier splits a statement, wrap it in a `// Stryker disable <Mutator>` and
   `// Stryker restore <Mutator>` pair. Put the restore before the next statement: after a function's last statement it
@@ -276,9 +275,10 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   the plugin and `evals/oodour/` into `dist/eval/oodour/`, because `claude plugin eval` reads cases only below a
   plugin root and the cases stay out of the distributed plugin. It passes `--allow-tools Write Edit`, because the eval
   withholds those tools unless the run grants them; a case still gets only the tools its `allowed_tools` lists, and
-  audit-own-change is the one that lists them. `nx run oodour:eval-real` does the same for the
-  real-repository cases in `evals/oodour-real/`, whose scaffold scripts fetch a pinned commit from GitHub and unpack
-  some of its paths, so they need the network, and passes `--scaffold` so those scripts run. No case can run the plugin's command on Windows: `claude plugin eval`
+  audit-own-change is the one that lists them. `nx run oodour:eval-real` copies the
+  real-repository cases in `evals/oodour-real/` the same way, whose scaffold scripts fetch a pinned commit from GitHub
+  and unpack some of its paths, so they need the network, and runs them with `--scaffold` so those scripts run, but
+  without `--allow-tools`. No case can run the plugin's command on Windows: `claude plugin eval`
   refuses a run that grants Bash or PowerShell where it has no sandbox for them (Claude Code 2.1.327), so a slim
   `claude -p` run checks the command instead. Until the packages are published, `nx run oodour:cli-copy` writes
   `dist/eval/oodour-cli/`, a copy whose `scripts/` holds only the trust gate and a thin `oodour.ts` that calls
@@ -288,7 +288,8 @@ packages `core`, `cli`, `eslint-plugin`, `fallow-config` and `test-metrics` (eac
   plan"). A round covers Opus at 3 runs a case and Sonnet at 5 (Lars, 2026-11-25: "Our evals should cover Opus at n=3
   and Sonnet at n=5. If skills work in Sonnet, they usually also work in Opus."): `--model claude-opus-5-5 --runs 3`
   and `--model claude-sonnet-5-5 --runs 5`.
-- `test` and `overlap` are never cached: both read the git-ignored store, which Nx cannot hash.
+- `tooling:test` and every `overlap` target are never cached: both read the git-ignored store, which Nx cannot hash.
+  The other `test` targets read no store and are cached.
 - After editing `tools/nx/claude-plugin.ts`, run `npm exec -- nx daemon --stop`. The daemon keeps the plugin it loaded
   and serves the old inferred `oodour` targets until it restarts; the next Nx command starts a fresh one.
 - Never set `NX_DAEMON=false` or pass `--skip-nx-cache` (Lars, 2026-11-15: "this Nx workspace may never use

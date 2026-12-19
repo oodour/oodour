@@ -2,7 +2,7 @@
   "name": "oodour-tooling",
   "private": true,
   "type": "module",
-  "description": "Type-check, lint and test the oracle firewall's hooks, mod and tools.",
+  "description": "The OOdour workspace: the plugin, its packages and the oracle firewall's tooling.",
   "scripts": {
     "check": "nx run-many -t typecheck lint test test-mods validate overlap citations docs health && nx format:check --all",
     "check:ci": "nx run-many -t typecheck lint test test-mods validate citations docs health --configuration=ci && nx format:check --all"

@@ -34,8 +34,8 @@ Considered Options describes the rule before this update; 3 is now the strict pr
 ## Update, 2026-12-01: a named parameter type counts as one, destructured or not
 
 An object pattern now counts per key only when its parameter has no type or an inline object type, as body reads
-already did; `f({ a, b }: Options)` counts one, like `f(o: Options)`. The dogfood round found the two spellings of one
-dependency scored differently (finding D1). Counting the named type per key in both spellings was tried first and
+already did; `f({ a, b }: Options)` counts one, like `f(o: Options)`. A dogfood run of the plugin on this repository
+found the two spellings of one dependency scored differently. Counting the named type per key in both spellings was tried first and
 flagged 27 of the repository's functions, many of them factories that build an object from one spec. Asked about that
 shape, the oracles found it healthy: Practical Object-Oriented Design prefers named keyword arguments to positional ones
 (Ch.3) and builds objects from configuration through one factory that alone knows its shape (Ch.8), the smell being

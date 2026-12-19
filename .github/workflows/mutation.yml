@@ -23,8 +23,8 @@ concurrency:
 
 jobs:
   # One job per Stryker configuration, side by side. Each runs Muir's node:test runner (@muirjs/siryn-node-test), which
-  # runs per mutant only the tests that reach it. The runner has four cores and nothing else to leave one free for, so the run takes all four
-  # where the configurations' own formula would take three.
+  # runs per mutant only the tests that reach it. The runner has four cores and nothing else to leave one free for, so
+  # the run takes all four where the configurations' own formula would take three.
   #
   # The jobs are sized for the shortest run from push to result. The account runs at most 20 jobs at once and a push
   # starts CI's four jobs beside these 19 and the tests job below, so four of the 24 wait until others end (on cf18b4d,
