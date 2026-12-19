@@ -141,11 +141,39 @@ export interface CheckedAssertion extends Grader {
   readonly toolUsed: ToolUsedCheck;
 }
 
+// A `check` grader: a command run in the run's work copy after the session, which passes on exit status 0.
+export interface CommandAssertion extends Grader {
+  readonly toolUsed: null;
+  readonly command: readonly string[];
+}
+
 // One grader of a case.
-export type Assertion = JudgedAssertion | CheckedAssertion;
+export type Assertion = JudgedAssertion | CheckedAssertion | CommandAssertion;
+
+export function isCheck(assertion: Assertion): assertion is CommandAssertion {
+  return 'command' in assertion;
+}
 
 export function isJudged(assertion: Assertion): assertion is JudgedAssertion {
-  return assertion.toolUsed === null;
+  return assertion.toolUsed === null && !isCheck(assertion);
+}
+
+// How a check grader's command ended in the run's work copy after the session: its exit status, or null when it did
+// not start or was stopped, and the end of its output.
+export interface CheckResult {
+  readonly status: number | null;
+  readonly output: string;
+}
+
+// The check results of one run, by grader name, as `outputs/checks.json` holds them.
+export type CheckResults = Readonly<Record<string, CheckResult>>;
+
+export function isCheckResult(value: unknown): value is CheckResult {
+  return (
+    isRecord(value) &&
+    (value['status'] === null || typeof value['status'] === 'number') &&
+    typeof value['output'] === 'string'
+  );
 }
 
 function isToolUsedCheck(value: unknown): value is ToolUsedCheck {
@@ -164,7 +192,17 @@ export function isAssertion(value: unknown): value is Assertion {
     typeof value['name'] === 'string' &&
     typeof value['text'] === 'string' &&
     typeof value['withOnly'] === 'boolean' &&
-    (value['toolUsed'] === null || isToolUsedCheck(value['toolUsed']))
+    (value['toolUsed'] === null || isToolUsedCheck(value['toolUsed'])) &&
+    (!('command' in value) ||
+      (value['toolUsed'] === null && isCommand(value['command'])))
+  );
+}
+
+export function isCommand(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((part) => typeof part === 'string')
   );
 }
 
@@ -267,6 +305,11 @@ export function runFolder(
 // What the session left: the run-slim `--out` file, and the final report and calls the grader writes beside it.
 export function outputsFolder(runDir: string): string {
   return `${runDir}/outputs`;
+}
+
+// How each check grader's command ended, written by eval-run.ts right after the session.
+export function checksFile(runDir: string): string {
+  return `${outputsFolder(runDir)}/checks.json`;
 }
 
 export function resultFile(runDir: string): string {

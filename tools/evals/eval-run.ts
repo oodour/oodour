@@ -31,16 +31,20 @@ import {
 } from './eval-cases.ts';
 import {
   absolute,
+  checksFile,
   evalFolder,
+  isCheck,
   outputsFolder,
   promptFile,
   readIteration,
   resultFile,
   runFolder,
   writeEvalMetadata,
+  type Assertion,
+  type CheckResult,
   type Iteration,
 } from './eval-layout.ts';
-import { isRecord, readJson } from './json-values.ts';
+import { isRecord, readJson, writeJson } from './json-values.ts';
 import { slimOutput, stopReason, type StopReason } from './slim-output.ts';
 
 export interface PlannedRun {
@@ -391,6 +395,11 @@ export interface RunDeps {
   readonly pid: number;
   /** The clock, in milliseconds, that decides whether a run still fits in its slot. */
   readonly now: () => number;
+  /** Runs a check grader's command (program and arguments, no shell) in the folder, and gives back how it ended. */
+  readonly runCheck: (
+    command: readonly string[],
+    cwd: string,
+  ) => Promise<CheckResult>;
 }
 
 interface Lock {
@@ -684,16 +693,48 @@ function sessionStarter(
       skillsOf(run.plugin),
     );
 
-    return runStatus(await deps.slimRun(options.runSlim, args, out), out);
+    const status = await deps.slimRun(options.runSlim, args, out);
+    await recordChecks(
+      run,
+      caseNamed(chosen, run.caseName).assertions,
+      deps.runCheck,
+    );
+
+    return runStatus(status, out);
   };
 }
 
-// The worst case of one session: the longest timeout of the chosen cases, with two minutes' margin.
+// Runs each check grader's command in the run's working copy, where the session left its edits, so grading only reads.
+async function recordChecks(
+  run: PlannedRun,
+  assertions: readonly Assertion[],
+  runCheck: RunDeps['runCheck'],
+): Promise<void> {
+  const checks: (readonly [string, CheckResult])[] = [];
+
+  for (const check of assertions.filter(isCheck)) {
+    checks.push([check.name, await runCheck(check.command, run.workCopy)]);
+  }
+
+  if (checks.length > 0) {
+    mkdirSync(outputsFolder(run.runDir), { recursive: true });
+    writeJson(checksFile(run.runDir), Object.fromEntries(checks));
+  }
+}
+
+// How long one check may run before it is stopped; the slot books it for every check of a case.
+const checkMinutes = 2;
+
+// The worst case of one run: the longest a chosen case's session and its checks may take, with two minutes' margin.
 function worstMinutes({ chosen }: Round): number {
   return (
     Math.max(
       defaultTimeoutMinutes,
-      ...chosen.map((evalCase) => evalCase.timeoutMinutes),
+      ...chosen.map(
+        (evalCase) =>
+          evalCase.timeoutMinutes +
+          evalCase.assertions.filter(isCheck).length * checkMinutes,
+      ),
     ) + 2
   );
 }
@@ -793,9 +834,68 @@ function bashScaffold(script: string, cwd: string): void {
   }
 }
 
+// The variables a check may see: enough for a program to start and find a temporary folder. A check runs code the
+// session wrote, so the runner's tokens and keys stay out.
+const checkVariables = new Set([
+  'path',
+  'pathext',
+  'systemroot',
+  'windir',
+  'comspec',
+  'temp',
+  'tmp',
+  'tmpdir',
+  'home',
+  'userprofile',
+  'lang',
+]);
+
+export function checkEnvironment(
+  environment: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(environment).filter(([name]) =>
+      checkVariables.has(name.toLowerCase()),
+    ),
+  );
+}
+
+// No shell, so a check names a program file such as `node`; on Windows `npm` is `npm.cmd` and would not start. `node`
+// runs as this runner's own Node.js, whatever PATH finds first. The output kept is the end, where a test runner prints
+// its summary; a check that runs past its limit ends with status null, and one whose program is missing with a
+// negative status.
+function runCheck(
+  command: readonly string[],
+  cwd: string,
+): Promise<CheckResult> {
+  const [program = '', ...args] = command;
+  const child = spawn(program === 'node' ? process.execPath : program, args, {
+    cwd,
+    env: checkEnvironment(process.env),
+    timeout: checkMinutes * 60_000,
+  });
+  let output = '';
+  const keep = (chunk: Buffer | string): void => {
+    output = `${output}${String(chunk)}`.slice(-4000);
+  };
+
+  child.stdout.on('data', keep);
+  child.stderr.on('data', keep);
+  child.on('error', (error) => {
+    keep(error.message);
+  });
+
+  return new Promise((done) => {
+    child.on('close', (status) => {
+      done({ status, output });
+    });
+  });
+}
+
 const realDeps: RunDeps = {
   slimRun,
   scaffold: bashScaffold,
+  runCheck,
   heavyLock: (script, args) =>
     spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' })
       .status ?? 1,

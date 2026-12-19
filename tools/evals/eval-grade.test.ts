@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import type { CheckResults } from './eval-layout.ts';
 import {
   gradeRunDir,
   grading,
@@ -22,7 +23,12 @@ import {
   timing,
   toolUsedVerdict,
 } from './eval-grade.ts';
-import { resultFile, type Assertion } from './eval-layout.ts';
+import {
+  readEvalMetadata,
+  resultFile,
+  writeEvalMetadata,
+  type Assertion,
+} from './eval-layout.ts';
 import { isRecord } from './json-values.ts';
 import type { ToolCall } from './eval-transcript.ts';
 import { slimOutput } from './slim-output.ts';
@@ -221,8 +227,62 @@ test('isExpectation takes a text, a pass and evidence; listed refuses a list wit
   });
 });
 
+const testsPass: Assertion = {
+  name: 'tests-pass',
+  text: 'The tests pass.',
+  withOnly: false,
+  toolUsed: null,
+  command: ['node', '--test'],
+};
+
+test('grading passes a check whose command exited 0 after the session, with its last output line', () => {
+  const graded = grading([], [testsPass], [], {
+    sessionError: null,
+    checks: { 'tests-pass': { status: 0, output: 'ℹ tests 4\nℹ fail 0\n' } },
+  });
+
+  assert.deepEqual(graded.expectations, [
+    {
+      name: 'tests-pass',
+      text: 'The tests pass.',
+      withOnly: false,
+      passed: true,
+      evidence: 'node --test exited 0: ℹ fail 0',
+    },
+  ]);
+});
+
+test('grading fails a check that exited otherwise, or that never ran, and says which', () => {
+  const evidence = (checks: CheckResults) =>
+    grading([], [testsPass], [], {
+      sessionError: null,
+      checks,
+    }).expectations.map(({ passed, evidence }) => [passed, evidence]);
+
+  assert.deepEqual(
+    [
+      ...evidence({ 'tests-pass': { status: 1, output: 'ℹ fail 2\n\n' } }),
+      ...evidence({
+        'tests-pass': { status: null, output: 'spawn node ENOENT' },
+      }),
+      ...evidence({}),
+    ],
+    [
+      [false, 'node --test exited 1: ℹ fail 2'],
+      [false, 'node --test did not finish: spawn node ENOENT'],
+      [
+        false,
+        'node --test never ran: the run recorded no result for this check',
+      ],
+    ],
+  );
+});
+
 test('grading fails every assertion with the reason when the session gave no result', () => {
-  const graded = grading([], [hotspots, judged], [], 'It timed out.');
+  const graded = grading([], [hotspots, judged], [], {
+    sessionError: 'It timed out.',
+    checks: {},
+  });
 
   assert.deepEqual(
     [
@@ -434,6 +494,50 @@ function callCountOf(runDir: string): number {
     .split('\n')
     .filter(Boolean).length;
 }
+
+test('gradeRunDir grades a check from the results the run wrote to outputs/checks.json', () => {
+  const { runDir, projects } = run();
+  const evalDir = dirname(dirname(runDir));
+  writeEvalMetadata(evalDir, {
+    ...readEvalMetadata(evalDir),
+    assertions: [testsPass],
+  });
+  writeFileSync(
+    `${runDir}/outputs/checks.json`,
+    JSON.stringify({ 'tests-pass': { status: 0, output: 'ℹ fail 0' } }),
+  );
+
+  gradeRunDir(runDir, projects);
+
+  assert.deepEqual(
+    gradingOf(runDir).expectations.map(({ name, passed }) => [name, passed]),
+    [['tests-pass', true]],
+  );
+});
+
+test('gradeRunDir refuses a checks.json that is not a record of exit statuses and output', () => {
+  const refusals = [
+    [],
+    { 'tests-pass': { status: '0', output: '' } },
+    { 'tests-pass': { status: 0 } },
+  ].map((checks) => {
+    const { runDir, projects } = run();
+    writeFileSync(`${runDir}/outputs/checks.json`, JSON.stringify(checks));
+
+    try {
+      gradeRunDir(runDir, projects);
+
+      return 'graded';
+    } catch (error) {
+      return (
+        error instanceof Error &&
+        error.message.endsWith('is not a record of check results')
+      );
+    }
+  });
+
+  assert.deepEqual(refusals, [true, true, true]);
+});
 
 test('gradeRunDir writes timing, calls, final report and grading from the run output and transcript', () => {
   const { runDir, projects } = run();

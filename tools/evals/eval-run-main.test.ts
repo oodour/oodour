@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { muirTestEach } from '@muirjs/madrox-node-test';
 import { setImmediate } from 'node:timers/promises';
-import { main, type RunDeps } from './eval-run.ts';
+import { checkEnvironment, main, type RunDeps } from './eval-run.ts';
 import { isRecord, readJson } from './json-values.ts';
 
 interface Round {
@@ -46,8 +46,8 @@ function round(demoFrontMatter = 'allowed_tools: [Read]'): Round {
   const iteration = `${root}/iteration-1`;
   const workRoot = `${root}/work`;
 
-  writeCase(`${root}/cases/demo`, demoFrontMatter);
-  writeCase(`${root}/cases/other`, 'allowed_tools: [Read]');
+  writeCase(`${root}/oodour-change/demo`, demoFrontMatter);
+  writeCase(`${root}/oodour-change/other`, 'allowed_tools: [Read]');
   mkdirSync(iteration, { recursive: true });
   writeFileSync(
     `${iteration}/iteration.json`,
@@ -55,7 +55,7 @@ function round(demoFrontMatter = 'allowed_tools: [Read]'): Round {
       configs: { first: { plugin: null }, second: { plugin: null } },
       models: ['claude-opus-5-5'],
       runs: { 'claude-opus-5-5': 1 },
-      cases: [`${root}/cases/demo`, `${root}/cases/other`],
+      cases: [`${root}/oodour-change/demo`, `${root}/oodour-change/other`],
     }),
   );
 
@@ -82,6 +82,8 @@ interface Recorded {
   readonly logs: string[];
   readonly warnings: string[];
   readonly waits: number[];
+  /** Each check's command and working folder, in order. */
+  readonly checks: string[];
 }
 
 /**
@@ -98,6 +100,7 @@ function recorded(
   const logs: string[] = [];
   const warnings: string[] = [];
   const waits: number[] = [];
+  const checks: string[] = [];
   let clock = 0;
   const deps: RunDeps = {
     slimRun: (runSlim, args, out) => {
@@ -128,9 +131,14 @@ function recorded(
     },
     pid: 4242,
     now: () => clock,
+    runCheck: (command, cwd) => {
+      checks.push(`${command.join(' ')} in ${cwd}`);
+
+      return Promise.resolve({ status: 0, output: 'ℹ fail 0\n' });
+    },
   };
 
-  return { deps, calls, sessions, logs, warnings, waits };
+  return { deps, calls, sessions, logs, warnings, waits, checks };
 }
 
 const runDir = ({ iteration }: Round, config: string): string =>
@@ -251,6 +259,92 @@ test('main run starts each run without a result through run-slim, reports each, 
     ],
   );
 });
+
+test("main run runs each check grader's command in the run's working copy after its session, and records how it ended", async () => {
+  const fixture = round();
+  writeFileSync(
+    `${dirname(fixture.iteration)}/oodour-change/demo/graders/tests-pass.md`,
+    '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
+  );
+  await main(['setup', fixture.iteration, ...fixture.options], recorded().deps);
+  const { deps, checks, sessions } = recorded();
+
+  await main(['run', fixture.iteration, ...fixture.options], deps);
+
+  assert.deepEqual(
+    [
+      checks.toSorted(),
+      readJson(`${runDir(fixture, 'first')}/outputs/checks.json`),
+    ],
+    [
+      ['first', 'second']
+        .map(
+          (config) => `node --test in ${workCopyOf(fixture, sessions, config)}`,
+        )
+        .toSorted(),
+      { 'tests-pass': { status: 0, output: 'ℹ fail 0\n' } },
+    ],
+  );
+});
+
+test("main run books each check grader's time limit in the heavy-lock slot, beside the session's", async () => {
+  const fixture = round();
+  const graders = `${dirname(fixture.iteration)}/oodour-change/demo/graders`;
+  writeFileSync(
+    `${graders}/tests-pass.md`,
+    '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
+  );
+  writeFileSync(
+    `${graders}/builds.md`,
+    '---\ntype: check\ncommand: [node, build.ts]\n---\n\nIt builds.\n',
+  );
+  await main(['setup', fixture.iteration, ...fixture.options], recorded().deps);
+  const { deps, calls } = recorded([0]);
+
+  await main(
+    [
+      'run',
+      fixture.iteration,
+      ...fixture.options,
+      ...lockOptions,
+      '--concurrency',
+      '2',
+    ],
+    deps,
+  );
+
+  assert.match(
+    calls.find((call) => call.includes('acquire')) ?? '',
+    / --minutes 21 /,
+  );
+});
+
+test('checkEnvironment hands a check only the variables a program needs to start, never the runner secrets', () => {
+  assert.deepEqual(
+    checkEnvironment({
+      Path: 'C:/bin',
+      SystemRoot: 'C:/Windows',
+      TEMP: 'C:/t',
+      ANTHROPIC_API_KEY: 'secret',
+      GH_TOKEN: 'secret',
+    }),
+    { Path: 'C:/bin', SystemRoot: 'C:/Windows', TEMP: 'C:/t' },
+  );
+});
+
+// The working copy a configuration's session ran in, from the `--cwd` it was given.
+function workCopyOf(
+  fixture: Round,
+  sessions: readonly (readonly string[])[],
+  config: string,
+): string {
+  const args =
+    sessions.find((session) =>
+      session.includes(`${runDir(fixture, config)}/outputs/result.json`),
+    ) ?? [];
+
+  return String(args[args.indexOf('--cwd') + 1]);
+}
 
 test('main run reports a session the usage limit stopped as limit, and one that ended without an exit code as 1', async () => {
   const fixture = await setUpRound();
