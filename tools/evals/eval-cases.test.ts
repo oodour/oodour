@@ -119,11 +119,11 @@ test('a check grader takes the command it runs in the work copy, and counts for 
   assert.deepEqual(
     [
       parseGrader(
-        'graders/tests-pass.md',
+        'evals/oodour-change/c/graders/tests-pass.md',
         '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
       ),
       parseGrader(
-        'graders/tests-pass.md',
+        'evals/oodour-change/c/graders/tests-pass.md',
         '---\ntype: check\ncommand: [npm, test]\narm: with-only\n---\n\nThe tests pass.\n',
       ),
     ],
@@ -143,6 +143,20 @@ test('a check grader takes the command it runs in the work copy, and counts for 
         command: ['npm', 'test'],
       },
     ],
+  );
+});
+
+test('a check grader outside the oodour-change suite refuses, since its scaffold may hold code from elsewhere', () => {
+  assert.throws(
+    () =>
+      parseGrader(
+        'evals/oodour-real/c/graders/tests-pass.md',
+        '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
+      ),
+    {
+      message:
+        'evals/oodour-real/c/graders/tests-pass.md: a check grader runs on the host, so only a case in evals/oodour-change/ may hold one',
+    },
   );
 });
 

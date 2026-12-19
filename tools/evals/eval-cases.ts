@@ -2,7 +2,7 @@
 // case.yaml for a case with a scaffold script), so the hybrid runner and `claude plugin eval` share their cases.
 // Repository-only; nothing here ships with the plugin.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { parse } from 'yaml';
 import {
   type Assertion,
@@ -144,6 +144,14 @@ function checkGrader(
   if (!isCommand(command)) {
     throw new Error(
       `${file}: a check grader needs a command, a list of strings`,
+    );
+  }
+
+  // The suite folder holds the case folder, which holds `graders/`. Its scaffolds are written in this repository, so
+  // no checked-out code from elsewhere runs on the host.
+  if (basename(dirname(dirname(dirname(file)))) !== 'oodour-change') {
+    throw new Error(
+      `${file}: a check grader runs on the host, so only a case in evals/oodour-change/ may hold one`,
     );
   }
 

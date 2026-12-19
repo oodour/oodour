@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { muirTestEach } from '@muirjs/madrox-node-test';
 import { setImmediate } from 'node:timers/promises';
-import { main, type RunDeps } from './eval-run.ts';
+import { checkEnvironment, main, type RunDeps } from './eval-run.ts';
 import { isRecord, readJson } from './json-values.ts';
 
 interface Round {
@@ -46,8 +46,8 @@ function round(demoFrontMatter = 'allowed_tools: [Read]'): Round {
   const iteration = `${root}/iteration-1`;
   const workRoot = `${root}/work`;
 
-  writeCase(`${root}/cases/demo`, demoFrontMatter);
-  writeCase(`${root}/cases/other`, 'allowed_tools: [Read]');
+  writeCase(`${root}/oodour-change/demo`, demoFrontMatter);
+  writeCase(`${root}/oodour-change/other`, 'allowed_tools: [Read]');
   mkdirSync(iteration, { recursive: true });
   writeFileSync(
     `${iteration}/iteration.json`,
@@ -55,7 +55,7 @@ function round(demoFrontMatter = 'allowed_tools: [Read]'): Round {
       configs: { first: { plugin: null }, second: { plugin: null } },
       models: ['claude-opus-5-5'],
       runs: { 'claude-opus-5-5': 1 },
-      cases: [`${root}/cases/demo`, `${root}/cases/other`],
+      cases: [`${root}/oodour-change/demo`, `${root}/oodour-change/other`],
     }),
   );
 
@@ -263,7 +263,7 @@ test('main run starts each run without a result through run-slim, reports each, 
 test("main run runs each check grader's command in the run's working copy after its session, and records how it ended", async () => {
   const fixture = round();
   writeFileSync(
-    `${dirname(fixture.iteration)}/cases/demo/graders/tests-pass.md`,
+    `${dirname(fixture.iteration)}/oodour-change/demo/graders/tests-pass.md`,
     '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
   );
   await main(['setup', fixture.iteration, ...fixture.options], recorded().deps);
@@ -289,7 +289,7 @@ test("main run runs each check grader's command in the run's working copy after 
 
 test("main run books each check grader's time limit in the heavy-lock slot, beside the session's", async () => {
   const fixture = round();
-  const graders = `${dirname(fixture.iteration)}/cases/demo/graders`;
+  const graders = `${dirname(fixture.iteration)}/oodour-change/demo/graders`;
   writeFileSync(
     `${graders}/tests-pass.md`,
     '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
@@ -316,6 +316,19 @@ test("main run books each check grader's time limit in the heavy-lock slot, besi
   assert.match(
     calls.find((call) => call.includes('acquire')) ?? '',
     / --minutes 21 /,
+  );
+});
+
+test('checkEnvironment hands a check only the variables a program needs to start, never the runner secrets', () => {
+  assert.deepEqual(
+    checkEnvironment({
+      Path: 'C:/bin',
+      SystemRoot: 'C:/Windows',
+      TEMP: 'C:/t',
+      ANTHROPIC_API_KEY: 'secret',
+      GH_TOKEN: 'secret',
+    }),
+    { Path: 'C:/bin', SystemRoot: 'C:/Windows', TEMP: 'C:/t' },
   );
 });
 

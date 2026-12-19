@@ -834,9 +834,36 @@ function bashScaffold(script: string, cwd: string): void {
   }
 }
 
+// The variables a check may see: enough for a program to start and find a temporary folder. A check runs code the
+// session wrote, so the runner's tokens and keys stay out.
+const checkVariables = new Set([
+  'path',
+  'pathext',
+  'systemroot',
+  'windir',
+  'comspec',
+  'temp',
+  'tmp',
+  'tmpdir',
+  'home',
+  'userprofile',
+  'lang',
+]);
+
+export function checkEnvironment(
+  environment: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(environment).filter(([name]) =>
+      checkVariables.has(name.toLowerCase()),
+    ),
+  );
+}
+
 // No shell, so a check names a program file such as `node`; on Windows `npm` is `npm.cmd` and would not start. `node`
 // runs as this runner's own Node.js, whatever PATH finds first. The output kept is the end, where a test runner prints
-// its summary; a check that does not start, or runs past its limit, ends with status null.
+// its summary; a check that runs past its limit ends with status null, and one whose program is missing with a
+// negative status.
 function runCheck(
   command: readonly string[],
   cwd: string,
@@ -844,6 +871,7 @@ function runCheck(
   const [program = '', ...args] = command;
   const child = spawn(program === 'node' ? process.execPath : program, args, {
     cwd,
+    env: checkEnvironment(process.env),
     timeout: checkMinutes * 60_000,
   });
   let output = '';
