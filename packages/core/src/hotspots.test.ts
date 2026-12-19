@@ -212,6 +212,28 @@ describe('quadrantWithoutHistory', () => {
 });
 
 describe('isTest', () => {
+  it('knows a file in a test, tests, spec or e2e folder as a test file, the folders the lint presets treat as tests', () => {
+    const files = [
+      'tests/setup.ts',
+      'test/a.ts',
+      'spec/b.ts',
+      'src/e2e/c.ts',
+      'src/contest/d.ts',
+      'latest/e.ts',
+      'src/specs/f.ts',
+    ];
+
+    assert.deepEqual(files.map(isTest), [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
   it('knows a test file by .test or .spec, or a __tests__ folder', () => {
     const files = [
       'src/a.test.ts',

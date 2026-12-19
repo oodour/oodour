@@ -59,9 +59,14 @@ export interface Ranked {
   readonly rows: readonly (FileMeasures & { readonly quadrant: Quadrant })[];
 }
 
-/** True for a test file by its name: `.test.` or `.spec.` before a JavaScript or TypeScript extension, or `__tests__/`. */
+/**
+ * True for a test file: `.test.` or `.spec.` before a JavaScript or TypeScript extension, or a file in a `__tests__`,
+ * `test`, `tests`, `spec` or `e2e` folder, the folders the ESLint presets treat as tests.
+ */
 export function isTest(file: string): boolean {
-  return /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)__tests__\//.test(file);
+  return /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?|spec|e2e)\//.test(
+    file,
+  );
 }
 
 /**
