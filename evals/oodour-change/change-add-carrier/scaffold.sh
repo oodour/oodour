@@ -14,6 +14,20 @@ cat > package.json <<'EOF'
 }
 EOF
 
+cat > tsconfig.json <<'EOF'
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  }
+}
+EOF
+
 cat > src/shipping.ts <<'EOF'
 export type Carrier = 'post' | 'courier';
 
