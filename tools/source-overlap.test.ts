@@ -604,9 +604,19 @@ test('a draft folder inside the store or holding it is refused, so no file name 
   assert.equal(main([parent], store), 2);
   assert.equal(main([draft, parent], store), 2);
   assert.deepEqual(printed, [
-    '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it',
-    '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it',
-    '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it',
+    '[ERROR] a draft names a file inside the store, the store, a folder inside it, or a folder that holds it',
+    '[ERROR] a draft names a file inside the store, the store, a folder inside it, or a folder that holds it',
+    '[ERROR] a draft names a file inside the store, the store, a folder inside it, or a folder that holds it',
+  ]);
+});
+
+test('a draft file inside the store is refused, so its name is not printed', (t) => {
+  const store = syntheticStore();
+  const printed = capturedOutput(t);
+
+  assert.equal(main([join(store, 'book', 'ch1.md')], store), 2);
+  assert.deepEqual(printed, [
+    '[ERROR] a draft names a file inside the store, the store, a folder inside it, or a folder that holds it',
   ]);
 });
 
@@ -620,8 +630,8 @@ test('a draft folder that is a link to the store or to a folder holding it is re
   assert.equal(main([join(links, 'to-store')], store), 2);
   assert.equal(main([join(links, 'to-parent')], store), 2);
   assert.deepEqual(printed, [
-    '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it',
-    '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it',
+    '[ERROR] a draft names a file inside the store, the store, a folder inside it, or a folder that holds it',
+    '[ERROR] a draft names a file inside the store, the store, a folder inside it, or a folder that holds it',
   ]);
 });
 
@@ -643,7 +653,7 @@ test('a draft folder named by its short 8.3 path is refused like its long path',
 
   assert.equal(main([parent], store), 2);
   assert.deepEqual(printed, [
-    '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it',
+    '[ERROR] a draft names a file inside the store, the store, a folder inside it, or a folder that holds it',
   ]);
 });
 
