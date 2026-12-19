@@ -79,11 +79,7 @@ function withOnly(arm: unknown, tool: unknown, file: string): boolean {
 // `tool: Skill` grader without an `arm` counts as with-only, as `claude plugin eval` counts it.
 export function parseGrader(file: string, text: string): Assertion {
   const { data, body } = frontMatter(text, file);
-  const { type } = data;
-  const read =
-    type === 'llm' || type === 'tool_used' || type === 'check'
-      ? graderReaders[type]
-      : undefined;
+  const read = graderReaders.get(data['type']);
 
   if (read === undefined) {
     throw new Error(`${file}: type must be tool_used, llm or check`);
@@ -99,18 +95,23 @@ type GraderReader = (
   file: string,
 ) => Assertion;
 
-const graderReaders: Readonly<
-  Record<'llm' | 'tool_used' | 'check', GraderReader>
-> = {
-  llm: (name, body, { arm }, file) => ({
-    name,
-    text: body,
-    withOnly: withOnly(arm, undefined, file),
-    toolUsed: null,
-  }),
-  tool_used: toolUsedGrader,
-  check: checkGrader,
-};
+// Keyed by the front matter's `type`, whatever value it holds, so an unknown type finds no reader.
+const graderReaders: ReadonlyMap<unknown, GraderReader> = new Map<
+  unknown,
+  GraderReader
+>([
+  [
+    'llm',
+    (name, body, { arm }, file) => ({
+      name,
+      text: body,
+      withOnly: withOnly(arm, undefined, file),
+      toolUsed: null,
+    }),
+  ],
+  ['tool_used', toolUsedGrader],
+  ['check', checkGrader],
+]);
 
 function toolUsedGrader(
   name: string,
