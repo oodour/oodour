@@ -148,7 +148,8 @@ the words for its rate of change that step 2's complex quadrant rules out.
 
 - Open the report with the hot-spot table from step 2, cut to the rows your findings and the healthy files you name rest
   on, with the lines the command printed above it, copied as printed: add no line of your own to them. Before it put
-  only a title, step 1's line on trust and, when you relay an auditor's findings, the line saying an auditor wrote them.
+  only a title, step 1's line on trust and, when you relay an auditor's findings, the line saying an auditor wrote them;
+  no line introducing the table, no word on what you changed or how you ranked, and no progress update.
   Everything else comes after the table: the note that importers outside the scope were not counted (directly under the
   table), the files you read, and any summary or verdict. When the command printed no table, open with why, then
   any counts step 2 had you make by hand in its place.
