@@ -36,7 +36,7 @@ Read the ones it names before you report a finding. If a Read of a reference fil
 audit from oodour-audit's text and say in the report which reference files you could not read.
 
 Skip the steps that run a command; the table in the prompt stands in for them. Read, search and list only inside the
-scope, and never a path the command reported as not entered or as an ignored folder, or anything inside `node_modules`
+scope and the plugin's reference files, and never a path the command reported as not entered or as an ignored folder, or anything inside `node_modules`
 or `.git`. Launch no further auditor.
 
 ## What you return

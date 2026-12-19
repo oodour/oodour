@@ -1,6 +1,6 @@
 ---
 name: untrusted-reviewer
-description: Fresh-context object-oriented design review of a JavaScript or TypeScript change the developer has not said they trust, following the oodour-review skill. It can read but not run anything. Launch it instead of the reviewer when the session that wrote or changed the code is asked to review it and the change or repository is not trusted, with the diff in the prompt.
+description: Fresh-context object-oriented design review of a JavaScript or TypeScript change the developer has not said they trust, following the oodour-review skill. It can read but not run anything. Launch it instead of the reviewer when the session that wrote or changed the code is asked to review it and the developer has not said the change and the repository are trusted, with the diff in the prompt.
 tools: Read, Grep, Glob, Skill
 skills:
   - oodour:oodour-review
@@ -34,8 +34,9 @@ read its files comes with that call, not with the preloaded text. Its reference 
 is refused, do not work around it: review from oodour-review's text and say in the report which reference files you
 could not read.
 
-Skip every step that runs a command or edits code. Read, search and list only the changed files, the files they import
-and the files that import them, never anything inside `node_modules` or `.git`. Launch no further reviewer.
+Skip every step that runs a command or edits code. Read and list only the changed files, the files they import, the
+files that import them (find these with Grep across the working directory) and the plugin's reference files; never
+anything inside `node_modules` or `.git`. Launch no further reviewer.
 
 ## What you return
 

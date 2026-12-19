@@ -191,7 +191,9 @@ skill scripts"): erasable-syntax TypeScript with `.test.ts` tests on Node.js 22,
   shell is in reach while they read its text (Lars, 2026-12-19, "1-7: OK" to Claude's recommendation: "add an
   untrusted-only auditor with Read, Grep and Glob, and keep the full-tool auditor for trusted audits"; then "1-4: OK"
   to the same for the reviewer, with the diff passed in its prompt). Skill is added so each can load its skill, whose
-  call grants the reads of the reference files.
+  call grants the reads of the reference files. Skill opens no shell: a `context: fork` skill started from such an
+  agent ran with the same four tools, also with `agent: general-purpose`, and a skill's injected command went through
+  the permission check (spikes in slim `claude -p` sessions, 2026-12-19).
 - The review and audit collect OOdour's metrics and smells through the published OOdour ESLint and Fallow packages,
   which the skills offer to install and set up for the session or for good; until those packages are published, evals
   and slim `claude -p` runs use builds packed from `packages/` (Lars, 2026-11-25: "Wait for lz-oop ESLint/Fallow

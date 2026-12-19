@@ -16,13 +16,13 @@ behaviour, is the object-oriented form.
 - **It chooses which object to use.** One conditional that maps a kind to an object is fine, and some such choice is
   unavoidable. Keep it.
 - **It does the work for each kind.** Branches that compute, format or decide something per kind point to a missing
-  object per kind once a second switch repeats them or a change grows them. Every new kind adds a branch here and in each
+  object per kind once a change adds a kind or a second switch repeats them. Every new kind adds a branch here and in each
   place that switches on the same value.
 
 **Discriminated unions in TypeScript.** A union of object types told apart by a literal field such as `kind` is a fine
 shape for data that crosses a boundary: API messages, parsed JSON, store actions.
 
-- **Turn the tag into an object where the data arrives** once kinds keep growing or more than one place switches on the
+- **Turn the tag into an object where the data arrives** once a change adds a kind or a second place switches on the
   tag. A factory reads the `kind` field there, once, and its `switch` only chooses an object: the choosing conditional
   above, in its one place. See Factory forms for the `switch` the compiler checks.
 - **A single `switch` over the union that does each kind's work is a place to look,** not yet a finding. Leave it while
@@ -33,17 +33,17 @@ shape for data that crosses a boundary: API messages, parsed JSON, store actions
   the edits.
 - **Nicer syntax is still the doing kind.** Easier conditionals tempt people away from new objects. A `ts-pattern` match
   or a `switch (true)` that does each kind's work is judged as the `switch` above: a place to look while it stands
-  alone, a finding once it repeats or a change grows it.
+  alone, a finding once a change adds a kind or a second switch repeats it.
 - **A `switch` a framework or boundary requires is a factory at the edge**: a reducer, a message or event dispatcher, a
   command-line or HTTP router. Each branch only picks the handler object, and every handler answers one shared message
   and reads the raw input itself; the branch translates nothing. A typed table (`satisfies Record<Kind, Handler>`) or
   handlers that each say whether they take an input are the same choice in another form. A reducer branch that computes
-  the next state does the work: a place to look, as above, and a finding once that reducer's kinds grow or a second
+  the next state does the work: a place to look, as above, and a finding once a change adds a kind or a second
   `switch` repeats them. The reasons: objects are built near the edge from raw input and used
-  further in; once kinds keep growing, outside input becomes an object as early as possible; and a switch, a lookup table and a naming-convention
+  further in; once a change adds a kind or a second switch repeats it, outside input becomes an object as early as possible; and a switch, a lookup table and a naming-convention
   lookup are one conditional written three ways, with a name-to-class table counted as configuration rather than logic.
 
-Avoid, once a second switch repeats it or a new kind arrives: the conditional does each kind's work, so a new room kind
+Avoid, once a change adds a kind or a second switch repeats it: the conditional does each kind's work, so a new room kind
 edits this function and every other `switch` on `kind`.
 
 ```ts

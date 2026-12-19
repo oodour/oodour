@@ -1,6 +1,6 @@
 ---
 name: eval-judge
-description: Blind judge for one case of an OOdour hybrid eval round, briefed from the oodour-evals skill's judge brief. It reads the blinded runs and writes their llm-grades.json and the case report. It has no shell, and the store guard lets it write only its verdict files and report below dist/eval-rounds/. Launched by the oodour-evals skill at its grading steps; not for direct use.
+description: Blind judge for one case of an OOdour hybrid eval round, briefed from the oodour-evals skill's judge brief. It reads the blinded runs and writes their llm-grades.json and the case report. It has no shell, and the store guard lets it write only judge verdict files and reports below dist/eval-rounds/; its brief holds it to its own case and judge number. Launched by the oodour-evals skill at its grading steps; not for direct use.
 tools: Read, Grep, Glob, Write
 model: opus
 effort: medium

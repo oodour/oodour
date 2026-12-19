@@ -134,8 +134,8 @@ To have every `switch` over a union checked without writing a `default` each tim
 configs, so enable it by name. Leave its `considerDefaultExhaustiveForUnions` option off (the default), so that a
 `default` does not hide a kind added later.
 
-When the kind arrives as the tag of a discriminated union (an API message, parsed JSON, a store action) and kinds keep
-growing or a second place switches on the tag, call the factory where the data arrives and pass the object on: later code sends messages to the `Plan` and never reads `kind`
+When the kind arrives as the tag of a discriminated union (an API message, parsed JSON, a store action) and a change
+adds a kind or a second place switches on the tag, call the factory where the data arrives and pass the object on: later code sends messages to the `Plan` and never reads `kind`
 again. When a `switch` over the union does each kind's work, Choosing versus doing in
 [variants-and-conditionals.md](variants-and-conditionals.md) says when it is a place to look and when a finding,
 exhaustive or not.
