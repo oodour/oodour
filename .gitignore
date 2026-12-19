@@ -12,4 +12,5 @@ dist/
 .nx/polygraph
 .claude/worktrees
 .claude/settings.local.json
+.claude/oracle-curator-entry
 .env.local

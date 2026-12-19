@@ -7,6 +7,7 @@ import type {
   ToolCallInput,
 } from 'claude-code';
 import {
+  curatorEntryFile,
   decide,
   failedReason,
   type GuardCall,
@@ -57,10 +58,19 @@ async function verdict(
     cwd: await $.session.cwd(),
   };
   const owners = await transcriptOwners($, call);
+  const projectDir = await $.session.root();
+  // Read only for a curator: no other agent's calls depend on it.
+  const curatorEntry =
+    call.agentType === 'oracle-curator'
+      ? await $.fs
+          .read(`${projectDir}\\${curatorEntryFile}`)
+          .catch(() => undefined)
+      : undefined;
 
   return decide(call, {
     agentTypeOf: (path) => owners.get(path),
-    projectDir: await $.session.root(),
+    projectDir,
+    curatorEntry,
   });
 }
 

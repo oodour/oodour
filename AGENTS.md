@@ -64,7 +64,7 @@ ban, ask Lars instead of shipping the ban.
 | A drafted document checked against a source | Check it yourself from memory | Run `oracle-reviewer` with the draft paths and one entry's index path |
 | To know which works exist | List or glob the store | Read `.oracle/README.md`, the one file outside the agents you may open |
 | To know whether a text copies a source | Compare by hand | `node tools/source-overlap.ts <file>` (prints positions, never text) |
-| A source added or fixed | Write into `.oracle/` | Brief the `oracle-curator` agent, or ask Lars to run the command with `!` |
+| A source added or fixed | Write into `.oracle/` | Write the entry's folder name alone to `.claude/oracle-curator-entry`, then brief the `oracle-curator` agent; or ask Lars to run the command with `!` |
 | To search the repository | Run an unscoped `find`, `ls -R`, `Get-ChildItem -Recurse` or `tree` from the root | Scope the search to the directory you mean |
 | To search for the string `.oracle` | Pass it in a shell command | Use the Grep tool with a path outside the store |
 

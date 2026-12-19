@@ -3,8 +3,9 @@
 // Rules and permitted routes: AGENTS.md, "Oracle firewall".
 
 import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import {
+  curatorEntryFile,
   decide,
   failedReason,
   metaPathOf,
@@ -13,10 +14,22 @@ import {
 import { denyOutput, type HookInput, readHookInput } from './hook-input.ts';
 
 export {
+  curatorEntryFrom,
   decide,
   type DecideOptions,
   storePath,
 } from '../mods/oracle-guard/hooks/decide.ts';
+
+// Undefined when there is no project directory or no entry file.
+function curatorEntryIn(projectDir: string | undefined): string | undefined {
+  try {
+    return projectDir === undefined
+      ? undefined
+      : readFileSync(join(projectDir, curatorEntryFile), 'utf8');
+  } catch {
+    return undefined;
+  }
+}
 
 // Undefined when the metadata file beside the transcript cannot be read.
 function transcriptOwner(path: string): string | undefined {
@@ -34,9 +47,12 @@ export function run(
   let reason: string | undefined;
 
   try {
+    const projectDir = process.env['CLAUDE_PROJECT_DIR'];
+
     reason = decide(read(), {
       agentTypeOf: transcriptOwner,
-      projectDir: process.env['CLAUDE_PROJECT_DIR'],
+      projectDir,
+      curatorEntry: curatorEntryIn(projectDir),
     });
   } catch (error) {
     reason = failedReason(

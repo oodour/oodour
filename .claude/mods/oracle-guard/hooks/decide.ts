@@ -70,7 +70,22 @@ const writeTools: ReadonlySet<string> = new Set([
 ]);
 
 const curatorWriteReason =
-  'oracle-guard: the oracle-curator writes only inside the sealed store (.oracle/). A file it wrote anywhere else would carry store text to other agents.';
+  'oracle-guard: the oracle-curator writes only inside the store entry named in .claude/oracle-curator-entry, and the listing .oracle/README.md. A file it wrote anywhere else would carry store text to other agents or into another entry.';
+
+const noEntryReason =
+  'oracle-guard: no store entry is named for the oracle-curator. Before launching it, the driver writes the entry folder name alone to .claude/oracle-curator-entry.';
+
+// The driver names the entry a curator run may write in, so that a fetched page cannot steer the curator into another entry.
+export const curatorEntryFile = '.claude\\oracle-curator-entry';
+
+// One folder name on one line; anything else names no entry.
+export function curatorEntryFrom(text: string): string | undefined {
+  const entry = text.trim();
+
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(entry) && !entry.includes('..')
+    ? entry
+    : undefined;
+}
 
 const lowThresholdReason =
   "oracle-guard: run `node tools/source-overlap.ts` with `--min-words` 6 or more. A lower threshold turns the tool into a probe of the source's wording.";
@@ -251,6 +266,8 @@ export interface DecideOptions {
   readonly agentTypeOf?: (path: string) => string | undefined;
   // The project directory: CLAUDE_PROJECT_DIR in the hook process, the session's root in the mod.
   readonly projectDir?: string | undefined;
+  // The text of curatorEntryFile, read for a curator's calls; undefined when there is none.
+  readonly curatorEntry?: string | undefined;
 }
 
 // Without a reader of transcript owners, no owner is known.
@@ -259,7 +276,7 @@ const ownerUnknown = (): undefined => undefined;
 // The reason to deny the call, or undefined to let it run.
 export function decide(
   call: GuardCall,
-  { agentTypeOf = ownerUnknown, projectDir }: DecideOptions = {},
+  { agentTypeOf = ownerUnknown, projectDir, curatorEntry }: DecideOptions = {},
 ): string | undefined {
   const toolName = toolNameOf(call);
   // Stryker disable next-line StringLiteral: no agent set holds the fallback name, so a missing agent type is judged alike
@@ -274,7 +291,7 @@ export function decide(
   }
 
   if (curators.has(agentType) && writeTools.has(toolName)) {
-    return curatorWriteVerdict(call, projectDir);
+    return curatorWriteVerdict(call, projectDir, curatorEntry);
   }
 
   if (isPermittedRoute(call, { toolName, agentType, projectDir })) {
@@ -286,24 +303,32 @@ export function decide(
     : undefined;
 }
 
-// Inside means below this project's store folder, compared case-insensitively as Windows paths are.
+// Inside means below the named entry's folder in this project's store, or the store's listing, compared
+// case-insensitively as Windows paths are.
 function curatorWriteVerdict(
   call: GuardCall,
   projectDir: string | undefined,
+  curatorEntry: string | undefined,
 ): string | undefined {
-  const store =
-    projectDir === undefined
-      ? undefined
-      : `${resolvePath(projectDir, '.oracle').toLowerCase()}\\`;
+  if (projectDir === undefined) {
+    return curatorWriteReason;
+  }
+
+  const store = resolvePath(projectDir, '.oracle').toLowerCase();
+  const entry = curatorEntryFrom(curatorEntry ?? '');
+  const allowed = (resolved: string): boolean =>
+    resolved === `${store}\\readme.md` ||
+    (entry !== undefined &&
+      resolved.startsWith(`${store}\\${entry.toLowerCase()}\\`));
   const inside = (path: string): boolean =>
-    store !== undefined &&
-    // Stryker disable next-line StringLiteral: unreachable, since store is set only when projectDir is
-    resolvePath(call.cwd ?? projectDir ?? '', path)
-      .toLowerCase()
-      .startsWith(store);
+    allowed(resolvePath(call.cwd ?? projectDir, path).toLowerCase());
 
   // Stryker disable next-line MethodExpression: every write tool names one path, so every and some agree
-  return targets(call).every(inside) ? undefined : curatorWriteReason;
+  if (targets(call).every(inside)) {
+    return undefined;
+  }
+
+  return entry === undefined ? noEntryReason : curatorWriteReason;
 }
 
 interface RouteContext {
