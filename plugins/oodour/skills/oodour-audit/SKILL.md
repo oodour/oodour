@@ -94,9 +94,10 @@ per production file, named from the repository's top folder:
   the files of this scope against each other, so read them as where to look first, not as limits.
 
 When the command cannot run, say why in the report and count by hand: importers by searching the scope's imports for the
-file's name, and complexity by reading the largest functions; count commits per file from
+file's name, and complexity by reading the largest functions. In a trusted audit only, count commits per file from
 `git log --since="12 months ago" --format= --name-only -- <scope>` and complexity from the repository's ESLint with the
-`complexity` rule added on the command line (`--rule`). When the command refuses a device path to a local folder, such
+`complexity` rule added on the command line (`--rule`); in an untrusted one, run neither and say commits were not
+counted. When the command refuses a device path to a local folder, such
 as `\\?\D:\repo`, run it again on the plain path (`D:\repo`). When it refuses a scope that is or leads to a network
 path, or the trusted command refuses a repository whose Git metadata names a network path, puts its work tree somewhere
 else or borrows objects from another repository, say so in the report and do not count by hand: that would read the
