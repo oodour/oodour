@@ -224,7 +224,7 @@ function isFlagType(type: TSESTree.TypeNode): boolean {
 /** The body tests the parameter's value to choose which code runs. */
 function isBranchedOn(variable: Variable): boolean {
   return variable.references.some(({ identifier }) =>
-    isTest(conditionOf(identifier)),
+    isConditionTest(conditionOf(identifier)),
   );
 }
 
@@ -251,7 +251,7 @@ function carriesTruth(node: TSESTree.Node): boolean {
 
 const equalityOperators = new Set(['===', '!==', '==', '!=']);
 
-function isTest(node: TSESTree.Node): boolean {
+function isConditionTest(node: TSESTree.Node): boolean {
   const { parent } = node;
 
   switch (parent?.type) {
