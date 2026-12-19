@@ -141,8 +141,14 @@ export interface CheckedAssertion extends Grader {
   readonly toolUsed: ToolUsedCheck;
 }
 
+// A `check` grader: a command run in the run's work copy after the session, which passes on exit status 0.
+export interface CommandAssertion extends Grader {
+  readonly toolUsed: null;
+  readonly command: readonly string[];
+}
+
 // One grader of a case.
-export type Assertion = JudgedAssertion | CheckedAssertion;
+export type Assertion = JudgedAssertion | CheckedAssertion | CommandAssertion;
 
 export function isJudged(assertion: Assertion): assertion is JudgedAssertion {
   return assertion.toolUsed === null;

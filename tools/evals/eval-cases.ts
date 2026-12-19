@@ -75,8 +75,18 @@ function withOnly(arm: unknown, tool: unknown, file: string): boolean {
 // `tool: Skill` grader without an `arm` counts as with-only, as `claude plugin eval` counts it.
 export function parseGrader(file: string, text: string): Assertion {
   const { data, body } = frontMatter(text, file);
-  const { type, tool, input_match: inputMatch, min, max, arm } = data;
+  const { type, tool, input_match: inputMatch, min, max, arm, command } = data;
   const name = basename(file, '.md');
+
+  if (type === 'check') {
+    return {
+      name,
+      text: body,
+      withOnly: withOnly(arm, undefined, file),
+      toolUsed: null,
+      command: commandOf(command, file),
+    };
+  }
 
   if (type === 'llm') {
     return {
@@ -99,6 +109,18 @@ export function parseGrader(file: string, text: string): Assertion {
     withOnly: withOnly(arm, call.tool, file),
     toolUsed: { ...call, ...callCounts(min, max, file) },
   };
+}
+
+function commandOf(command: unknown, file: string): string[] {
+  if (
+    !Array.isArray(command) ||
+    command.length === 0 ||
+    !command.every((part) => typeof part === 'string')
+  ) {
+    throw new Error(`${file}: a check grader needs a command, a list of strings`);
+  }
+
+  return command;
 }
 
 // How many matching calls a tool_used grader accepts: from min (default 1) to max (default no limit).

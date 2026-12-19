@@ -115,6 +115,59 @@ test('an llm grader is judged on its body; an unknown type, a missing tool or a 
   ]);
 });
 
+test('a check grader takes the command it runs in the work copy, and counts for both arms unless with-only', () => {
+  assert.deepEqual(
+    [
+      parseGrader(
+        'graders/tests-pass.md',
+        '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
+      ),
+      parseGrader(
+        'graders/tests-pass.md',
+        '---\ntype: check\ncommand: [npm, test]\narm: with-only\n---\n\nThe tests pass.\n',
+      ),
+    ],
+    [
+      {
+        name: 'tests-pass',
+        text: 'The tests pass.',
+        withOnly: false,
+        toolUsed: null,
+        command: ['node', '--test'],
+      },
+      {
+        name: 'tests-pass',
+        text: 'The tests pass.',
+        withOnly: true,
+        toolUsed: null,
+        command: ['npm', 'test'],
+      },
+    ],
+  );
+});
+
+test('a check grader without a command, or with an empty one or one that is not all strings, refuses', () => {
+  const messages = [
+    '',
+    'command: []',
+    'command: node --test',
+    'command: [node, 3]',
+  ].map((front) => {
+    try {
+      parseGrader('g.md', `---\ntype: check\n${front}\n---\nB`);
+
+      return 'parsed';
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
+
+  assert.deepEqual(
+    messages,
+    Array(4).fill('g.md: a check grader needs a command, a list of strings'),
+  );
+});
+
 test('frontMatter needs the opening fence at the start and takes a closing fence at the end of the file', () => {
   assert.deepEqual(frontMatter('---\na: 1\n---', 'f.md'), {
     data: { a: 1 },
