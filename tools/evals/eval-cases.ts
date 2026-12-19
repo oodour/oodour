@@ -2,9 +2,13 @@
 // case.yaml for a case with a scaffold script), so the hybrid runner and `claude plugin eval` share their cases.
 // Repository-only; nothing here ships with the plugin.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { parse } from 'yaml';
-import { type Assertion, type ToolUsedCheck } from './eval-layout.ts';
+import {
+  type Assertion,
+  isCommand,
+  type ToolUsedCheck,
+} from './eval-layout.ts';
 import { isRecord } from './json-values.ts';
 
 export interface EvalCase {
@@ -75,22 +79,52 @@ function withOnly(arm: unknown, tool: unknown, file: string): boolean {
 // `tool: Skill` grader without an `arm` counts as with-only, as `claude plugin eval` counts it.
 export function parseGrader(file: string, text: string): Assertion {
   const { data, body } = frontMatter(text, file);
-  const { type, tool, input_match: inputMatch, min, max, arm } = data;
-  const name = basename(file, '.md');
+  const read = graderReaders.get(data['type']);
 
-  if (type === 'llm') {
-    return {
+  if (read === undefined) {
+    throw new Error(`${file}: type must be tool_used, llm or check`);
+  }
+
+  return read(basename(file, '.md'), body, data, file);
+}
+
+type GraderReader = (
+  name: string,
+  body: string,
+  data: Readonly<Record<string, unknown>>,
+  file: string,
+) => Assertion;
+
+// Keyed by the front matter's `type`, whatever value it holds, so an unknown type finds no reader.
+const graderReaders: ReadonlyMap<unknown, GraderReader> = new Map<
+  unknown,
+  GraderReader
+>([
+  [
+    'llm',
+    (name, body, { arm }, file) => ({
       name,
       text: body,
       withOnly: withOnly(arm, undefined, file),
       toolUsed: null,
-    };
-  }
+    }),
+  ],
+  ['tool_used', toolUsedGrader],
+  ['check', checkGrader],
+]);
 
-  if (type !== 'tool_used') {
-    throw new Error(`${file}: type must be tool_used or llm`);
-  }
-
+function toolUsedGrader(
+  name: string,
+  body: string,
+  {
+    tool,
+    input_match: inputMatch,
+    min,
+    max,
+    arm,
+  }: Readonly<Record<string, unknown>>,
+  file: string,
+): Assertion {
   const call = toolCall(tool, inputMatch, file);
 
   return {
@@ -98,6 +132,35 @@ export function parseGrader(file: string, text: string): Assertion {
     text: body,
     withOnly: withOnly(arm, call.tool, file),
     toolUsed: { ...call, ...callCounts(min, max, file) },
+  };
+}
+
+function checkGrader(
+  name: string,
+  body: string,
+  { arm, command }: Readonly<Record<string, unknown>>,
+  file: string,
+): Assertion {
+  if (!isCommand(command)) {
+    throw new Error(
+      `${file}: a check grader needs a command, a list of strings`,
+    );
+  }
+
+  // The suite folder holds the case folder, which holds `graders/`. A test keeps that suite's scaffolds from fetching
+  // code, so a check runs only code the scaffold and the session wrote.
+  if (basename(dirname(dirname(dirname(file)))) !== 'oodour-change') {
+    throw new Error(
+      `${file}: a check grader runs on the host, so only a case in evals/oodour-change/ may hold one`,
+    );
+  }
+
+  return {
+    name,
+    text: body,
+    withOnly: withOnly(arm, undefined, file),
+    toolUsed: null,
+    command: [...command],
   };
 }
 

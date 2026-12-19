@@ -36,7 +36,16 @@ export const sharedOptions = {
   ),
   checkers: ['typescript'],
   reporters: ['clear-text', 'progress', 'html'],
-  ignorePatterns: ['/.oracle', '/plans', '/reports', '/dist', '/.nx', '/evals'],
+  // The change cases stay in: a test checks that their scaffolds fetch no code.
+  ignorePatterns: [
+    '/.oracle',
+    '/plans',
+    '/reports',
+    '/dist',
+    '/.nx',
+    '/evals/*',
+    '!/evals/oodour-change',
+  ],
   // Every mutant is killed or carries a reasoned disable, so a survivor fails the run.
   thresholds: { high: 100, low: 100, break: 100 },
 } satisfies PartialStrykerOptions;

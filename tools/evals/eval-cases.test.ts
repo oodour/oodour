@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -105,7 +106,7 @@ test('an llm grader is judged on its body; an unknown type, a missing tool or a 
   });
 
   assert.deepEqual(refusals, [
-    'g.md: type must be tool_used or llm',
+    'g.md: type must be tool_used, llm or check',
     'g.md: a tool_used grader needs a tool',
     'g.md: a tool_used grader needs a tool',
     'g.md: arm must be with-only or both',
@@ -113,6 +114,86 @@ test('an llm grader is judged on its body; an unknown type, a missing tool or a 
     'g.md: max must be a whole number of at least 0',
     'g.md: input_match must be a string',
   ]);
+});
+
+test('a check grader takes the command it runs in the work copy, and counts for both arms unless with-only', () => {
+  assert.deepEqual(
+    [
+      parseGrader(
+        'evals/oodour-change/c/graders/tests-pass.md',
+        '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
+      ),
+      parseGrader(
+        'evals/oodour-change/c/graders/tests-pass.md',
+        '---\ntype: check\ncommand: [npm, test]\narm: with-only\n---\n\nThe tests pass.\n',
+      ),
+    ],
+    [
+      {
+        name: 'tests-pass',
+        text: 'The tests pass.',
+        withOnly: false,
+        toolUsed: null,
+        command: ['node', '--test'],
+      },
+      {
+        name: 'tests-pass',
+        text: 'The tests pass.',
+        withOnly: true,
+        toolUsed: null,
+        command: ['npm', 'test'],
+      },
+    ],
+  );
+});
+
+test('no change case scaffold fetches code, since its checks run on the host', () => {
+  const suite = join(import.meta.dirname, '..', '..', 'evals', 'oodour-change');
+  const fetching = readdirSync(suite)
+    .map((name) => join(suite, name, 'scaffold.sh'))
+    .filter(
+      (script) =>
+        existsSync(script) &&
+        /\b(?:curl|wget|git)\b/.test(readFileSync(script, 'utf8')),
+    );
+
+  assert.deepEqual(fetching, []);
+});
+
+test('a check grader outside the oodour-change suite refuses, since its scaffold may hold code from elsewhere', () => {
+  assert.throws(
+    () =>
+      parseGrader(
+        'evals/oodour-real/c/graders/tests-pass.md',
+        '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
+      ),
+    {
+      message:
+        'evals/oodour-real/c/graders/tests-pass.md: a check grader runs on the host, so only a case in evals/oodour-change/ may hold one',
+    },
+  );
+});
+
+test('a check grader without a command, or with an empty one or one that is not all strings, refuses', () => {
+  const messages = [
+    '',
+    'command: []',
+    'command: node --test',
+    'command: [node, 3]',
+  ].map((front) => {
+    try {
+      parseGrader('g.md', `---\ntype: check\n${front}\n---\nB`);
+
+      return 'parsed';
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
+
+  assert.deepEqual(
+    messages,
+    Array(4).fill('g.md: a check grader needs a command, a list of strings'),
+  );
 });
 
 test('frontMatter needs the opening fence at the start and takes a closing fence at the end of the file', () => {

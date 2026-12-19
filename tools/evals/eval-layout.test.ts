@@ -7,6 +7,9 @@ import {
   configOf,
   gradedRuns,
   isAssertion,
+  isCheck,
+  isCheckResult,
+  isJudged,
   iterationOf,
   metadataFile,
   readEvalMetadata,
@@ -110,6 +113,77 @@ test('isAssertion refuses a tool_used check with a field of the wrong type', () 
       isAssertion({ name: 's', text: 'a', withOnly: true, toolUsed }),
     ),
     [false, false, false, false, false],
+  );
+});
+
+test('a check grader goes to no judge; an llm grader does', () => {
+  const grader = { name: 'tests-pass', text: 'a', withOnly: false };
+
+  assert.deepEqual(
+    [
+      { ...grader, toolUsed: null, command: ['node', '--test'] },
+      { ...grader, toolUsed: null },
+    ].map((assertion) => isJudged(assertion)),
+    [false, true],
+  );
+});
+
+test('isCheck tells a check grader from a tool_used or llm grader', () => {
+  const grader = { name: 'tests-pass', text: 'a', withOnly: false };
+
+  assert.deepEqual(
+    [
+      { ...grader, toolUsed: null, command: ['node', '--test'] },
+      { ...grader, toolUsed: null },
+      {
+        ...grader,
+        toolUsed: { tool: 'Read', inputMatch: null, min: 1, max: null },
+      },
+    ].map((assertion) => isCheck(assertion)),
+    [true, false, false],
+  );
+});
+
+test('isAssertion refuses a grader that holds both a tool_used check and a command', () => {
+  assert.equal(
+    isAssertion({
+      name: 'mixed',
+      text: 'a',
+      withOnly: false,
+      toolUsed: { tool: 'Read', inputMatch: null, min: 1, max: null },
+      command: ['node', '--test'],
+    }),
+    false,
+  );
+});
+
+test('isAssertion takes a check grader with a list of strings for its command, and refuses any other command', () => {
+  const grader = {
+    name: 'tests-pass',
+    text: 'a',
+    withOnly: false,
+    toolUsed: null,
+  };
+
+  assert.deepEqual(
+    [['node', '--test'], ['node'], [], ['node', 3], 'node --test'].map(
+      (command) => isAssertion({ ...grader, command }),
+    ),
+    [true, true, false, false, false],
+  );
+});
+
+test('isCheckResult takes an exit status or null with the output, and refuses any other status or a missing output', () => {
+  assert.deepEqual(
+    [
+      { status: 0, output: '' },
+      { status: null, output: 'spawn node ENOENT' },
+      { status: '0', output: '' },
+      { output: '' },
+      { status: 1 },
+      'exited 0',
+    ].map((value) => isCheckResult(value)),
+    [true, true, false, false, false, false],
   );
 });
 
