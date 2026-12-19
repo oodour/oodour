@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tempDir } from '../../tools/temp-dir.ts';
 import { test } from 'node:test';
 import { storePath as scrubStorePath } from '../mods/oracle-scrub/hooks/scrub.ts';
+import { curatorEntryFile } from '../mods/oracle-guard/hooks/decide.ts';
 import { parseHookInput } from './hook-input.ts';
 import { curatorEntryFrom, decide, run, storePath } from './oracle-guard.ts';
 
@@ -745,10 +746,7 @@ test('the hook reads the curator entry from the entry file in the project direct
   const written: string[] = [];
 
   mkdirSync(join(project, '.claude'));
-  writeFileSync(
-    join(project, '.claude', 'oracle-curator-entry'),
-    'metz-talks\n',
-  );
+  writeFileSync(join(project, curatorEntryFile), 'metz-talks\n');
   process.env['CLAUDE_PROJECT_DIR'] = project;
 
   try {
