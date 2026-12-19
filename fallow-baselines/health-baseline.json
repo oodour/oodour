@@ -14,7 +14,7 @@
     },
     "packages/cli/src/command.ts": {
       "complexity_moderate": {
-        "count": 2
+        "count": 1
       }
     },
     "packages/cli/src/files.ts": {
@@ -114,7 +114,7 @@
     },
     "packages/core/src/metrics/max-params.ts": {
       "complexity_moderate": {
-        "count": 4
+        "count": 3
       }
     },
     "packages/core/src/metrics/module-shape.ts": {
@@ -134,7 +134,7 @@
     },
     "packages/core/src/modules.ts": {
       "complexity_moderate": {
-        "count": 2
+        "count": 1
       }
     },
     "packages/core/src/property-name.ts": {
@@ -150,11 +150,6 @@
     "packages/core/src/units.ts": {
       "complexity_moderate": {
         "count": 6
-      }
-    },
-    "packages/core/src/without-type-assertions.ts": {
-      "complexity_moderate": {
-        "count": 1
       }
     },
     "packages/eslint-plugin/src/define-metric-rule.ts": {
@@ -184,7 +179,7 @@
     },
     "packages/eslint-plugin/src/wrap-rule.ts": {
       "complexity_moderate": {
-        "count": 5
+        "count": 4
       }
     },
     "packages/fallow-config/fixtures/consumer/classify.js": {
@@ -262,7 +257,7 @@
     },
     "plugins/oodour/scripts/hotspots.ts": {
       "complexity_moderate": {
-        "count": 4
+        "count": 2
       }
     },
     "plugins/oodour/scripts/metadata-config.ts": {
@@ -280,9 +275,14 @@
         "count": 3
       }
     },
-    "plugins/oodour/scripts/modules.ts": {
+    "plugins/oodour/scripts/module-links.ts": {
       "complexity_moderate": {
-        "count": 4
+        "count": 2
+      }
+    },
+    "plugins/oodour/scripts/module-shape.ts": {
+      "complexity_moderate": {
+        "count": 2
       }
     },
     "plugins/oodour/scripts/trust-gate.ts": {
@@ -296,11 +296,6 @@
       }
     },
     "tools/eval-summary.ts": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
-    "tools/evals/eval-benchmark.ts": {
       "complexity_moderate": {
         "count": 1
       }
@@ -367,17 +362,12 @@
         "count": 1
       }
     },
-    "packages/cli/src/command.ts\u0000runCommand": {
+    "packages/cli/src/files.ts\u0000#classify": {
       "complexity_moderate": {
         "count": 1
       }
     },
     "packages/cli/src/files.ts\u0000#enter": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
-    "packages/cli/src/files.ts\u0000#classify": {
       "complexity_moderate": {
         "count": 1
       }
@@ -452,12 +442,12 @@
         "count": 1
       }
     },
-    "packages/cli/src/metadata.ts\u0000assertLocalAlternates": {
+    "packages/cli/src/metadata.ts\u0000#assertLocalAlternates": {
       "complexity_moderate": {
         "count": 1
       }
     },
-    "packages/cli/src/metadata.ts\u0000assertLocalLinks": {
+    "packages/cli/src/metadata.ts\u0000#assertLocalLinks": {
       "complexity_moderate": {
         "count": 1
       }
@@ -612,11 +602,6 @@
         "count": 1
       }
     },
-    "packages/core/src/metrics/max-params.ts\u0000isCallbackArgument": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
     "packages/core/src/metrics/max-params.ts\u0000keysReadBy": {
       "complexity_moderate": {
         "count": 1
@@ -717,11 +702,6 @@
         "count": 1
       }
     },
-    "packages/core/src/modules.ts\u0000searchReexports": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
     "packages/core/src/property-name.ts\u0000constantString": {
       "complexity_moderate": {
         "count": 1
@@ -763,11 +743,6 @@
       }
     },
     "packages/core/src/units.ts\u0000unitsAt": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
-    "packages/core/src/without-type-assertions.ts\u0000withoutTypeAssertions": {
       "complexity_moderate": {
         "count": 1
       }
@@ -818,11 +793,6 @@
       }
     },
     "packages/eslint-plugin/src/wrap-rule.ts\u0000isUpstreamRule": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
-    "packages/eslint-plugin/src/wrap-rule.ts\u0000ownRule": {
       "complexity_moderate": {
         "count": 1
       }
@@ -890,12 +860,12 @@
         "count": 1
       }
     },
-    "plugins/oodour/scripts/files.ts\u0000#enter": {
+    "plugins/oodour/scripts/files.ts\u0000#classify": {
       "complexity_moderate": {
         "count": 1
       }
     },
-    "plugins/oodour/scripts/files.ts\u0000#classify": {
+    "plugins/oodour/scripts/files.ts\u0000#enter": {
       "complexity_moderate": {
         "count": 1
       }
@@ -950,17 +920,7 @@
         "count": 1
       }
     },
-    "plugins/oodour/scripts/hotspots.ts\u0000measureFile": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
     "plugins/oodour/scripts/hotspots.ts\u0000quadrantOf": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
-    "plugins/oodour/scripts/hotspots.ts\u0000tableRow": {
       "complexity_moderate": {
         "count": 1
       }
@@ -980,12 +940,12 @@
         "count": 1
       }
     },
-    "plugins/oodour/scripts/metadata.ts\u0000assertLocalAlternates": {
+    "plugins/oodour/scripts/metadata.ts\u0000#assertLocalAlternates": {
       "complexity_moderate": {
         "count": 1
       }
     },
-    "plugins/oodour/scripts/metadata.ts\u0000assertLocalLinks": {
+    "plugins/oodour/scripts/metadata.ts\u0000#assertLocalLinks": {
       "complexity_moderate": {
         "count": 1
       }
@@ -995,22 +955,22 @@
         "count": 1
       }
     },
-    "plugins/oodour/scripts/modules.ts\u0000<arrow>": {
+    "plugins/oodour/scripts/module-links.ts\u0000dependents": {
       "complexity_moderate": {
         "count": 1
       }
     },
-    "plugins/oodour/scripts/modules.ts\u0000dependents": {
+    "plugins/oodour/scripts/module-links.ts\u0000search": {
       "complexity_moderate": {
         "count": 1
       }
     },
-    "plugins/oodour/scripts/modules.ts\u0000localNameByExportName": {
+    "plugins/oodour/scripts/module-shape.ts\u0000<arrow>": {
       "complexity_moderate": {
         "count": 1
       }
     },
-    "plugins/oodour/scripts/modules.ts\u0000search": {
+    "plugins/oodour/scripts/module-shape.ts\u0000localNameByExportName": {
       "complexity_moderate": {
         "count": 1
       }
@@ -1031,11 +991,6 @@
       }
     },
     "tools/eval-summary.ts\u0000formatReport": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
-    "tools/evals/eval-benchmark.ts\u0000evalMetadata": {
       "complexity_moderate": {
         "count": 1
       }
@@ -1150,10 +1105,23 @@
   "target_keys": [
     "packages/cli/src/files.ts:dead code",
     "packages/fallow-config/src/readme-values.ts:dead code",
+    "plugins/oodour/scripts/git.ts:hidden coupling",
     "packages/eslint-plugin/src/testing/rule-testers.ts:dead code",
-    "packages/eslint-plugin/src/testing/rule-messages.ts:dead code",
-    "plugins/oodour/scripts/files.ts:dead code",
+    "packages/cli/src/git.ts:hidden coupling",
     "plugins/oodour/scripts/fixtures.ts:dead code",
-    "packages/cli/src/fixtures.ts:dead code"
+    "plugins/oodour/scripts/files.ts:dead code",
+    "packages/cli/src/fixtures.ts:dead code",
+    "plugins/oodour/scripts/hotspots.ts:hidden coupling",
+    "packages/eslint-plugin/src/testing/rule-messages.ts:dead code",
+    "packages/cli/src/hotspots.ts:hidden coupling",
+    "packages/cli/src/command.ts:hidden coupling",
+    "tools/evals/eval-grade.ts:hidden coupling",
+    "tools/evals/eval-transcript.ts:hidden coupling",
+    "tools/evals/slim-output.ts:hidden coupling",
+    "tools/evals/eval-layout.ts:hidden coupling",
+    "tools/evals/eval-blind.ts:hidden coupling",
+    "tools/evals/eval-run.ts:hidden coupling",
+    "tools/evals/eval-cases.ts:hidden coupling",
+    "tools/evals/eval-benchmark.ts:hidden coupling"
   ]
 }
