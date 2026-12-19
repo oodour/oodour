@@ -102,7 +102,7 @@ function measureCounted(
   const survey = {
     root,
     modules,
-    dependents: dependentsThroughReexports(modules),
+    dependents: importersIn(inScope, dependentsThroughReexports(modules)),
     history,
   };
   const production = inScope.filter((file) => !isTest(file));
@@ -156,6 +156,21 @@ function measureFile(
     exportsConcreteClass: concreteClasses.length > 0,
     concreteClassesNamed,
   };
+}
+
+// The whole repository is read so re-export chains resolve, but only importers inside the scope count.
+function importersIn(
+  scope: readonly string[],
+  dependents: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const inside = new Set(scope);
+
+  return new Map(
+    [...dependents].map(([file, importers]) => [
+      file,
+      importers.filter((importer) => inside.has(importer)),
+    ]),
+  );
 }
 
 function dependentCounts(

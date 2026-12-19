@@ -76,8 +76,8 @@ function measureCounted(
   history: History,
   host: Host,
 ): Measured {
-  const { root, all, inScope, skipped, ignored } = found;
-  const readings = readingsOf(root, all, history, host);
+  const { inScope, skipped, ignored } = found;
+  const readings = readingsOf(found, history, host);
   const production = inScope.filter((file) => !isTest(file));
   const isReexportOnly = (file: string): boolean =>
     readings.modules.get(file)?.reexportsOnly === true;
@@ -100,8 +100,7 @@ function measureCounted(
 }
 
 function readingsOf(
-  root: string,
-  all: readonly string[],
+  { root, all, inScope }: Sources,
   history: History,
   host: Host,
 ): Readings {
@@ -112,9 +111,24 @@ function readingsOf(
     root,
     parsed,
     modules,
-    dependents: dependentsThroughReexports(modules),
+    dependents: importersIn(inScope, dependentsThroughReexports(modules)),
     history,
   };
+}
+
+// The whole repository is read so re-export chains resolve, but only importers inside the scope count.
+function importersIn(
+  scope: readonly string[],
+  dependents: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const inside = new Set(scope);
+
+  return new Map(
+    [...dependents].map(([file, importers]) => [
+      file,
+      importers.filter((importer) => inside.has(importer)),
+    ]),
+  );
 }
 
 const dependentCounts = (

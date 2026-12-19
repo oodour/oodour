@@ -73,6 +73,27 @@ test("measuring a scope joins each production file's commits, dependents, larges
   assert.deepEqual(measured.reexportsOnly, ['src/index.ts']);
 });
 
+test('a trusted scope inside a repository counts only the importers inside the scope as dependents', (context) => {
+  const root = repositoryWith(context, [
+    {
+      'src/lib/a.ts': 'export const a = 1;',
+      'src/lib/c.ts': "import { a } from './a';\nexport const c = a;",
+      'src/b.ts': "import { a } from './lib/a';\nexport const b = a;",
+    },
+  ]);
+
+  const measured = measureTrustedScope(
+    join(root, 'src', 'lib'),
+    '12 months ago',
+    nodeHost,
+  );
+
+  assert.deepEqual(
+    measured.files.find(({ file }) => file === 'src/lib/a.ts')?.dependents,
+    { production: 1, test: 0 },
+  );
+});
+
 const fullReport = [
   'Hot spots in src: 2 production files, commits since 12 months ago.',
   'History: a shallow clone, so the commit counts are too low; ' +

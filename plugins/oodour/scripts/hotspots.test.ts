@@ -217,6 +217,27 @@ const storeScopeMeasures: readonly FileMeasures[] = [
   }),
 ];
 
+test('a trusted scope inside a repository counts only the importers inside the scope as dependents', (context) => {
+  const root = repositoryWith(context, [
+    {
+      'src/lib/a.ts': 'export const a = 1;',
+      'src/lib/c.ts': "import { a } from './a';\nexport const c = a;",
+      'src/b.ts': "import { a } from './lib/a';\nexport const b = a;",
+    },
+  ]);
+
+  const measured = measureTrustedScope(
+    join(root, 'src', 'lib'),
+    '12 months ago',
+    nodeHost,
+  );
+
+  assert.deepEqual(
+    measured.files.find(({ file }) => file === 'src/lib/a.ts')?.dependents,
+    { production: 1, test: 0 },
+  );
+});
+
 test("measuring a scope joins each production file's commits, dependents, largest function and classes", (context) => {
   const measured = measureTrustedScope(
     storeRepository(context),
