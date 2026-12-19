@@ -69,7 +69,7 @@ of it, write a new ADR and give the old one front matter with `status: supersede
 - Take every reason and rejected option from a record: a ruling of Lars's, a commit body, a measurement, a review
   triage. Never invent an alternative to make the record look complete; when none was written down, leave the section
   out.
-- Follow the firewall: cite a source by title and year as the plugin's references do, never with its wording, and
+- Follow the firewall: cite a source as research notes do (`AGENTS.md`, "What you write"), never with its wording, and
   attribute nothing to Sandi Metz that a reference or an oracle answer does not state. Run
   `node tools/source-overlap.ts <file>` on the ADR before committing it.
 - Write for a reader outside the project: no planning IDs, no review round numbers, no session names.

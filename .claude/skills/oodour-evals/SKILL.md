@@ -142,7 +142,10 @@ Done when no `grading.json` holds a `needs_review` entry.
    summary per model, from `run_summary_by_model`; the schema's own `run_summary` pools the models, which run
    different numbers of times, so compare per model. Like `claude plugin eval` under its default ablation, the summary scores a run on its graders that
    are not with-only and reports `skill-fired` and `leaf-read` in columns of their own; `grading.json` and
-   `benchmark.json` count every grader the configuration has.
+   `benchmark.json` count every grader the configuration has. Two columns differ from a `claude plugin eval` round's:
+   a run counts as passed only when every scored grader passed, where `claude plugin eval` passes a run whose score
+   reaches the suite's threshold, and the criteria below 100% include with-only graders such as an audit's `c4`, which a
+   `claude plugin eval` summary leaves out.
 2. One analyst agent (`opus-medium` type), briefed from [references/analyst.md](references/analyst.md), returns the
    analysis as its reply; save it as `<iteration dir>/analysis.md` yourself, since Claude Code refuses a subagent's
    write to a file of that name.

@@ -39,7 +39,7 @@ _Avoid_: fix (a fix is one kind of remedy), solution
 
 **Hot spot**:
 A file that both changes often and is complex.
-_Avoid_: hotspot (except as the name of a tool's flag)
+_Avoid_: hotspot (except in a command or flag name, such as `oodour hotspots` or Fallow's `--hotspots`)
 
 **Churn**:
 How often a file changed over a period, counted in commits.

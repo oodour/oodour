@@ -69,7 +69,8 @@ The plugin folder is where Claude Code installed the plugin, under `~/.claude/pl
 version, so renew the rule after an update. Keep the quotes: a rule matches the command as written, and the skill quotes
 the path so that a folder name with a space still works. Write the folder out in full: a `*` in it also matches a path
 that steps back with `..` to an `oodour.ts` inside the audited repository. In auto mode the plugin's hook asks you
-before the trusted command runs, even when a rule allows it, so run unattended trusted audits in another permission
+before the trusted command runs, even when a rule allows it, when the command names the script as the skill writes it
+(a glob or a variable in its place gets past the hook, and Claude Code's own checks then decide), so run unattended trusted audits in another permission
 mode. The hook guards that command only: in an untrusted audit, the skill's instructions are what keep Claude from
 running Git, tests or linters, and in auto mode Claude Code's own checks decide such a command.
 

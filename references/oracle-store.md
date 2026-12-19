@@ -32,7 +32,7 @@ In one change:
 
 1. The `oracle-curator` agent files the work under its entry and adds its index row. Lars can do
    the same by hand.
-2. A new entry gets a line in `.oracle/README.md` and a row in the tier table in `AGENTS.md`.
+2. A new entry gets a line in `.oracle/README.md` and a row in the access table in `AGENTS.md`.
 3. The work's title and author names go into `permittedPhrases` in `tools/source-overlap.ts`.
 4. Run `node tools/store-check.ts` (index and files agree) and `npm run check`.
 
@@ -57,7 +57,7 @@ Triaged from that repository's `.oracle/videos/index.md` (talk titles and descri
   Refactoring, Cascadia Ruby 2012; Overkill, Ancient City Ruby 2014). Imported later the same day
   into their own entry, `owen-talks/` (see below).
 - **Already present**: that repository's `99-bottles-2e-js/` is byte-identical to the entry of
-  the same name here (renamed from `99-bottles/` on 2026-11-15, at Lars's request)
+  the same name here (renamed from `99-bottles/` on 2026-11-15, at Lars's request).
 
 ### 2026-11-15: talks, articles and code from the web
 
@@ -145,7 +145,7 @@ filed, and kept 52 whose work is not: two deliberately skipped scholarship posts
 listing that holds them, one deliberately skipped repository, a few unmatched pages, and captions of
 19 videos that no entry holds (the short third-party clips among them). Asked to skip the clips and
 delete all 52, Lars answered: "Approve." `.staging/` is gone. A curator now writes downloads and
-transcripts inside the store from the start. (same 30 files, same combined SHA-1 of per-file hashes).
+transcripts inside the store from the start.
 
 ### 2026-11-15: the POODR 2e sample, and a third Owen talk
 

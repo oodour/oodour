@@ -19,7 +19,7 @@ test('each line of LF output is judged on its own, so a store listing header aft
 });
 
 test('a Directory header with several blanks before the store path is a store line', () => {
-  assert.equal(keep('Directory:  D:\\repo\\.oracle\\metz-talks'), false);
+  assert.ok(storeLine.test('Directory:  D:\\repo\\.oracle\\metz-talks'));
 });
 
 test('the withheld notice says why and how to scope the command', () => {
@@ -42,6 +42,16 @@ test('a line that starts with a store path is a store line, in every listing sha
     '.ORACLE/x.md',
   ]) {
     assert.ok(storeLine.test(line), line);
+    assert.equal(keep(line), false, line);
+  }
+});
+
+test('a Glob or Grep line under a folder whose name holds a space is dropped when it names a path inside the store', () => {
+  for (const line of [
+    'C:\\Users\\Some User\\repo\\.oracle\\x.md',
+    'D:\\My Projects\\repo\\.oracle\\a.md:12:text',
+    'D:/My Projects/repo/.oracle/a.md',
+  ]) {
     assert.equal(keep(line), false, line);
   }
 });

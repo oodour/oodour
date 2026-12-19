@@ -472,13 +472,13 @@ function draftRefusal(
   files: readonly string[],
   dir: string,
 ): string | undefined {
-  // Expanding such a folder would print the names of the store's files.
+  // Checking a store file, or expanding such a folder, would print the names of the store's files.
   if (
     files.some(
-      (path) => isFolder(path) && (isWithin(dir, path) || isWithin(path, dir)),
+      (path) => isWithin(dir, path) || (isFolder(path) && isWithin(path, dir)),
     )
   ) {
-    return '[ERROR] a draft folder names the store, a folder inside it, or a folder that holds it';
+    return '[ERROR] a draft names a file inside the store, the store, a folder inside it, or a folder that holds it';
   }
 
   const emptyFolder = files.find(

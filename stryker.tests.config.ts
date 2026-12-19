@@ -25,8 +25,12 @@ const config: PartialStrykerOptions = {
   ...sharedOptions,
   ...runnerOptions({
     testFiles,
-    // The sandbox holds no sealed store, so the test that reads the real one is skipped.
-    nodeArgs: ['--test-skip-pattern=the real store'],
+    // The sandbox holds no sealed store, so the test that reads the real one is skipped. It also instruments each copy
+    // of a shared script's test differently, so the test that compares the copies' text is skipped too.
+    nodeArgs: [
+      '--test-skip-pattern=the real store',
+      '--test-skip-pattern=is the same in both',
+    ],
   }),
   // The tests that read the real eval cases run here, so the sandbox keeps them.
   ignorePatterns: sharedOptions.ignorePatterns.filter(

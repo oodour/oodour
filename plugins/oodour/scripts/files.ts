@@ -28,8 +28,11 @@ const source = /(?<!\.d)\.[cm]?[jt]sx?$/;
 
 const endsInDotOrSpace = /[. ]$/;
 
+// A test file by name, or in a folder the ESLint presets treat as tests.
 export function isTest(file: string): boolean {
-  return /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)__tests__\//.test(file);
+  return /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?|spec|e2e)\//.test(
+    file,
+  );
 }
 
 // Git never lists what is in .git, whatever its case where names have none; node_modules is left out by choice.

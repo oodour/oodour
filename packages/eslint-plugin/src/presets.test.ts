@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { isTest } from '@oodour/core';
 import { ESLint } from 'eslint';
 import { defineConfig } from 'eslint/config';
 import functional from 'eslint-plugin-functional';
@@ -145,6 +146,19 @@ test('the test-file globs are the test files of RuboCop and Qlty, and declaratio
     '**/e2e/**',
     '**/*.d.ts',
   ]);
+});
+
+test('the hot-spot table counts a file in every test folder of these globs as a test', () => {
+  const folders = testFileGlobs.flatMap(
+    (glob) => /^\*\*\/([^*/]+)\/\*\*$/.exec(glob)?.slice(1) ?? [],
+  );
+
+  assert.deepEqual(
+    folders.filter((folder) => !isTest(`src/${folder}/a.ts`)),
+    [],
+  );
+  assert.equal(isTest('src/a.spec.ts') && isTest('src/a.test.ts'), true);
+  assert.equal(isTest('src/a.ts'), false);
 });
 
 test('in a test file, strict-type-checked leaves out exactly the rules that check production code only', async () => {

@@ -678,6 +678,28 @@ test("an ignore file's rules apply only to paths below its own folder", () => {
   );
 });
 
+test('a file in a test, tests, spec or e2e folder is a test file, the folders the lint presets treat as tests', () => {
+  const files = [
+    'tests/setup.ts',
+    'test/a.ts',
+    'spec/b.ts',
+    'src/e2e/c.ts',
+    'src/contest/d.ts',
+    'latest/e.ts',
+    'src/specs/f.ts',
+  ];
+
+  assert.deepEqual(files.map(isTest), [
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+  ]);
+});
+
 test('a test file is named .test or .spec, or sits in a __tests__ folder', () => {
   const files = [
     'src/a.test.ts',

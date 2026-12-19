@@ -1,11 +1,12 @@
 ---
 name: oracle-curator
 description: >-
-  Use this agent when a driver needs a source ADDED to, or maintained in, the sealed Sandi Metz
-  store in the git-ignored .oracle/ folder: fetch a public article or talk transcript, copy a
-  file from another local store, write or fix an entry's index.md row, or verify that files
-  arrived intact. It is the only agent besides the two readers that the store guard lets in, and
-  the only one that may write there. It returns METADATA only (titles, dates, URLs, file names,
+  Use this agent when a driver needs a source added to, or maintained in, the sealed source
+  store in the git-ignored .oracle/ folder (the AGENTS.md access table lists its entries): fetch a
+  public article or talk transcript, copy a file from another local store, write or fix an entry's
+  index.md row, or verify that files arrived intact. It is the only agent besides the two readers
+  that the store guard lets in, and the only one that may write there. It returns metadata only
+  (titles, dates, URLs, file names,
   counts, sizes, fetch failures), never the content. Needs packaged input: what to acquire, where
   from, and which entry it goes to. Not for direct or proactive user invocation.
 tools: Read, Glob, Grep, Write, Edit, Bash, WebFetch, WebSearch, Skill
@@ -70,9 +71,10 @@ Use this fallback chain, in order, per URL:
    summarization). Never use it for the body of a stored work: it summarizes, and a summary is not
    the text.
 3. **url-to-markdown**:
-   `node D:\projects\github\LayZeeDK\lz-cybernetics-ai-plugins\tools\url-to-markdown\url-to-markdown.mjs <url> --output <path>`
-4. **playwriter-cli**: full browser rendering, slow but bypasses most bot detection.
-5. For known-blocked domains, skip directly to the working tool.
+   `node 'D:/projects/github/LayZeeDK/lz-cybernetics-ai-plugins/tools/url-to-markdown/url-to-markdown.mjs' <url> --output <path>`
+4. **playwright-cli**: full browser rendering, slow but bypasses most bot detection.
+5. For a domain known to block agents, skip directly to the tool that works: `www.npmjs.com` through
+   `registry.npmjs.org`, and a site behind Cloudflare's bot management through playwright-cli.
 
 A 4xx response other than 404 usually means AI agents are blocked; move down the chain. Never fetch
 a PDF with WebFetch; download it with curl and convert it locally.
