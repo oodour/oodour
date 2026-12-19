@@ -14,7 +14,7 @@ Function to that object, or to a module function for a pure calculation; keep `s
 an instance. No automatic change: the method's new home is a design choice.
 ```
 
-It names the design problem (here the Feature Envy code smell), says what to look at, and names the cure. A cure is
+It names the design problem (here the Feature Envy smell), says what to look at, and names the cure. A cure is
 most often a named refactoring, such as Move Function or Extract Function, from the refactoring catalogue
 ([refactoring.com/catalog](https://refactoring.com/catalog/)); a few are design practices instead, such as
 Dependency Injection. The last sentence says whether ESLint can fix it for you.
@@ -60,7 +60,7 @@ There are four presets, in two tiers, each with and without type information:
 | Preset | What it turns on |
 | --- | --- |
 | `recommended` | The rules whose reports are worth acting on in most code, that report without type information |
-| `recommended-type-checked` | `recommended` plus the recommended rules that report only with type information |
+| `recommended-type-checked` | `recommended` plus the recommended rules that need type information, or report fully only with it |
 | `strict` | Every rule that reports without type information, with the tighter limits |
 | `strict-type-checked` | Every rule, with the tighter limits |
 
