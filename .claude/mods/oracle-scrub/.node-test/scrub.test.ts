@@ -19,7 +19,7 @@ test('each line of LF output is judged on its own, so a store listing header aft
 });
 
 test('a Directory header with several blanks before the store path is a store line', () => {
-  assert.equal(keep('Directory:  D:\\repo\\.oracle\\metz-talks'), false);
+  assert.ok(storeLine.test('Directory:  D:\\repo\\.oracle\\metz-talks'));
 });
 
 test('the withheld notice says why and how to scope the command', () => {
