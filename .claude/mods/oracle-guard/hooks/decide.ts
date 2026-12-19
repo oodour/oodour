@@ -351,6 +351,7 @@ function curatorWriteVerdict(
   }
 
   const store = resolvePath(projectDir, '.oracle').toLowerCase();
+  // Stryker disable next-line StringLiteral: '' and any other text that is not one folder name both name no entry
   const entry = curatorEntryFrom(curatorEntry ?? '');
   const inside = (path: string): boolean =>
     path === `${store}\\readme.md` ||

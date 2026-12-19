@@ -715,9 +715,14 @@ const prefixEntryWrite = {
 };
 
 test('the curator writes only in the entry the driver named, and the listing', () => {
-  assert.match(curator('Write', otherEntryWrite) ?? '', /oracle-guard/);
-  assert.match(curator('Write', storeRootWrite) ?? '', /oracle-guard/);
-  assert.match(curator('Write', prefixEntryWrite) ?? '', /oracle-guard/);
+  for (const write of [otherEntryWrite, storeRootWrite, prefixEntryWrite]) {
+    assert.match(
+      curator('Write', write) ?? '',
+      /writes only inside the store entry/,
+      write.file_path,
+    );
+  }
+
   assert.equal(curator('Edit', listingEdit), undefined);
   assert.equal(curator('Write', otherEntryWrite, 'metz-talks'), undefined);
 });
@@ -726,12 +731,46 @@ test('a curator with no entry named, or an entry that is not one folder name, wr
   for (const entry of [undefined, '', '..', 'a/b', 'a\\b', '.', ' ']) {
     assert.match(
       entryCall('Write', storeWriteInside, entry) ?? '',
-      /oracle-curator-entry/,
+      /no store entry is named/,
       String(entry),
     );
   }
 
   assert.equal(entryCall('Edit', listingEdit, undefined), undefined);
+});
+
+test('the hook reads the curator entry from the entry file in the project directory', () => {
+  const saved = process.env['CLAUDE_PROJECT_DIR'];
+  const project = tempDir('oracle-guard-entry-');
+  const written: string[] = [];
+
+  mkdirSync(join(project, '.claude'));
+  writeFileSync(
+    join(project, '.claude', 'oracle-curator-entry'),
+    'metz-talks\n',
+  );
+  process.env['CLAUDE_PROJECT_DIR'] = project;
+
+  try {
+    run(
+      () =>
+        parseHookInput({
+          tool_name: 'Write',
+          tool_input: { file_path: '.oracle/metz-talks/a.md', content: 'x' },
+          agent_type: 'oracle-curator',
+          cwd: project,
+        }),
+      (output) => written.push(output),
+    );
+  } finally {
+    if (saved === undefined) {
+      delete process.env['CLAUDE_PROJECT_DIR'];
+    } else {
+      process.env['CLAUDE_PROJECT_DIR'] = saved;
+    }
+  }
+
+  assert.deepEqual(written, []);
 });
 
 test('the entry file names its entry on one line, and nothing else counts as one', () => {
@@ -751,7 +790,7 @@ const rounds = 'D:\\repo\\dist\\eval-rounds\\iteration-15';
 test('an eval judge writes its verdicts and its report in an eval round', () => {
   assert.equal(
     judge('Write', {
-      file_path: `${rounds}\\judge-real-yeti-styles-config-2\\c\\llm-grades.json`,
+      file_path: `${rounds}\\judge-real-yeti-styles-config-12\\c\\llm-grades.json`,
       content: '[]',
     }),
     undefined,
@@ -782,6 +821,8 @@ test('an eval judge writes nothing else', () => {
     `${rounds}\\eval-a-opus\\with_plugin\\run-1\\grading.json`,
     `${rounds}\\judge-a-1\\bc\\llm-grades.json`,
     'D:\\elsewhere\\dist\\eval-rounds\\judge-a-1.md',
+    'D:\\repo\\judge-a-1.md',
+    `${rounds}\\judge-a-1.md.ts`,
     `${rounds}\\judge-a-1\\b\\..\\..\\..\\..\\..\\settings.md`,
   ]) {
     assert.match(
