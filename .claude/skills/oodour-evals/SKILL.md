@@ -6,8 +6,8 @@ description: Run a round of OOdour's eval cases as slim `claude -p` sessions, gr
 # OOdour hybrid eval rounds
 
 The cases are the ones `claude plugin eval` runs, `evals/oodour/<case>/` and `evals/oodour-real/<case>/`, and the
-change cases below, `evals/oodour-change/<case>/`
-(`prompt.md`, `graders/*.md`, `case.yaml` for a case with a scaffold script). On Windows `claude plugin eval` refuses
+change cases below, `evals/oodour-change/<case>/` (`prompt.md`, `graders/*.md`, `case.yaml` for a case with a scaffold
+script). On Windows `claude plugin eval` refuses
 any run that grants Bash or PowerShell, so no case there can run the plugin's command. The hybrid runs each case as a
 slim `claude -p` session through `run-slim.ts`, where a skill's own `allowed-tools` grant its command. Scripts grade
 the `tool_used` graders from the session transcript; blind judge agents grade the `llm` graders. The method is
@@ -15,9 +15,14 @@ skill-creator's: iterations, two configurations, expectations `{text, passed, ev
 
 A case that changes code can also hold `check` graders, which only the hybrid runs: `claude plugin eval` has no grader
 that runs a command, so such cases live in `evals/oodour-change/<case>/`, where it does not look. A `check` grader's
-front matter names a `command`, a list of strings run with no shell in the run's working copy after the session; it
-passes when the command exits 0. Name a program that starts without a shell, such as `node`, never `npm` (on Windows
-that is `npm.cmd`, which needs a shell).
+front matter names a `command`, a list of strings. `eval-run.ts run` and `rerun` run it with no shell in the run's
+working copy right after the session and record its exit in `outputs/checks.json`; it passes when the command exits 0.
+Name a program that starts without a shell, such as `node`, never `npm` (on Windows that is `npm.cmd`, which needs a
+shell). Each check stops after 10 minutes and blocks the round while it runs, so keep checks to seconds.
+
+A check runs code the session wrote, outside any sandbox and with this machine's access. Give `check` graders only to
+cases whose scaffold is written in this repository, never to one that fetches a third-party repository. Nothing but
+their paths hides the check commands from the session: a prompt must not name the case folder or the iteration folder.
 
 Lars's rules for every round:
 
