@@ -37,10 +37,12 @@ const sameIn = (file: string): boolean =>
   readFileSync(join(cli, file), 'utf8');
 
 test('every script the plugin and the CLI both hold is the same in both, but for the drifted list', () => {
+  // Stryker disable MuirProteusNodeTestAssertCall: the test-mutation run skips this test, as its sandbox instruments each copy differently
   assert.deepEqual(
     shared.filter((file) => !sameIn(file)),
     drifted,
   );
+  // Stryker restore MuirProteusNodeTestAssertCall
 });
 
 // files.ts and hotspots.ts have drifted as files, so the functions both hold are compared by what they answer.
