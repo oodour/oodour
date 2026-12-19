@@ -68,18 +68,18 @@ files depend on it.
 
 The command from step 1 measures the last 12 months (`--since <date>` for another period, with the date written out,
 such as `--since 2026-01-01`: Claude Code asks the developer before a command that works it out with `$(...)`) and
-prints 30 rows (`--limit <count>` for more); put either option before the `--`. Lines above the table state the period,
-the history, the thresholds and what was left out; the table has one row per production file, named from the
-repository's top folder:
+prints 30 rows (`--limit <count>` for more); put either option before the `--`. Lines above the table state the scope,
+the history, the thresholds and what was left out, and the period only when commits were counted; the table has one row
+per production file, named from the repository's top folder:
 
 - **Commits**: commits in the period, a renamed file counted with its old paths. The history line says when an untrusted
   repository, a shallow clone, a partial clone (renames not followed), a treeless clone or a missing repository (no
   counts) limits this measure; say so in the report, and say so too when the period is longer than the history.
 - **Dependents in scope**: the production and test files inside the scope that import it, by any form of import, path
   alias or package name, counted through files that only re-export it. Files outside the scope are not counted, so when
-  the scope is less than the repository, say so beside any dependent count you report and before calling a file unused
-  or safe to change alone. Files that only re-export are left out of the rows, since their commits and dependents
-  belong to the code they pass on.
+  the scope is less than the repository, say so directly under the table for its counts, beside any dependent count
+  you report in a finding, and before calling a file unused or safe to change alone. Files that only re-export are left
+  out of the rows, since their commits and dependents belong to the code they pass on.
 - **Largest function**: the count ESLint's `complexity` rule gives the file's most complex function. Treat it as a
   fallible fact that starts a judgement, not one that ends it. It is also the least number of tests that covers the
   function's paths, so a hot spot with fewer tests than its count has untested logic; say so in the report. Where the
@@ -147,8 +147,11 @@ the words for its rate of change that step 2's complex quadrant rules out.
 ## 4. Report
 
 - Open the report with the hot-spot table from step 2, cut to the rows your findings and the healthy files you name rest
-  on, with the lines the command prints above it. Before it put only a title, step 1's line on trust and, when you relay
-  an auditor's findings, the line saying an auditor wrote them. When the command printed no table, open with why, then
+  on, with the lines the command printed above it, copied as printed: add no line of your own to them. Before it put
+  only a title, step 1's line on trust and, when you relay an auditor's findings, the line saying an auditor wrote them;
+  no line introducing the table, no word on what you changed or how you ranked, and no progress update.
+  Everything else comes after the table: the note that importers outside the scope were not counted (directly under the
+  table), the files you read, and any summary or verdict. When the command printed no table, open with why, then
   any counts step 2 had you make by hand in its place.
 - Then the findings, ranked by cost: the files and lines, the smell's name, what change it makes expensive, the cure,
   and the first small step. For a hot spot whose logic no test reaches, that first step is characterisation tests
