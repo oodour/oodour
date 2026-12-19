@@ -547,7 +547,7 @@
         "count": 1
       }
     },
-    "packages/core/src/metrics/flag-argument.ts\u0000isTest": {
+    "packages/core/src/metrics/flag-argument.ts\u0000isConditionTest": {
       "complexity_moderate": {
         "count": 1
       }
