@@ -5,6 +5,13 @@ export const refuse = (reason: string): never => {
   throw new Error(`git: ${reason}`);
 };
 
+// The local path Git would read for `path`, or a refusal when it is, or leads to, a network or device path.
+export const localOrRefuse = (
+  path: string,
+  refusal: string,
+  host: Host,
+): string => localPath(path, host) ?? refuse(refusal);
+
 // The folders Git may run in, which it reads a name such as `D:sub` from, and the system it runs on.
 export interface GitRuns {
   readonly cwds: readonly string[];
@@ -86,8 +93,8 @@ export function readingsOf(
   host: Host,
 ): ReadonlySet<string> {
   return new Set(
-    [path, host.path.normalize(path)].map(
-      (reading) => localPath(reading, host) ?? refuse(refusal),
+    [path, host.path.normalize(path)].map((reading) =>
+      localOrRefuse(reading, refusal, host),
     ),
   );
 }

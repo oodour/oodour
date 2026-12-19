@@ -1,0 +1,217 @@
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+
+/** The names one re-export passes on: some names, each by its original name, or with `export *` every name but the default. */
+export type ReexportedNames = ReadonlyMap<string, string> | 'all';
+
+/** The name a re-export takes `name` from, or undefined when it does not pass `name` on. */
+export function passedOnAs(
+  originals: ReexportedNames,
+  name: string,
+): string | undefined {
+  if (originals !== 'all') {
+    return originals.get(name);
+  }
+
+  return name === 'default' ? undefined : name;
+}
+
+/** What one file says about modules, with each module it names resolved to a scanned file. */
+export interface ModuleShape {
+  readonly imports: readonly string[];
+  readonly reexportsOnly: boolean;
+  readonly classNameByExportName: ReadonlyMap<string, string>;
+  readonly reexports: readonly {
+    readonly from: string;
+    readonly originalNameByExportName: ReexportedNames;
+  }[];
+  readonly importedNames: readonly {
+    readonly from: string;
+    readonly name: string;
+  }[];
+  readonly createdClasses: readonly string[];
+}
+
+const present = <T>(value: T | undefined): T[] =>
+  value === undefined ? [] : [value];
+
+export function moduleShape(
+  path: string,
+  resolve: (specifier: string) => string | undefined,
+): ModuleShape {
+  const text = readFileSync(path, 'utf8');
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
+  const { statements } = source;
+
+  return {
+    imports: ts
+      .preProcessFile(text, true, true)
+      .importedFiles.flatMap(({ fileName }) => present(resolve(fileName))),
+    reexportsOnly:
+      statements.some(ts.isExportDeclaration) &&
+      statements.every(
+        (statement) =>
+          ts.isExportDeclaration(statement) ||
+          ts.isImportDeclaration(statement),
+      ),
+    classNameByExportName: concreteClassesByExportName(statements),
+    reexports: reexportsOf(statements, resolve),
+    importedNames: importedNamesOf(statements, resolve),
+    createdClasses: createdClassesOf(source),
+  };
+}
+
+function reexportsOf(
+  statements: readonly ts.Statement[],
+  resolve: (specifier: string) => string | undefined,
+): ModuleShape['reexports'] {
+  return statements
+    .filter(ts.isExportDeclaration)
+    .flatMap(({ moduleSpecifier, exportClause }) => {
+      const from =
+        moduleSpecifier && ts.isStringLiteral(moduleSpecifier)
+          ? resolve(moduleSpecifier.text)
+          : undefined;
+
+      if (
+        from === undefined ||
+        (exportClause !== undefined && !ts.isNamedExports(exportClause))
+      ) {
+        return [];
+      }
+
+      const originalNameByExportName =
+        exportClause === undefined
+          ? ('all' as const)
+          : new Map(namesExportedBy(exportClause));
+
+      return [{ from, originalNameByExportName }];
+    });
+}
+
+function importedNamesOf(
+  statements: readonly ts.Statement[],
+  resolve: (specifier: string) => string | undefined,
+): ModuleShape['importedNames'] {
+  return statements
+    .filter(ts.isImportDeclaration)
+    .flatMap(({ moduleSpecifier, importClause }) => {
+      const from = ts.isStringLiteral(moduleSpecifier)
+        ? resolve(moduleSpecifier.text)
+        : undefined;
+
+      return from === undefined
+        ? []
+        : exportedNamesImportedBy(importClause).map((name) => ({
+            from,
+            name,
+          }));
+    });
+}
+
+function concreteClassesByExportName(
+  statements: readonly ts.Statement[],
+): ReadonlyMap<string, string> {
+  const concrete = statements
+    .filter(ts.isClassDeclaration)
+    .filter(
+      (declaration) => !hasModifier(declaration, ts.SyntaxKind.AbstractKeyword),
+    );
+  const declaredHere = new Set(
+    concrete.flatMap(({ name }) => present(name?.text)),
+  );
+  const exportedWhereDeclared = concrete
+    .filter((declaration) =>
+      hasModifier(declaration, ts.SyntaxKind.ExportKeyword),
+    )
+    .map((declaration) => {
+      const name = declaration.name?.text ?? 'default';
+
+      return [
+        hasModifier(declaration, ts.SyntaxKind.DefaultKeyword)
+          ? 'default'
+          : name,
+        name,
+      ] as const;
+    });
+  const exportedLater = statements
+    .flatMap(localNameByExportName)
+    .filter(([, name]) => declaredHere.has(name));
+
+  return new Map([...exportedWhereDeclared, ...exportedLater]);
+}
+
+function localNameByExportName(
+  statement: ts.Statement,
+): (readonly [string, string])[] {
+  if (
+    ts.isExportAssignment(statement) &&
+    !statement.isExportEquals &&
+    ts.isIdentifier(statement.expression)
+  ) {
+    return [['default', statement.expression.text]];
+  }
+
+  const clause =
+    ts.isExportDeclaration(statement) && statement.moduleSpecifier === undefined
+      ? statement.exportClause
+      : undefined;
+
+  return clause !== undefined && ts.isNamedExports(clause)
+    ? namesExportedBy(clause)
+    : [];
+}
+
+function namesExportedBy(
+  clause: ts.NamedExports,
+): (readonly [string, string])[] {
+  return clause.elements.map(({ name, propertyName }) => [
+    name.text,
+    (propertyName ?? name).text,
+  ]);
+}
+
+function exportedNamesImportedBy(
+  clause: ts.ImportClause | undefined,
+): string[] {
+  return [
+    ...present(clause?.name).map(() => 'default'),
+    ...present(clause?.namedBindings)
+      .filter(ts.isNamedImports)
+      .flatMap(({ elements }) =>
+        elements.map((element) => (element.propertyName ?? element.name).text),
+      ),
+  ];
+}
+
+function createdClassesOf(source: ts.SourceFile): string[] {
+  const declared = new Set(
+    source.statements
+      .filter(ts.isClassDeclaration)
+      .flatMap(({ name }) => present(name?.text)),
+  );
+  const created = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      declared.has(node.expression.text)
+    ) {
+      created.add(node.expression.text);
+    }
+
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+
+  return [...created];
+}
+
+function hasModifier(
+  declaration: ts.ClassDeclaration,
+  kind: ts.SyntaxKind,
+): boolean {
+  return (
+    declaration.modifiers?.some((modifier) => modifier.kind === kind) ?? false
+  );
+}

@@ -9,8 +9,8 @@ import type { Host } from './host.ts';
 import {
   dependentsThroughReexports,
   type ModuleFacts,
-  readModules,
-} from './modules.ts';
+} from './module-links.ts';
+import { readModules } from './modules.ts';
 import type { Quadrant } from './quadrant.ts';
 
 export interface FileMeasures {
