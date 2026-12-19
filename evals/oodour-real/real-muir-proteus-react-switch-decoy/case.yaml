@@ -1,0 +1,5 @@
+schema_version: '1.1'
+name: real-muir-proteus-react-switch-decoy
+tags: [real, review, decoy, conditionals]
+context:
+  scaffold_script: checkout.sh
