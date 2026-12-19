@@ -39,7 +39,8 @@ back if it shares a run of six or more words with any stored text.
   in `.oracle/README.md` when the entry is new. Never write anywhere else in the repository. The
   store guard enforces this for Write and Edit: it allows them only in the entry the driver named
   in `.claude/oracle-curator-entry`, and in the listing. If a write is denied for that reason,
-  stop and report it; do not write the file another way.
+  stop and report it; do not write the file another way. Nothing guards your shell: a write
+  through Bash, and any change to `.claude/oracle-curator-entry`, is held by this rule alone.
 
 ## File format
 

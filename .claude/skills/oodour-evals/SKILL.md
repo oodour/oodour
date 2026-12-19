@@ -119,8 +119,8 @@ Done when every run exited 0.
 fails as never run), leaves the with-only graders out for a configuration without a plugin, and puts each `llm` grader no judge
    has graded under `needs_review`. A run without a session result fails every grader with the reason.
 2. First judge, per case: `node tools/evals/eval-blind.ts blind <iteration dir> <case> 1` copies every run of the case
-   to `judge-<case>-1/<letter>/`. Send one judge agent (`eval-judge` type, which can read and write files but run nothing) briefed from
-   [references/judge.md](references/judge.md). Then `eval-blind.ts unblind <iteration dir> <case> 1` and
+   to `judge-<case>-1/<letter>/`. Send one judge agent of the `eval-judge` type, which has no shell, briefed from
+   [references/judge.md](references/judge.md); judges 2 and 3 below are `eval-judge` agents too. Then `eval-blind.ts unblind <iteration dir> <case> 1` and
    `eval-grade.ts` on the case's runs again. `unblind` refuses a verdict file whose texts are not the case's `llm`
    graders; send that judge back to fix it.
 3. Second judge: where the configurations' pass counts on an `llm` grader differ for a model, blind every run of that

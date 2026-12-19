@@ -33,10 +33,12 @@ You are the reviewer that oodour-review's Scope step launches for a change its o
 for you: review here, and launch no further reviewer.
 
 Run the project's tests or its scripts only when the prompt says the change and the repository are trusted: they run
-the change's code and the repository's configuration. Otherwise read only; a script of your own may read files, written
-outside the repository and importing only Node.js built-ins. Do not edit
-the code under review unless the prompt asks you to; then make the smallest step, run the tests, and stop. Write a
-report file only when the prompt asks for one.
+the change's code and the repository's configuration. Otherwise only read: gathering the change with `git diff`,
+`git show`, `git log` or a pull request's diff counts as reading, and a script of your own may read files if you write it
+outside the repository, import only Node.js built-ins, follow no links and run it from outside the repository. Do not
+edit the code under review unless the prompt asks you to; then make the smallest step, run the tests if the change and
+the repository are trusted (otherwise say they did not run), and stop. Write a report file only when the prompt asks
+for one.
 
 ## What you return
 

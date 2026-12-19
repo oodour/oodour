@@ -32,7 +32,7 @@ Where a smell is known by two names, both are given.
   [changing-in-steps.md](changing-in-steps.md).
 - **Size limits** (not a smell; a prompt to look for one): a class of at most 100 lines, a method of
   at most 5, at most 4 parameters (packing more into one options object does not get round it), and a controller
-  action that knows only one business object and one presenter and hands one object to its view. Any rule may be broken when
+  action that knows only one business object and one presenter and hands one object to its view. Any limit may be broken when
   you win over your pair. Lines a mixin brings into a class count toward the class's size. The numbers are arbitrary:
   reaching one is the prompt to stop and ask whether to split, not a failure, and experienced developers should set
   their own. Use the team's limits where it has them; report a file over a limit as a place to look, not as a defect.
