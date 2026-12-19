@@ -23,8 +23,8 @@ each letter folder:
   `result` (its first 2000 characters), `isError`, `denied`. Plugin paths read `<plugin>`. Search it with the Grep tool
   and read the lines you need when it is large.
 - `final.md`: the session's final reply, the text the user saw.
-- `eval_metadata.json`: the case prompt and every grader. Yours are those whose `toolUsed` is `null`; their `text` is
-  the assertion, a PASS if / FAIL if text.
+- `eval_metadata.json`: the case prompt and every grader. Yours are those whose `toolUsed` is `null` and that have
+  no `command` (a `command` marks a check the scripts grade); their `text` is the assertion, a PASS if / FAIL if text.
 - `run.json`: the model and the run's `workingCopy`, the folder the session worked in; read it to check a reply's
   claims about the code.
 
