@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { tempDir } from '../../tools/temp-dir.ts';
 import { test } from 'node:test';
 import { storePath as scrubStorePath } from '../mods/oracle-scrub/hooks/scrub.ts';
+import { curatorEntryFile } from '../mods/oracle-guard/hooks/decide.ts';
 import { parseHookInput } from './hook-input.ts';
-import { decide, run, storePath } from './oracle-guard.ts';
+import { curatorEntryFrom, decide, run, storePath } from './oracle-guard.ts';
 
 const projectDir = 'D:\\repo';
 
@@ -610,10 +611,10 @@ test("a curator write counts as inside the store only below this project's store
     /oracle-guard/,
   );
   assert.equal(
-    call(
+    curator(
       'Write',
       { file_path: 'd:/REPO/.oracle/x/a.md', content: 'x' },
-      'oracle-curator',
+      'X',
     ),
     undefined,
   );
@@ -644,10 +645,27 @@ test('a curator write that climbs out of the store is denied', () => {
   );
 });
 
+// A curator call while the driver has named the entry metz-written for this run, or the entry file holds curatorEntry.
 const curator = (
   toolName: string,
   toolInput: Record<string, unknown>,
-): string | undefined => call(toolName, toolInput, 'oracle-curator');
+  curatorEntry: string | undefined = 'metz-written',
+): string | undefined => entryCall(toolName, toolInput, curatorEntry);
+
+const entryCall = (
+  toolName: string,
+  toolInput: Record<string, unknown>,
+  curatorEntry: string | undefined,
+): string | undefined =>
+  decide(
+    parseHookInput({
+      tool_name: toolName,
+      tool_input: toolInput,
+      agent_type: 'oracle-curator',
+      cwd: projectDir,
+    }),
+    { projectDir, curatorEntry },
+  );
 const storeWriteInside = {
   file_path: 'D:\\repo\\.oracle\\metz-written\\a.md',
   content: 'x',
@@ -662,7 +680,7 @@ const storeMultiEditInside = {
   edits: [],
 };
 const storeNotebookInside = {
-  notebook_path: '.oracle/x/n.ipynb',
+  notebook_path: '.oracle/metz-written/n.ipynb',
   new_source: 'x',
 };
 const notebookOutside = { notebook_path: 'n.ipynb', new_source: 'x' };
@@ -680,6 +698,139 @@ test('the curator writes inside the store and keeps its other tools everywhere',
   assert.match(curator('MultiEdit', multiEditOutside) ?? '', /oracle-guard/);
   assert.equal(curator('Read', referenceRead), undefined);
   assert.equal(curator('Bash', copyOutOfStore), undefined);
+});
+
+const otherEntryWrite = {
+  file_path: 'D:\\repo\\.oracle\\metz-talks\\a.md',
+  content: 'x',
+};
+const listingEdit = {
+  file_path: '.oracle/README.md',
+  old_string: 'a',
+  new_string: 'b',
+};
+const storeRootWrite = { file_path: '.oracle/stray.md', content: 'x' };
+const prefixEntryWrite = {
+  file_path: '.oracle/metz-written-copy/a.md',
+  content: 'x',
+};
+
+test('the curator writes only in the entry the driver named, and the listing', () => {
+  for (const write of [otherEntryWrite, storeRootWrite, prefixEntryWrite]) {
+    assert.match(
+      curator('Write', write) ?? '',
+      /writes only inside the store entry/,
+      write.file_path,
+    );
+  }
+
+  assert.equal(curator('Edit', listingEdit), undefined);
+  assert.equal(curator('Write', otherEntryWrite, 'metz-talks'), undefined);
+});
+
+test('a curator with no entry named, or an entry that is not one folder name, writes nothing', () => {
+  for (const entry of [undefined, '', '..', 'a/b', 'a\\b', '.', ' ']) {
+    assert.match(
+      entryCall('Write', storeWriteInside, entry) ?? '',
+      /no store entry is named/,
+      String(entry),
+    );
+  }
+
+  assert.equal(entryCall('Edit', listingEdit, undefined), undefined);
+});
+
+test('the hook reads the curator entry from the entry file in the project directory', () => {
+  const saved = process.env['CLAUDE_PROJECT_DIR'];
+  const project = tempDir('oracle-guard-entry-');
+  const written: string[] = [];
+
+  mkdirSync(join(project, '.claude'));
+  writeFileSync(join(project, curatorEntryFile), 'metz-talks\n');
+  process.env['CLAUDE_PROJECT_DIR'] = project;
+
+  try {
+    run(
+      () =>
+        parseHookInput({
+          tool_name: 'Write',
+          tool_input: { file_path: '.oracle/metz-talks/a.md', content: 'x' },
+          agent_type: 'oracle-curator',
+          cwd: project,
+        }),
+      (output) => written.push(output),
+    );
+  } finally {
+    if (saved === undefined) {
+      delete process.env['CLAUDE_PROJECT_DIR'];
+    } else {
+      process.env['CLAUDE_PROJECT_DIR'] = saved;
+    }
+  }
+
+  assert.deepEqual(written, []);
+});
+
+test('the entry file names its entry on one line, and nothing else counts as one', () => {
+  assert.equal(curatorEntryFrom('metz-written\n'), 'metz-written');
+  assert.equal(curatorEntryFrom('  99-bottles-2e-js \r\n'), '99-bottles-2e-js');
+  assert.equal(curatorEntryFrom('a\nb'), undefined);
+  assert.equal(curatorEntryFrom('../x'), undefined);
+  assert.equal(curatorEntryFrom(''), undefined);
+});
+
+const judge = (
+  toolName: string,
+  toolInput: Record<string, unknown>,
+): string | undefined => call(toolName, toolInput, 'eval-judge');
+const rounds = 'D:\\repo\\dist\\eval-rounds\\iteration-15';
+
+test('an eval judge writes its verdicts and its report in an eval round', () => {
+  assert.equal(
+    judge('Write', {
+      file_path: `${rounds}\\judge-real-yeti-styles-config-12\\c\\llm-grades.json`,
+      content: '[]',
+    }),
+    undefined,
+  );
+  assert.equal(
+    judge('Write', {
+      file_path: 'dist/eval-rounds/iteration-15/judge-audit-hot-spots-1.md',
+      content: 'x',
+    }),
+    undefined,
+  );
+  assert.equal(
+    judge('Edit', {
+      file_path: `${rounds}\\judge-a-1\\b\\llm-grades.json`,
+      old_string: 'a',
+      new_string: 'b',
+    }),
+    undefined,
+  );
+});
+
+test('an eval judge writes nothing else', () => {
+  for (const file_path of [
+    'D:\\repo\\.claude\\hooks\\oracle-hand-back.ts',
+    'D:\\repo\\tools\\evals\\eval-grade.ts',
+    `${rounds}\\judge-a-1.key.json`,
+    `${rounds}\\judge-a-1\\b\\final.md`,
+    `${rounds}\\eval-a-opus\\with_plugin\\run-1\\grading.json`,
+    `${rounds}\\judge-a-1\\bc\\llm-grades.json`,
+    'D:\\elsewhere\\dist\\eval-rounds\\judge-a-1.md',
+    'D:\\repo\\judge-a-1.md',
+    `${rounds}\\judge-a-1.md.ts`,
+    `${rounds}\\judge-a-1\\b\\..\\..\\..\\..\\..\\settings.md`,
+  ]) {
+    assert.match(
+      judge('Write', { file_path, content: 'x' }) ?? '',
+      /eval-judge/,
+      file_path,
+    );
+  }
+
+  assert.equal(judge('Read', { file_path: 'D:\\repo\\AGENTS.md' }), undefined);
 });
 
 test('a guard that cannot read its input denies the call', () => {

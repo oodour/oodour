@@ -30,9 +30,9 @@ Where a smell is known by two names, both are given.
   lists and options objects in [javascript-and-typescript.md](javascript-and-typescript.md); flag arguments:
   [variants-and-conditionals.md](variants-and-conditionals.md); changing the signature in green steps:
   [changing-in-steps.md](changing-in-steps.md).
-- **Size limits** (not a smell; a prompt to look for one): Sandi Metz's rules: a class of at most 100 lines, a method of
+- **Size limits** (not a smell; a prompt to look for one): a class of at most 100 lines, a method of
   at most 5, at most 4 parameters (packing more into one options object does not get round it), and a controller
-  action that knows only one business object and one presenter and hands one object to its view. Any rule may be broken when
+  action that knows only one business object and one presenter and hands one object to its view. Any limit may be broken when
   you win over your pair. Lines a mixin brings into a class count toward the class's size. The numbers are arbitrary:
   reaching one is the prompt to stop and ask whether to split, not a failure, and experienced developers should set
   their own. Use the team's limits where it has them; report a file over a limit as a place to look, not as a defect.
@@ -40,8 +40,8 @@ Where a smell is known by two names, both are given.
 ## Object-oriented tools misused
 
 - **Switch Statements**: [variants-and-conditionals.md](variants-and-conditionals.md), Choosing versus doing. Its
-  narrower form, **Repeated Switches**, is the same branching copied in several places; that leaf also reads a single
-  switch that does each kind's work as this smell.
+  narrower form, **Repeated Switches**, is the same branching copied in several places. A single switch that does each
+  kind's work is a place to look until a change or a second switch makes it cost; that file says when.
 - **Flag Argument**: a caller passes a literal (a boolean or a mode string) that picks which branch of shared code runs.
   Cure: Remove Flag Argument, a function for each choice. Steps:
   [variants-and-conditionals.md](variants-and-conditionals.md), Flag arguments.

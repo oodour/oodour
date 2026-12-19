@@ -64,7 +64,7 @@ ban, ask Lars instead of shipping the ban.
 | A drafted document checked against a source | Check it yourself from memory | Run `oracle-reviewer` with the draft paths and one entry's index path |
 | To know which works exist | List or glob the store | Read `.oracle/README.md`, the one file outside the agents you may open |
 | To know whether a text copies a source | Compare by hand | `node tools/source-overlap.ts <file>` (prints positions, never text) |
-| A source added or fixed | Write into `.oracle/` | Brief the `oracle-curator` agent, or ask Lars to run the command with `!` |
+| A source added or fixed | Write into `.oracle/` | Write the entry's folder name alone to `.claude/oracle-curator-entry`, then brief the `oracle-curator` agent; or ask Lars to run the command with `!` |
 | To search the repository | Run an unscoped `find`, `ls -R`, `Get-ChildItem -Recurse` or `tree` from the root | Scope the search to the directory you mean |
 | To search for the string `.oracle` | Pass it in a shell command | Use the Grep tool with a path outside the store |
 
@@ -185,7 +185,15 @@ skill scripts"): erasable-syntax TypeScript with `.test.ts` tests on Node.js 22,
   tools (Lars, 2026-11-25: "If they had Write/Edit/Bash/PowerShell tool access, that was intentional. Although they are
   reviewers, it is useful to them to be able to write and run verification scripts."; the evidence is the review of
   `LayZeeDK/thermos-claude-plugin` pull request 1, where 117 of 155 reviewer runs used Write or Edit for findings files
-  and scratch verification scripts, never on the code under review).
+  and scratch verification scripts, never on the code under review). The exceptions are the untrusted auditor
+  (`oodour:untrusted-auditor`) and the untrusted reviewer (`oodour:untrusted-reviewer`), each with tools Read, Grep,
+  Glob and Skill, which the audit and the review launch for code the developer has not said they trust, so that no
+  shell is in reach while they read its text (Lars, 2026-12-19, "1-7: OK" to Claude's recommendation: "add an
+  untrusted-only auditor with Read, Grep and Glob, and keep the full-tool auditor for trusted audits"; then "1-4: OK"
+  to the same for the reviewer, with the diff passed in its prompt). Skill is added so each can load its skill, whose
+  call grants the reads of the reference files. Skill opens no shell: a `context: fork` skill started from such an
+  agent ran with the same four tools, also with `agent: general-purpose`, and a skill's injected command went through
+  the permission check (spikes in slim `claude -p` sessions, 2026-12-19).
 - The review and audit collect OOdour's metrics and smells through the published OOdour ESLint and Fallow packages,
   which the skills offer to install and set up for the session or for good; until those packages are published, evals
   and slim `claude -p` runs use builds packed from `packages/` (Lars, 2026-11-25: "Wait for lz-oop ESLint/Fallow

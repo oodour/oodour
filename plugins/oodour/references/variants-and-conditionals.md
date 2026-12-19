@@ -15,32 +15,36 @@ behaviour, is the object-oriented form.
 
 - **It chooses which object to use.** One conditional that maps a kind to an object is fine, and some such choice is
   unavoidable. Keep it.
-- **It does the work for each kind.** Branches that compute, format or decide something per kind mean an object per kind
-  is missing. Every new kind adds a branch here and in each place that switches on the same value.
+- **It does the work for each kind.** Branches that compute, format or decide something per kind point to a missing
+  object per kind once a change adds a kind or a second switch repeats them. Every new kind adds a branch here and in each
+  place that switches on the same value.
 
 **Discriminated unions in TypeScript.** A union of object types told apart by a literal field such as `kind` is a fine
 shape for data that crosses a boundary: API messages, parsed JSON, store actions.
 
-- **Turn the tag into an object where the data arrives.** A factory reads the `kind` field there, once, and its `switch`
-  only chooses an object: the choosing conditional above, in its one place. A tag is a weak stand-in to replace with an
-  object as early as possible; see Factory forms for the `switch` the compiler checks.
-- **A `switch` over the union that does each kind's work is the doing kind,** a smell even when it is the only one.
-  Leave it while nothing changes, as Shameless Green would; when a change touches it (a new kind, a new rule, a second
-  `switch` over the same union), give each kind its own object.
+- **Turn the tag into an object where the data arrives** once a change adds a kind or a second place switches on the
+  tag. A factory reads the `kind` field there, once, and its `switch` only chooses an object: the choosing conditional
+  above, in its one place. See Factory forms for the `switch` the compiler checks.
+- **A single `switch` over the union that does each kind's work is a place to look,** not yet a finding. Leave it while
+  nothing changes, as Shameless Green would. It starts to cost when a second `switch` on the same union appears, or when
+  a change adds a kind or a rule to it; then give each kind its own object, and report it as a finding.
 - **Exhaustiveness does not change that.** A `satisfies never` check, or the
   `@typescript-eslint/switch-exhaustiveness-check` rule, lists every `switch` a new kind must edit. It removes none of
   the edits.
 - **Nicer syntax is still the doing kind.** Easier conditionals tempt people away from new objects. A `ts-pattern` match
-  or a `switch (true)` that does each kind's work is the same smell.
+  or a `switch (true)` that does each kind's work is judged as the `switch` above: a place to look while it stands
+  alone, a finding once a change adds a kind or a second switch repeats it.
 - **A `switch` a framework or boundary requires is a factory at the edge**: a reducer, a message or event dispatcher, a
   command-line or HTTP router. Each branch only picks the handler object, and every handler answers one shared message
   and reads the raw input itself; the branch translates nothing. A typed table (`satisfies Record<Kind, Handler>`) or
   handlers that each say whether they take an input are the same choice in another form. A reducer branch that computes
-  the next state does the work: the smell above. The reasons: objects are built near the edge from raw input and used
-  further in; outside input becomes an object as early as possible; and a switch, a lookup table and a naming-convention
+  the next state does the work: a place to look, as above, and a finding once a change adds a kind or a second
+  `switch` repeats them. The reasons: objects are built near the edge from raw input and used
+  further in; once a change adds a kind or a second switch repeats it, outside input becomes an object as early as possible; and a switch, a lookup table and a naming-convention
   lookup are one conditional written three ways, with a name-to-class table counted as configuration rather than logic.
 
-Avoid: the conditional does each kind's work, so a new room kind edits this function and every other `switch` on `kind`.
+Avoid, once a change adds a kind or a second switch repeats it: the conditional does each kind's work, so a new room kind
+edits this function and every other `switch` on `kind`.
 
 ```ts
 type Room = { kind: 'standard' | 'suite'; nights: number };
@@ -172,7 +176,9 @@ never named or given its own objects:
 - A flag passed in where a smarter object should be.
 
 A switch on the language's own built-in, stable types is tolerable, as when a utility formats a number one way and a
-string another; the sign above is such a switch in domain code, deciding behaviour that a domain object could own.
+string another. So is a single switch over a closed set of kinds that a syntax, a file format or a protocol fixes, such
+as the node types of a parser or the value forms of an attribute, while no second switch repeats it. The sign above is
+a switch on a domain kind that the code itself owns, deciding behaviour that a domain object could own.
 Elsewhere, one class check undoes the trust the role gives: send the message, and let a factory pick the player so the
 sender stays unaware of the choice. Each new player of a role gets the role's shared test; see Role tests in
 [javascript-and-typescript.md](javascript-and-typescript.md).

@@ -145,3 +145,49 @@ test("a Read of an oracle agent's transcript, or of one whose metadata cannot be
   expect(oracle.deny).toMatch(/oracle-guard/);
   expect(unknown.deny).toMatch(/oracle-guard/);
 });
+
+// Answers the entry file with the given text, or as missing; off Windows the end of the path identifies it.
+function entryFile(on: On, text: string | undefined): void {
+  on('fs.read', (_, e) => {
+    if (text === undefined || !e.path.endsWith('oracle-curator-entry')) {
+      throw new Error(`ENOENT: ${e.path}`);
+    }
+
+    return { value: text };
+  });
+}
+
+test('the curator writes in the entry the entry file names, and nowhere else in the store', async ($, on) => {
+  session(on, [{ id: 'c1', type: 'oracle-curator' }]);
+  entryFile(on, 'metz-written\n');
+
+  const named = await $.tool.call({
+    tool: 'Write',
+    file_path: 'D:\\repo\\.oracle\\metz-written\\a.md',
+    content: 'x',
+    agentId: 'c1',
+  });
+  const other = await $.tool.call({
+    tool: 'Write',
+    file_path: 'D:\\repo\\.oracle\\metz-talks\\a.md',
+    content: 'x',
+    agentId: 'c1',
+  });
+
+  expect(named.result).toBe('ran');
+  expect(other.deny).toMatch(/oracle-guard/);
+});
+
+test('without an entry file the curator writes nothing in the store', async ($, on) => {
+  session(on, [{ id: 'c1', type: 'oracle-curator' }]);
+  entryFile(on, undefined);
+
+  const ran = await $.tool.call({
+    tool: 'Write',
+    file_path: 'D:\\repo\\.oracle\\metz-written\\a.md',
+    content: 'x',
+    agentId: 'c1',
+  });
+
+  expect(ran.deny).toMatch(/oracle-curator-entry/);
+});

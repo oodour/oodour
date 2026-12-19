@@ -17,11 +17,15 @@ Claude picks the skill from your request; you can also run `/oodour:oodour-revie
 ## Agents
 
 - `oodour:reviewer`: reviews the design of a change with fresh context, following `oodour-review`. Claude launches it
-  when you ask for a review of a change it wrote in the same session, so the review does not come from the change's
+  when you ask for a review of a change it wrote in the same session and you have said the change is trusted, so the review does not come from the change's
   author; you can also ask for it by name with `@agent-oodour:reviewer`.
 - `oodour:auditor`: audits a package or repository with fresh context, following `oodour-audit`. Claude launches it when
-  you ask for an audit of code it wrote or changed in the same session; you can also ask for it by name with
+  you ask for an audit of code it wrote or changed in the same session and you have said the code is trusted; you can also ask for it by name with
   `@agent-oodour:auditor`.
+- `oodour:untrusted-reviewer` and `oodour:untrusted-auditor`: the same review and audit for code you have not said you
+  trust. They can read files but run nothing, not even Git, so the session that launches them gathers the diff or runs
+  the hot-spot command and puts its output in their prompt. Claude launches them for code it wrote or changed in
+  the same session, unless you have said the code is trusted.
 
 The skills may read their reference files from the plugin folder without asking. A subagent does not get that grant, so
 the agents ask to read them; in a session where nobody can answer a prompt, such as `claude -p`, add the plugin folder
