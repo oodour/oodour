@@ -82,6 +82,8 @@ interface Recorded {
   readonly logs: string[];
   readonly warnings: string[];
   readonly waits: number[];
+  /** Each check's command and working folder, in order. */
+  readonly checks: string[];
 }
 
 /**
@@ -98,6 +100,7 @@ function recorded(
   const logs: string[] = [];
   const warnings: string[] = [];
   const waits: number[] = [];
+  const checks: string[] = [];
   let clock = 0;
   const deps: RunDeps = {
     slimRun: (runSlim, args, out) => {
@@ -128,9 +131,14 @@ function recorded(
     },
     pid: 4242,
     now: () => clock,
+    runCheck: (command, cwd) => {
+      checks.push(`${command.join(' ')} in ${cwd}`);
+
+      return { status: 0, output: 'ℹ fail 0\n' };
+    },
   };
 
-  return { deps, calls, sessions, logs, warnings, waits };
+  return { deps, calls, sessions, logs, warnings, waits, checks };
 }
 
 const runDir = ({ iteration }: Round, config: string): string =>
@@ -251,6 +259,47 @@ test('main run starts each run without a result through run-slim, reports each, 
     ],
   );
 });
+
+test("main run runs each check grader's command in the run's working copy after its session, and records how it ended", async () => {
+  const fixture = round();
+  writeFileSync(
+    `${dirname(fixture.iteration)}/cases/demo/graders/tests-pass.md`,
+    '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
+  );
+  await main(['setup', fixture.iteration, ...fixture.options], recorded().deps);
+  const { deps, checks, sessions } = recorded();
+
+  await main(['run', fixture.iteration, ...fixture.options], deps);
+
+  assert.deepEqual(
+    [
+      checks.toSorted(),
+      readJson(`${runDir(fixture, 'first')}/outputs/checks.json`),
+    ],
+    [
+      ['first', 'second']
+        .map(
+          (config) => `node --test in ${workCopyOf(fixture, sessions, config)}`,
+        )
+        .toSorted(),
+      { 'tests-pass': { status: 0, output: 'ℹ fail 0\n' } },
+    ],
+  );
+});
+
+// The working copy a configuration's session ran in, from the `--cwd` it was given.
+function workCopyOf(
+  fixture: Round,
+  sessions: readonly (readonly string[])[],
+  config: string,
+): string {
+  const args =
+    sessions.find((session) =>
+      session.includes(`${runDir(fixture, config)}/outputs/result.json`),
+    ) ?? [];
+
+  return String(args[args.indexOf('--cwd') + 1]);
+}
 
 test('main run reports a session the usage limit stopped as limit, and one that ended without an exit code as 1', async () => {
   const fixture = await setUpRound();

@@ -7,6 +7,7 @@ import {
   configOf,
   gradedRuns,
   isAssertion,
+  isJudged,
   iterationOf,
   metadataFile,
   readEvalMetadata,
@@ -110,6 +111,34 @@ test('isAssertion refuses a tool_used check with a field of the wrong type', () 
       isAssertion({ name: 's', text: 'a', withOnly: true, toolUsed }),
     ),
     [false, false, false, false, false],
+  );
+});
+
+test('a check grader goes to no judge; an llm grader does', () => {
+  const grader = { name: 'tests-pass', text: 'a', withOnly: false };
+
+  assert.deepEqual(
+    [
+      { ...grader, toolUsed: null, command: ['node', '--test'] },
+      { ...grader, toolUsed: null },
+    ].map((assertion) => isJudged(assertion)),
+    [false, true],
+  );
+});
+
+test('isAssertion takes a check grader with a list of strings for its command, and refuses any other command', () => {
+  const grader = {
+    name: 'tests-pass',
+    text: 'a',
+    withOnly: false,
+    toolUsed: null,
+  };
+
+  assert.deepEqual(
+    [['node', '--test'], [], ['node', 3], 'node --test'].map((command) =>
+      isAssertion({ ...grader, command }),
+    ),
+    [true, false, false, false],
   );
 });
 

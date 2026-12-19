@@ -105,7 +105,7 @@ test('an llm grader is judged on its body; an unknown type, a missing tool or a 
   });
 
   assert.deepEqual(refusals, [
-    'g.md: type must be tool_used or llm',
+    'g.md: type must be tool_used, llm or check',
     'g.md: a tool_used grader needs a tool',
     'g.md: a tool_used grader needs a tool',
     'g.md: arm must be with-only or both',

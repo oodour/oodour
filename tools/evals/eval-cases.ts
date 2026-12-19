@@ -4,7 +4,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse } from 'yaml';
-import { type Assertion, type ToolUsedCheck } from './eval-layout.ts';
+import {
+  type Assertion,
+  isCommand,
+  type ToolUsedCheck,
+} from './eval-layout.ts';
 import { isRecord } from './json-values.ts';
 
 export interface EvalCase {
@@ -75,32 +79,51 @@ function withOnly(arm: unknown, tool: unknown, file: string): boolean {
 // `tool: Skill` grader without an `arm` counts as with-only, as `claude plugin eval` counts it.
 export function parseGrader(file: string, text: string): Assertion {
   const { data, body } = frontMatter(text, file);
-  const { type, tool, input_match: inputMatch, min, max, arm, command } = data;
-  const name = basename(file, '.md');
+  const { type } = data;
+  const read =
+    type === 'llm' || type === 'tool_used' || type === 'check'
+      ? graderReaders[type]
+      : undefined;
 
-  if (type === 'check') {
-    return {
-      name,
-      text: body,
-      withOnly: withOnly(arm, undefined, file),
-      toolUsed: null,
-      command: commandOf(command, file),
-    };
+  if (read === undefined) {
+    throw new Error(`${file}: type must be tool_used, llm or check`);
   }
 
-  if (type === 'llm') {
-    return {
-      name,
-      text: body,
-      withOnly: withOnly(arm, undefined, file),
-      toolUsed: null,
-    };
-  }
+  return read(basename(file, '.md'), body, data, file);
+}
 
-  if (type !== 'tool_used') {
-    throw new Error(`${file}: type must be tool_used or llm`);
-  }
+type GraderReader = (
+  name: string,
+  body: string,
+  data: Readonly<Record<string, unknown>>,
+  file: string,
+) => Assertion;
 
+const graderReaders: Readonly<
+  Record<'llm' | 'tool_used' | 'check', GraderReader>
+> = {
+  llm: (name, body, { arm }, file) => ({
+    name,
+    text: body,
+    withOnly: withOnly(arm, undefined, file),
+    toolUsed: null,
+  }),
+  tool_used: toolUsedGrader,
+  check: checkGrader,
+};
+
+function toolUsedGrader(
+  name: string,
+  body: string,
+  {
+    tool,
+    input_match: inputMatch,
+    min,
+    max,
+    arm,
+  }: Readonly<Record<string, unknown>>,
+  file: string,
+): Assertion {
   const call = toolCall(tool, inputMatch, file);
 
   return {
@@ -111,16 +134,25 @@ export function parseGrader(file: string, text: string): Assertion {
   };
 }
 
-function commandOf(command: unknown, file: string): string[] {
-  if (
-    !Array.isArray(command) ||
-    command.length === 0 ||
-    !command.every((part) => typeof part === 'string')
-  ) {
-    throw new Error(`${file}: a check grader needs a command, a list of strings`);
+function checkGrader(
+  name: string,
+  body: string,
+  { arm, command }: Readonly<Record<string, unknown>>,
+  file: string,
+): Assertion {
+  if (!isCommand(command)) {
+    throw new Error(
+      `${file}: a check grader needs a command, a list of strings`,
+    );
   }
 
-  return command;
+  return {
+    name,
+    text: body,
+    withOnly: withOnly(arm, undefined, file),
+    toolUsed: null,
+    command: [...command],
+  };
 }
 
 // How many matching calls a tool_used grader accepts: from min (default 1) to max (default no limit).
