@@ -75,6 +75,12 @@ const curatorWriteReason =
 const noEntryReason =
   'oracle-guard: no store entry is named for the oracle-curator. Before launching it, the driver writes the entry folder name alone to .claude/oracle-curator-entry.';
 
+const judgeWriteReason =
+  'oracle-guard: the eval-judge writes only its verdicts (judge-<case>-<n>/<letter>/llm-grades.json) and its report (judge-<case>-<n>.md) below dist/eval-rounds/ in this project. It reads third-party code, so a write anywhere else could change what later runs.';
+
+// A judge's own files inside an eval round, as eval-blind lays them out, lower-cased.
+const judgeFile = /\\judge-[^\\]+-\d+(?:\\[a-z]\\llm-grades\.json|\.md)$/;
+
 // The driver names the entry a curator run may write in, so that a fetched page cannot steer the curator into another entry.
 export const curatorEntryFile = '.claude\\oracle-curator-entry';
 
@@ -290,8 +296,10 @@ export function decide(
     return lowThresholdReason;
   }
 
-  if (curators.has(agentType) && writeTools.has(toolName)) {
-    return curatorWriteVerdict(call, projectDir, curatorEntry);
+  const heldWrite = heldWriteOf(toolName, agentType);
+
+  if (heldWrite !== undefined) {
+    return heldWrite(call, { projectDir, curatorEntry });
   }
 
   if (isPermittedRoute(call, { toolName, agentType, projectDir })) {
@@ -303,12 +311,40 @@ export function decide(
     : undefined;
 }
 
-// Inside means below the named entry's folder in this project's store, or the store's listing, compared
-// case-insensitively as Windows paths are.
+interface HeldWriteOptions {
+  readonly projectDir: string | undefined;
+  readonly curatorEntry: string | undefined;
+}
+
+// The absolute paths a write names, from the call's folder or the project's, lower-cased as Windows compares them.
+function writtenPaths(call: GuardCall, projectDir: string): readonly string[] {
+  return targets(call).map((path) =>
+    resolvePath(call.cwd ?? projectDir, path).toLowerCase(),
+  );
+}
+
+function judgeWriteVerdict(
+  call: GuardCall,
+  { projectDir }: HeldWriteOptions,
+): string | undefined {
+  if (projectDir === undefined) {
+    return judgeWriteReason;
+  }
+
+  const rounds = `${resolvePath(projectDir, 'dist\\eval-rounds').toLowerCase()}\\`;
+
+  // Stryker disable next-line MethodExpression: every write tool names one path, so every and some agree
+  return writtenPaths(call, projectDir).every(
+    (path) => path.startsWith(rounds) && judgeFile.test(path),
+  )
+    ? undefined
+    : judgeWriteReason;
+}
+
+// Inside means below the named entry's folder in this project's store, or the store's listing.
 function curatorWriteVerdict(
   call: GuardCall,
-  projectDir: string | undefined,
-  curatorEntry: string | undefined,
+  { projectDir, curatorEntry }: HeldWriteOptions,
 ): string | undefined {
   if (projectDir === undefined) {
     return curatorWriteReason;
@@ -316,19 +352,36 @@ function curatorWriteVerdict(
 
   const store = resolvePath(projectDir, '.oracle').toLowerCase();
   const entry = curatorEntryFrom(curatorEntry ?? '');
-  const allowed = (resolved: string): boolean =>
-    resolved === `${store}\\readme.md` ||
-    (entry !== undefined &&
-      resolved.startsWith(`${store}\\${entry.toLowerCase()}\\`));
   const inside = (path: string): boolean =>
-    allowed(resolvePath(call.cwd ?? projectDir, path).toLowerCase());
+    path === `${store}\\readme.md` ||
+    (entry !== undefined &&
+      path.startsWith(`${store}\\${entry.toLowerCase()}\\`));
 
   // Stryker disable next-line MethodExpression: every write tool names one path, so every and some agree
-  if (targets(call).every(inside)) {
+  if (writtenPaths(call, projectDir).every(inside)) {
     return undefined;
   }
 
   return entry === undefined ? noEntryReason : curatorWriteReason;
+}
+
+// The agents whose writes are held to their own files, each with the check of its writes.
+const heldWriters: ReadonlyMap<
+  string,
+  (call: GuardCall, options: HeldWriteOptions) => string | undefined
+> = new Map([
+  ['eval-judge', judgeWriteVerdict],
+  ['oracle-curator', curatorWriteVerdict],
+]);
+
+// The check of a write call by an agent whose writes are held; undefined for any other call.
+function heldWriteOf(
+  toolName: string,
+  agentType: string,
+):
+  | ((call: GuardCall, options: HeldWriteOptions) => string | undefined)
+  | undefined {
+  return writeTools.has(toolName) ? heldWriters.get(agentType) : undefined;
 }
 
 interface RouteContext {

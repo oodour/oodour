@@ -742,6 +742,58 @@ test('the entry file names its entry on one line, and nothing else counts as one
   assert.equal(curatorEntryFrom(''), undefined);
 });
 
+const judge = (
+  toolName: string,
+  toolInput: Record<string, unknown>,
+): string | undefined => call(toolName, toolInput, 'eval-judge');
+const rounds = 'D:\\repo\\dist\\eval-rounds\\iteration-15';
+
+test('an eval judge writes its verdicts and its report in an eval round', () => {
+  assert.equal(
+    judge('Write', {
+      file_path: `${rounds}\\judge-real-yeti-styles-config-2\\c\\llm-grades.json`,
+      content: '[]',
+    }),
+    undefined,
+  );
+  assert.equal(
+    judge('Write', {
+      file_path: 'dist/eval-rounds/iteration-15/judge-audit-hot-spots-1.md',
+      content: 'x',
+    }),
+    undefined,
+  );
+  assert.equal(
+    judge('Edit', {
+      file_path: `${rounds}\\judge-a-1\\b\\llm-grades.json`,
+      old_string: 'a',
+      new_string: 'b',
+    }),
+    undefined,
+  );
+});
+
+test('an eval judge writes nothing else', () => {
+  for (const file_path of [
+    'D:\\repo\\.claude\\hooks\\oracle-hand-back.ts',
+    'D:\\repo\\tools\\evals\\eval-grade.ts',
+    `${rounds}\\judge-a-1.key.json`,
+    `${rounds}\\judge-a-1\\b\\final.md`,
+    `${rounds}\\eval-a-opus\\with_plugin\\run-1\\grading.json`,
+    `${rounds}\\judge-a-1\\bc\\llm-grades.json`,
+    'D:\\elsewhere\\dist\\eval-rounds\\judge-a-1.md',
+    `${rounds}\\judge-a-1\\b\\..\\..\\..\\..\\..\\settings.md`,
+  ]) {
+    assert.match(
+      judge('Write', { file_path, content: 'x' }) ?? '',
+      /eval-judge/,
+      file_path,
+    );
+  }
+
+  assert.equal(judge('Read', { file_path: 'D:\\repo\\AGENTS.md' }), undefined);
+});
+
 test('a guard that cannot read its input denies the call', () => {
   const written: string[] = [];
 
