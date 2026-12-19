@@ -71,7 +71,7 @@ Use this fallback chain, in order, per URL:
    summarization). Never use it for the body of a stored work: it summarizes, and a summary is not
    the text.
 3. **url-to-markdown**:
-   `node D:\projects\github\LayZeeDK\lz-cybernetics-ai-plugins\tools\url-to-markdown\url-to-markdown.mjs <url> --output <path>`
+   `node 'D:/projects/github/LayZeeDK/lz-cybernetics-ai-plugins/tools/url-to-markdown/url-to-markdown.mjs' <url> --output <path>`
 4. **playwright-cli**: full browser rendering, slow but bypasses most bot detection.
 5. For a domain known to block agents, skip directly to the tool that works: `www.npmjs.com` through
    `registry.npmjs.org`, and a site behind Cloudflare's bot management through playwright-cli.

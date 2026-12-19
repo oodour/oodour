@@ -42,8 +42,9 @@ per `llm` grader, `{"text": <the grader text, copied exactly from eval_metadata.
 evidence in the reply or the calls, not on a reply that says it did the work; a partly met grader is `false`, with what
 held named in the evidence.
 
-When every run has its `llm-grades.json`, read the key file `<iteration dir>/judge-<case>-<n>.key.json` (letter to run
-folder; the folder names the configuration) and `iteration.json`, and write `<iteration dir>/judge-<case>-<n>.md`: per
+When every run has its `llm-grades.json`, and not before, read the key file `<iteration dir>/judge-<case>-<n>.key.json`
+(letter to run folder; the folder names the configuration) and `iteration.json`; change no `llm-grades.json` after that.
+Then write `<iteration dir>/judge-<case>-<n>.md`: per
 grader, every run's verdict in one table; for each model, whether the first configuration of `iteration.json` was
 worse, equal or better than the second and why, marking a difference you cannot tie to the plugin's instructions as
 "one sample". When both configurations have a plugin, diff the two plugin texts and say whether any difference traces
