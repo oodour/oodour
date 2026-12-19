@@ -11,7 +11,10 @@ npx @oodour/cli --trusted-repository hotspots
 ```
 
 Leave out `--trusted-repository` for a repository you do not trust. The command then runs no Git, so the table has no
-commit counts (see [Trust](#trust)).
+commit counts (see [Trust](#trust)). For such a repository, also run the command from outside it, with the folder as
+the argument (`npx @oodour/cli hotspots -- ../untrusted-repo`), or from a global install: npm reads the `.npmrc` and
+`node_modules` of the folder it runs in before the command starts, and a repository's `.npmrc` can make Node.js load
+the repository's own code.
 
 ## Commands
 
