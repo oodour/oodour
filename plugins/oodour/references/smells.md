@@ -30,7 +30,7 @@ Where a smell is known by two names, both are given.
   lists and options objects in [javascript-and-typescript.md](javascript-and-typescript.md); flag arguments:
   [variants-and-conditionals.md](variants-and-conditionals.md); changing the signature in green steps:
   [changing-in-steps.md](changing-in-steps.md).
-- **Size limits** (not a smell; a prompt to look for one): Sandi Metz's rules: a class of at most 100 lines, a method of
+- **Size limits** (not a smell; a prompt to look for one): a class of at most 100 lines, a method of
   at most 5, at most 4 parameters (packing more into one options object does not get round it), and a controller
   action that knows only one business object and one presenter and hands one object to its view. Any rule may be broken when
   you win over your pair. Lines a mixin brings into a class count toward the class's size. The numbers are arbitrary:
