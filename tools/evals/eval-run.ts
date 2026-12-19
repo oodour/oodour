@@ -29,11 +29,11 @@ import {
   readCase,
   type EvalCase,
 } from './eval-cases.ts';
-import type { CheckResult } from './eval-grade.ts';
 import {
   absolute,
   checksFile,
   evalFolder,
+  isCheck,
   outputsFolder,
   promptFile,
   readIteration,
@@ -41,6 +41,7 @@ import {
   runFolder,
   writeEvalMetadata,
   type Assertion,
+  type CheckResult,
   type Iteration,
 } from './eval-layout.ts';
 import { isRecord, readJson, writeJson } from './json-values.ts';
@@ -395,7 +396,10 @@ export interface RunDeps {
   /** The clock, in milliseconds, that decides whether a run still fits in its slot. */
   readonly now: () => number;
   /** Runs a check grader's command (program and arguments, no shell) in the folder, and gives back how it ended. */
-  readonly runCheck: (command: readonly string[], cwd: string) => CheckResult;
+  readonly runCheck: (
+    command: readonly string[],
+    cwd: string,
+  ) => Promise<CheckResult>;
 }
 
 interface Lock {
@@ -690,7 +694,7 @@ function sessionStarter(
     );
 
     const status = await deps.slimRun(options.runSlim, args, out);
-    recordChecks(
+    await recordChecks(
       run,
       caseNamed(chosen, run.caseName).assertions,
       deps.runCheck,
@@ -701,16 +705,16 @@ function sessionStarter(
 }
 
 // Runs each check grader's command in the run's working copy, where the session left its edits, so grading only reads.
-function recordChecks(
+async function recordChecks(
   run: PlannedRun,
   assertions: readonly Assertion[],
   runCheck: RunDeps['runCheck'],
-): void {
-  const checks = assertions.flatMap((assertion) =>
-    'command' in assertion
-      ? [[assertion.name, runCheck(assertion.command, run.workCopy)] as const]
-      : [],
-  );
+): Promise<void> {
+  const checks: (readonly [string, CheckResult])[] = [];
+
+  for (const check of assertions.filter(isCheck)) {
+    checks.push([check.name, await runCheck(check.command, run.workCopy)]);
+  }
 
   if (checks.length > 0) {
     mkdirSync(outputsFolder(run.runDir), { recursive: true });
@@ -718,12 +722,19 @@ function recordChecks(
   }
 }
 
-// The worst case of one session: the longest timeout of the chosen cases, with two minutes' margin.
+// How long one check may run before it is stopped; the slot books it for every check of a case.
+const checkMinutes = 2;
+
+// The worst case of one run: the longest a chosen case's session and its checks may take, with two minutes' margin.
 function worstMinutes({ chosen }: Round): number {
   return (
     Math.max(
       defaultTimeoutMinutes,
-      ...chosen.map((evalCase) => evalCase.timeoutMinutes),
+      ...chosen.map(
+        (evalCase) =>
+          evalCase.timeoutMinutes +
+          evalCase.assertions.filter(isCheck).length * checkMinutes,
+      ),
     ) + 2
   );
 }
@@ -823,18 +834,34 @@ function bashScaffold(script: string, cwd: string): void {
   }
 }
 
-// No shell, so a check names a program file such as `node`; on Windows `npm` is `npm.cmd` and would not start. The
-// output kept is the end, where a test runner prints its summary.
-function runCheck(command: readonly string[], cwd: string): CheckResult {
+// No shell, so a check names a program file such as `node`; on Windows `npm` is `npm.cmd` and would not start. `node`
+// runs as this runner's own Node.js, whatever PATH finds first. The output kept is the end, where a test runner prints
+// its summary; a check that does not start, or runs past its limit, ends with status null.
+function runCheck(
+  command: readonly string[],
+  cwd: string,
+): Promise<CheckResult> {
   const [program = '', ...args] = command;
-  const result = spawnSync(program, args, {
+  const child = spawn(program === 'node' ? process.execPath : program, args, {
     cwd,
-    encoding: 'utf8',
-    timeout: 10 * 60_000,
+    timeout: checkMinutes * 60_000,
   });
-  const output = `${result.stdout}${result.stderr}${result.error?.message ?? ''}`;
+  let output = '';
+  const keep = (chunk: Buffer | string): void => {
+    output = `${output}${String(chunk)}`.slice(-4000);
+  };
 
-  return { status: result.status, output: output.slice(-4000) };
+  child.stdout.on('data', keep);
+  child.stderr.on('data', keep);
+  child.on('error', (error) => {
+    keep(error.message);
+  });
+
+  return new Promise((done) => {
+    child.on('close', (status) => {
+      done({ status, output });
+    });
+  });
 }
 
 const realDeps: RunDeps = {

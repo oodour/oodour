@@ -134,7 +134,7 @@ function recorded(
     runCheck: (command, cwd) => {
       checks.push(`${command.join(' ')} in ${cwd}`);
 
-      return { status: 0, output: 'ℹ fail 0\n' };
+      return Promise.resolve({ status: 0, output: 'ℹ fail 0\n' });
     },
   };
 
@@ -284,6 +284,38 @@ test("main run runs each check grader's command in the run's working copy after 
         .toSorted(),
       { 'tests-pass': { status: 0, output: 'ℹ fail 0\n' } },
     ],
+  );
+});
+
+test("main run books each check grader's time limit in the heavy-lock slot, beside the session's", async () => {
+  const fixture = round();
+  const graders = `${dirname(fixture.iteration)}/cases/demo/graders`;
+  writeFileSync(
+    `${graders}/tests-pass.md`,
+    '---\ntype: check\ncommand: [node, --test]\n---\n\nThe tests pass.\n',
+  );
+  writeFileSync(
+    `${graders}/builds.md`,
+    '---\ntype: check\ncommand: [node, build.ts]\n---\n\nIt builds.\n',
+  );
+  await main(['setup', fixture.iteration, ...fixture.options], recorded().deps);
+  const { deps, calls } = recorded([0]);
+
+  await main(
+    [
+      'run',
+      fixture.iteration,
+      ...fixture.options,
+      ...lockOptions,
+      '--concurrency',
+      '2',
+    ],
+    deps,
+  );
+
+  assert.match(
+    calls.find((call) => call.includes('acquire')) ?? '',
+    / --minutes 21 /,
   );
 });
 
