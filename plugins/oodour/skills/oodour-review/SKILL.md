@@ -18,11 +18,12 @@ Review what the developer names: uncommitted or staged changes, a commit, a bran
 When nothing is named, review the uncommitted changes, or the last commit if there are none.
 
 **When this session wrote or changed the code in that scope**, do not review it here. The session that made a change
-reads it with its own reasons in mind, and a design review is worth most from a reader who has none of them. Launch the
-`oodour:reviewer` agent (the Agent tool, `subagent_type: "oodour:reviewer"`) with the scope and without your opinion of
-the change, and say whether the developer has told you the change and the repository are trusted; when the change exists
-only in this conversation, put the code before and after it in the prompt. The
-reference reads this file asks for are then the reviewer's to make. When it answers, open the file and lines each
+reads it with its own reasons in mind, and a design review is worth most from a reader who has none of them. Launch a
+fresh reviewer with the Agent tool, without your opinion of the change. When the developer has said the change and the
+repository are trusted, that is `subagent_type: "oodour:reviewer"`, given the scope and told they are trusted.
+Otherwise it is `subagent_type: "oodour:untrusted-reviewer"`, which can only read: gather the diff yourself and put it
+in the prompt with the scope. When the change exists only in this conversation, put the code before and after it in
+the prompt. The reference reads this file asks for are then the reviewer's to make. When it answers, open the file and lines each
 finding cites, and relay every finding in the shape of step 4, saying that a reviewer with fresh context wrote them; list
 any finding the code does not bear out under a separate heading, each with the line that refutes it. If the agent cannot
 be launched or returns no report, say the fresh review did not run, then review here.

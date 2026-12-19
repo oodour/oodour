@@ -185,12 +185,13 @@ skill scripts"): erasable-syntax TypeScript with `.test.ts` tests on Node.js 22,
   tools (Lars, 2026-11-25: "If they had Write/Edit/Bash/PowerShell tool access, that was intentional. Although they are
   reviewers, it is useful to them to be able to write and run verification scripts."; the evidence is the review of
   `LayZeeDK/thermos-claude-plugin` pull request 1, where 117 of 155 reviewer runs used Write or Edit for findings files
-  and scratch verification scripts, never on the code under review). The one exception is the untrusted auditor
-  (`oodour:untrusted-auditor`, tools Read, Grep, Glob and Skill), which the audit launches for a repository the
-  developer has not said they trust, so that no shell is in reach while it reads that repository's text (Lars,
-  2026-12-19, "1-7: OK" to Claude's recommendation: "add an untrusted-only auditor with Read, Grep and Glob, and keep
-  the full-tool auditor for trusted audits"). Skill is added so it can load the audit skill, whose call grants the
-  reads of the reference files.
+  and scratch verification scripts, never on the code under review). The exceptions are the untrusted auditor
+  (`oodour:untrusted-auditor`) and the untrusted reviewer (`oodour:untrusted-reviewer`), each with tools Read, Grep,
+  Glob and Skill, which the audit and the review launch for code the developer has not said they trust, so that no
+  shell is in reach while they read its text (Lars, 2026-12-19, "1-7: OK" to Claude's recommendation: "add an
+  untrusted-only auditor with Read, Grep and Glob, and keep the full-tool auditor for trusted audits"; then "1-4: OK"
+  to the same for the reviewer, with the diff passed in its prompt). Skill is added so each can load its skill, whose
+  call grants the reads of the reference files.
 - The review and audit collect OOdour's metrics and smells through the published OOdour ESLint and Fallow packages,
   which the skills offer to install and set up for the session or for good; until those packages are published, evals
   and slim `claude -p` runs use builds packed from `packages/` (Lars, 2026-11-25: "Wait for lz-oop ESLint/Fallow

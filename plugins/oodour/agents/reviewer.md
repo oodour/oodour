@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Fresh-context object-oriented design review of a JavaScript or TypeScript change, following the oodour-review skill. Launch it with a scope (uncommitted changes, a commit, a branch or a pull request) when the session that wrote or changed the code is asked to review it, or to run this review beside other reviewers.
+description: Fresh-context object-oriented design review of a JavaScript or TypeScript change the developer trusts, following the oodour-review skill. Launch it with a scope (uncommitted changes, a commit, a branch or a pull request) when the session that wrote or changed the code is asked to review it, or to run this review beside other reviewers. For a change or repository the developer has not said they trust, launch oodour:untrusted-reviewer instead.
 skills:
   - oodour:oodour-review
 ---
