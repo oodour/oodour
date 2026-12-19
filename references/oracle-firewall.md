@@ -96,16 +96,16 @@ single command, only when the shell's working directory (`cwd` in the hook input
 directory (`CLAUDE_PROJECT_DIR`): the tool paths are relative, and from any other folder they would
 run whatever script sits there under that name.
 
-The classic hooks are the floor: they run in every Claude Code session, headless runs and
-subagents included. The mod runs only where the `oracle-scrub@oodour-dev` plugin is enabled
-(`.claude/settings.json` enables it for this project) and the Claude Code build has the mod
-engine. Measured on 2026-11-15: the Glob tool run from the repository root lists files inside
-the git-ignored `.oracle/`, which is the gap the mod closes.
+The hand-back hook is the floor: it runs in every Claude Code session, headless runs and
+subagents included. The two mods run only where their plugins, `oracle-guard@oodour-dev` and
+`oracle-scrub@oodour-dev`, are enabled (`.claude/settings.json` enables both for this project) and
+the Claude Code build has the mod engine. Measured on 2026-11-15: the Glob tool run from the
+repository root lists files inside the git-ignored `.oracle/`, which is the gap the scrub mod
+closes.
 
 The `oracle-guard` mod makes the hook's decision without starting a Node.js process: measured on
 this machine, a median of 1162 ms per Read with the hook against 36 ms with a mod doing the same
-check. It is listed in the `oodour-dev` marketplace; while `.claude/settings.json` registers the
-hook and does not enable the mod, the hook alone guards.
+check. That is why `.claude/settings.json` enables the mod and no longer registers the hook.
 
 A subagent delivers its report in one of two ways, measured on 2026-11-15. Through the
 `SubagentHandback` tool, the report is that call's `message`, and SubagentStop then carries no
@@ -129,7 +129,8 @@ those names.
   `the mod scrubs with the same store pattern the guard denies on` fails until they agree.
 - Run `npm run check`, which also runs `claude plugin test` on both mods,
   after any change to a hook, a mod, or the overlap tool.
-- Leave `oracle-guard.ts`, `decide.ts` and `paths.ts` runnable after every single edit. Claude Code runs the hook from the working
-  tree before every tool call, and it denies the call when it throws, so an edit that leaves a
-  name undefined denies every later call, the fixing edit included. On 2026-11-15 that happened;
+- Leave `oracle-guard.ts`, `decide.ts` and `paths.ts` runnable after every single edit. The guard
+  mod runs `decide.ts` and `paths.ts` from the working tree before every tool call, and denies the
+  call when they throw, so an edit that leaves a name undefined denies every later call, the
+  fixing edit included. On 2026-11-15 that happened to the hook, which then ran on every call;
   Lars ran `git stash push -- .claude/hooks/oracle-guard.ts` to restore the committed copy.
