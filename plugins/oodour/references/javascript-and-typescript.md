@@ -12,8 +12,8 @@ runtime `namespace`, no constructor parameter properties. A JavaScript note foll
 
 ## Roles
 
-A role is the set of messages a collaborator must answer, and the behaviour every player promises behind them. Ruby
-leaves roles implicit; TypeScript can name the messages.
+A role is the set of messages a collaborator must answer, and the behaviour every player promises behind them.
+TypeScript can name the messages.
 
 - Name each role as a small `interface`, named for what it does, and type each dependency as the narrowest role the
   receiver uses. Structural typing accepts any object with those members; `implements` on a class or `satisfies` on a
@@ -136,8 +136,9 @@ configs, so enable it by name. Leave its `considerDefaultExhaustiveForUnions` op
 
 When the kind arrives as the tag of a discriminated union (an API message, parsed JSON, a store action), call the
 factory where the data arrives and pass the object on: later code sends messages to the `Plan` and never reads `kind`
-again. A further `switch` over the union that does each kind's work is the smell described in Choosing versus doing in
-[variants-and-conditionals.md](variants-and-conditionals.md), exhaustive or not.
+again. When a `switch` over the union does each kind's work, Choosing versus doing in
+[variants-and-conditionals.md](variants-and-conditionals.md) says when it is a place to look and when a finding,
+exhaustive or not.
 
 ```ts
 type PlanRequest = { kind: 'basic'; seats: number } | { kind: 'pro'; seats: number };
@@ -184,7 +185,7 @@ const total = discount.apply(subtotal);
 
 ## Injecting collaborators
 
-Injection is as cheap in JavaScript as in Ruby, but module imports invite hard-coding: a collaborator imported at the
+Injection is cheap in JavaScript, but module imports invite hard-coding: a collaborator imported at the
 top of a module and used inside a class is a hidden dependency, and tests then need `vi.mock`, `jest.mock` or
 `node:test`'s `mock.module` to replace a whole module. Ambient context hides one the same way: a domain method that
 reads a collaborator or a value from `AsyncLocalStorage`, or from any module-level store, depends on it without saying
@@ -255,7 +256,7 @@ Prefer injecting a double that plays the role to stubbing a concrete class. What
 
 ## Commands and queries
 
-Ruby returns the last expression implicitly, which blurs the line; JavaScript needs an explicit `return`.
+JavaScript needs an explicit `return`, which keeps the line between the two visible.
 
 - Type a command's return as `void` (or `Promise<void>`) and a query by its value; a query changes nothing. A message
   that deliberately does both (a `pop()`) is allowed; test its returned value and its public effect separately.

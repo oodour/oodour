@@ -40,8 +40,8 @@ Where a smell is known by two names, both are given.
 ## Object-oriented tools misused
 
 - **Switch Statements**: [variants-and-conditionals.md](variants-and-conditionals.md), Choosing versus doing. Its
-  narrower form, **Repeated Switches**, is the same branching copied in several places; that leaf also reads a single
-  switch that does each kind's work as this smell.
+  narrower form, **Repeated Switches**, is the same branching copied in several places. A single switch that does each
+  kind's work is a place to look until a change or a second switch makes it cost; that file says when.
 - **Flag Argument**: a caller passes a literal (a boolean or a mode string) that picks which branch of shared code runs.
   Cure: Remove Flag Argument, a function for each choice. Steps:
   [variants-and-conditionals.md](variants-and-conditionals.md), Flag arguments.
