@@ -7,6 +7,7 @@ import {
   configOf,
   gradedRuns,
   isAssertion,
+  isCheck,
   isJudged,
   iterationOf,
   metadataFile,
@@ -123,6 +124,35 @@ test('a check grader goes to no judge; an llm grader does', () => {
       { ...grader, toolUsed: null },
     ].map((assertion) => isJudged(assertion)),
     [false, true],
+  );
+});
+
+test('isCheck tells a check grader from a tool_used or llm grader', () => {
+  const grader = { name: 'tests-pass', text: 'a', withOnly: false };
+
+  assert.deepEqual(
+    [
+      { ...grader, toolUsed: null, command: ['node', '--test'] },
+      { ...grader, toolUsed: null },
+      {
+        ...grader,
+        toolUsed: { tool: 'Read', inputMatch: null, min: 1, max: null },
+      },
+    ].map((assertion) => isCheck(assertion)),
+    [true, false, false],
+  );
+});
+
+test('isAssertion refuses a grader that holds both a tool_used check and a command', () => {
+  assert.equal(
+    isAssertion({
+      name: 'mixed',
+      text: 'a',
+      withOnly: false,
+      toolUsed: { tool: 'Read', inputMatch: null, min: 1, max: null },
+      command: ['node', '--test'],
+    }),
+    false,
   );
 });
 

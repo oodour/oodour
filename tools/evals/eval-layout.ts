@@ -150,8 +150,30 @@ export interface CommandAssertion extends Grader {
 // One grader of a case.
 export type Assertion = JudgedAssertion | CheckedAssertion | CommandAssertion;
 
+export function isCheck(assertion: Assertion): assertion is CommandAssertion {
+  return 'command' in assertion;
+}
+
 export function isJudged(assertion: Assertion): assertion is JudgedAssertion {
-  return assertion.toolUsed === null && !('command' in assertion);
+  return assertion.toolUsed === null && !isCheck(assertion);
+}
+
+// How a check grader's command ended in the run's work copy after the session: its exit status, or null when it did
+// not start or was stopped, and the end of its output.
+export interface CheckResult {
+  readonly status: number | null;
+  readonly output: string;
+}
+
+// The check results of one run, by grader name, as `outputs/checks.json` holds them.
+export type CheckResults = Readonly<Record<string, CheckResult>>;
+
+export function isCheckResult(value: unknown): value is CheckResult {
+  return (
+    isRecord(value) &&
+    (value['status'] === null || typeof value['status'] === 'number') &&
+    typeof value['output'] === 'string'
+  );
 }
 
 function isToolUsedCheck(value: unknown): value is ToolUsedCheck {
@@ -171,7 +193,8 @@ export function isAssertion(value: unknown): value is Assertion {
     typeof value['text'] === 'string' &&
     typeof value['withOnly'] === 'boolean' &&
     (value['toolUsed'] === null || isToolUsedCheck(value['toolUsed'])) &&
-    (!('command' in value) || isCommand(value['command']))
+    (!('command' in value) ||
+      (value['toolUsed'] === null && isCommand(value['command'])))
   );
 }
 

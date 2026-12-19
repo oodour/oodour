@@ -12,8 +12,8 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import type { CheckResults } from './eval-layout.ts';
 import {
-  type CheckResults,
   gradeRunDir,
   grading,
   isExpectation,
@@ -262,12 +262,14 @@ test('grading fails a check that exited otherwise, or that never ran, and says w
   assert.deepEqual(
     [
       ...evidence({ 'tests-pass': { status: 1, output: 'ℹ fail 2\n\n' } }),
-      ...evidence({ 'tests-pass': { status: null, output: '' } }),
+      ...evidence({
+        'tests-pass': { status: null, output: 'spawn node ENOENT' },
+      }),
       ...evidence({}),
     ],
     [
       [false, 'node --test exited 1: ℹ fail 2'],
-      [false, 'node --test exited null: '],
+      [false, 'node --test did not finish: spawn node ENOENT'],
       [
         false,
         'node --test never ran: the run recorded no result for this check',

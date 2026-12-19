@@ -14,6 +14,8 @@ import {
   evalFolderOf,
   finalFile,
   gradingFile,
+  isCheck,
+  isCheckResult,
   isJudged,
   iterationOf,
   judgeFiles,
@@ -22,6 +24,8 @@ import {
   resultFile,
   timingFile,
   type Assertion,
+  type CheckResult,
+  type CheckResults,
   type ToolUsedCheck,
 } from './eval-layout.ts';
 import { isRecord, readJson, writeJson } from './json-values.ts';
@@ -124,14 +128,6 @@ export function toolUsedVerdict(
   };
 }
 
-// How each check grader's command ended in the run's work copy after the session, by grader name.
-export interface CheckResult {
-  readonly status: number | null;
-  readonly output: string;
-}
-
-export type CheckResults = Readonly<Record<string, CheckResult>>;
-
 function checkVerdict(
   command: readonly string[],
   result: CheckResult | undefined,
@@ -144,10 +140,14 @@ function checkVerdict(
   }
 
   const lastLine = result.output.trim().split('\n').at(-1) ?? '';
+  const ended =
+    result.status === null
+      ? 'did not finish'
+      : `exited ${String(result.status)}`;
 
   return {
     passed: result.status === 0,
-    evidence: `${command.join(' ')} exited ${String(result.status)}: ${lastLine}`,
+    evidence: `${command.join(' ')} ${ended}: ${lastLine}`,
   };
 }
 
@@ -200,7 +200,7 @@ function verdict(
     return { name, text, withOnly, passed: false, evidence: sessionError };
   }
 
-  if ('command' in assertion) {
+  if (isCheck(assertion)) {
     return {
       name,
       text,
@@ -476,14 +476,6 @@ function runChecks(runDir: string): CheckResults {
 
       return [name, result];
     }),
-  );
-}
-
-function isCheckResult(value: unknown): value is CheckResult {
-  return (
-    isRecord(value) &&
-    (value['status'] === null || typeof value['status'] === 'number') &&
-    typeof value['output'] === 'string'
   );
 }
 
