@@ -46,6 +46,18 @@ test('a file that does more than re-export is listed once, whatever names are ta
   assert.deepEqual(modules.get('a.ts')?.imports, ['b.ts']);
 });
 
+test('a file lists the files it imports as a namespace, and no other import', (context) => {
+  const root = folderWith(context, {
+    'a.ts':
+      "import A, { b } from './b'; import * as c from './c'; import './d'; import e, * as f from './e';",
+  });
+
+  assert.deepEqual(
+    moduleShape(join(root, 'a.ts'), (specifier) => specifier).namespaceImports,
+    ['./c', './e'],
+  );
+});
+
 test('a dynamic import, a require call and an export from a file each name the file', (context) => {
   const modules = modulesOf(context, {
     'a.js':
