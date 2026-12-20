@@ -310,6 +310,13 @@ test('benchmark summarises each model apart, in name order, while run_summary po
   );
 });
 
+test('benchmarkMarkdown refuses a run summary that holds no configuration', () => {
+  assert.throws(
+    () => benchmarkMarkdown({ ...benchmark(runs, options), run_summary: {} }),
+    /^Error: a run summary holds at least one configuration$/,
+  );
+});
+
 test('benchmark counts no runs per configuration when there are no runs', () => {
   assert.equal(benchmark([], options).metadata.runs_per_configuration, 0);
 });
