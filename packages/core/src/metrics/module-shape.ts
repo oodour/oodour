@@ -30,6 +30,12 @@ export interface ModuleShape {
   readonly reexportsOnly: boolean;
   /** The classes declared here that are not abstract, by the name each is exported under. */
   readonly classNameByExportName: ReadonlyMap<string, string>;
+  /**
+   * The names the file exports from its own scope, `default` included: what it declares and exports, and what
+   * `export { … }` without `from` exports. Names passed on with `export … from` are in `reexports`, and names bound
+   * by destructuring are left out.
+   */
+  readonly ownExportNames: readonly string[];
   /** What the file passes on from other modules. */
   readonly reexports: readonly {
     readonly specifier: string;
@@ -218,6 +224,35 @@ function namesExportedBy(
   ]);
 }
 
+function ownExportNamesOf(statement: TSESTree.ProgramStatement): string[] {
+  if (statement.type === AST_NODE_TYPES.ExportDefaultDeclaration) {
+    return ['default'];
+  }
+
+  return statement.type === AST_NODE_TYPES.ExportNamedDeclaration &&
+    statement.source === null
+    ? [
+        ...declaredNames(statement.declaration),
+        ...namesExportedBy(statement.specifiers).map(([exported]) => exported),
+      ]
+    : [];
+}
+
+const identifierNames = (node: TSESTree.Node | null): string[] =>
+  node?.type === AST_NODE_TYPES.Identifier ? [node.name] : [];
+
+function declaredNames(
+  declaration: TSESTree.NamedExportDeclarations | null,
+): string[] {
+  if (declaration === null) {
+    return [];
+  }
+
+  return declaration.type === AST_NODE_TYPES.VariableDeclaration
+    ? declaration.declarations.flatMap(({ id }) => identifierNames(id))
+    : identifierNames(declaration.id);
+}
+
 function reexportsOf(
   statement: TSESTree.ProgramStatement,
 ): ModuleShape['reexports'] {
@@ -309,6 +344,7 @@ export const moduleShape = defineMetric({
             statement.type === AST_NODE_TYPES.ImportDeclaration,
         ),
       classNameByExportName: classNamesByExportName(statements),
+      ownExportNames: statements.flatMap(ownExportNamesOf),
       reexports: statements.flatMap(reexportsOf),
       importedNames: statements.flatMap(importedNamesOf),
       createdClasses: [...created].filter((name) => declared.has(name)),

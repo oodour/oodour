@@ -134,6 +134,55 @@ describe('moduleShape', () => {
     ]);
   });
 
+  it('names what the file exports from its own scope, and not what it passes on from another module', () => {
+    const shape = shapeOf(
+      'a.ts',
+      [
+        "import { b } from './b';",
+        'export const c = 1, d = 2;',
+        'export function e() {}',
+        'export class F {}',
+        'export interface G {}',
+        'export type H = string;',
+        'export enum I {}',
+        'export namespace J {}',
+        'export declare function k(): void;',
+        'const l = 3;',
+        'export { l as m, b };',
+        'export default l;',
+        "export { n } from './n';",
+        "export * from './o';",
+        "export * as p from './p';",
+      ].join('\n'),
+    );
+
+    assert.deepEqual(shape.ownExportNames, [
+      'c',
+      'd',
+      'e',
+      'F',
+      'G',
+      'H',
+      'I',
+      'J',
+      'k',
+      'm',
+      'b',
+      'default',
+    ]);
+  });
+
+  it('names a default class or function default', () => {
+    assert.deepEqual(
+      [
+        'export default class {}',
+        'export default function f() {}',
+        'export default 1;',
+      ].map((text) => shapeOf('a.ts', text).ownExportNames),
+      [['default'], ['default'], ['default']],
+    );
+  });
+
   it('counts only the classes of its own top level that the file creates', () => {
     const shape = shapeOf(
       'a.ts',
@@ -330,6 +379,92 @@ describe('dependentsThroughReexports', () => {
     assert.deepEqual(dependentsThroughReexports(modules).get('lib.ts'), [
       'b.ts',
       'z.ts',
+    ]);
+  });
+
+  it('counts a named import from a file that only re-exports as an import of only the file that exports the name', () => {
+    const modules = modulesOf({
+      'index.ts': "export { flag } from './flag'; export * from './other';",
+      'flag.ts': 'export const flag = 1;',
+      'other.ts': 'export const other = 2;',
+      'flag.test.ts': "import { flag } from './index';",
+      'other.test.ts': "import { other } from './index';",
+    });
+    const dependents = dependentsThroughReexports(modules);
+
+    assert.deepEqual(
+      [dependents.get('flag.ts'), dependents.get('other.ts')],
+      [['flag.test.ts'], ['other.test.ts']],
+    );
+  });
+
+  it('follows a name through chains of re-exporting files, renames, export * and the default', () => {
+    const modules = modulesOf({
+      'index.ts':
+        "export * from './inner'; export { Clock } from './clock-index';",
+      'inner.ts': "export { a as b } from './a'; export * from './c';",
+      'clock-index.ts': "export { default as Clock } from './clock';",
+      'a.ts': 'export const a = 1;',
+      'c.ts': 'export class C {}',
+      'clock.ts': 'export default class SystemClock {}',
+      'user.ts': "import { b, Clock } from './index';",
+      'passer.ts': "export { C } from './index';\nexport const passer = 1;",
+    });
+    const dependents = dependentsThroughReexports(modules);
+
+    assert.deepEqual(
+      ['a.ts', 'c.ts', 'clock.ts'].map((file) => dependents.get(file)),
+      [['user.ts'], ['passer.ts'], ['user.ts']],
+    );
+  });
+
+  it('stops at the first file on the way that does more than re-export', () => {
+    const modules = modulesOf({
+      'index.ts': "export * from './mixed';",
+      'mixed.ts': "export * from './a';\nexport const mixed = 1;",
+      'a.ts': 'export const a = 1;',
+      'user.ts': "import { a } from './index';",
+    });
+    const dependents = dependentsThroughReexports(modules);
+
+    assert.deepEqual(
+      [dependents.get('mixed.ts'), dependents.get('a.ts')],
+      [['user.ts'], ['mixed.ts']],
+    );
+  });
+
+  it('counts an import that names nothing as an import of everything the file passes on', () => {
+    const modules = modulesOf({
+      'index.ts': "export * from './a'; export * from './b';",
+      'a.ts': 'export const a = 1;',
+      'b.ts': 'export const b = 2;',
+      'namespace.ts': "import * as all from './index';",
+      'side.ts': "import './index';",
+      'required.ts': "const all = require('./index');",
+      'dynamic.ts': "const all = await import('./index');",
+      'typed.ts': "type All = typeof import('./index');",
+      'twice.ts': "import { a } from './index';\nimport './index';",
+    });
+
+    assert.deepEqual(dependentsThroughReexports(modules).get('b.ts'), [
+      'dynamic.ts',
+      'namespace.ts',
+      'required.ts',
+      'side.ts',
+      'twice.ts',
+      'typed.ts',
+    ]);
+  });
+
+  it('counts a name it cannot trace as an import of everything the file passes on', () => {
+    const modules = modulesOf({
+      'index.ts': "export * from './a'; export * from 'outside';",
+      'a.ts': 'export const a = 1;',
+      'user.ts': "import { fromOutside } from './index';",
+    });
+
+    assert.deepEqual(dependentsThroughReexports(modules).get('a.ts'), [
+      'user.ts',
     ]);
   });
 });
