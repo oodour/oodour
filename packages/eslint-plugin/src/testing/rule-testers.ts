@@ -121,31 +121,30 @@ export function cureContractProblem<
   cases: RunTests<TMessageIds, TOptions>,
 ): string | undefined {
   const { kind } = rule.meta.docs.remedy;
-  const { exercised, missing } = cureContracts[kind];
+  const missing = cureContracts[kind](cases);
 
-  return exercised(cases)
+  return missing === undefined
     ? undefined
     : `${rule.name} declares remedy "${kind}", but ${missing}.`;
 }
 
-/** What the cases of each remedy kind must show, so a new kind does not compile until it says. */
+/**
+ * What the cases of each remedy kind fail to show, or undefined when they show it, so a new kind does not compile
+ * until it says.
+ */
 const cureContracts: Readonly<
   Record<
     Remedy['kind'],
-    {
-      readonly exercised: (
-        cases: RunTests<string, readonly unknown[]>,
-      ) => boolean;
-      readonly missing: string;
-    }
+    (cases: RunTests<string, readonly unknown[]>) => string | undefined
   >
 > = {
-  fix: { exercised: showsOutput, missing: 'no invalid case has an output' },
-  suggestion: {
-    exercised: showsSuggestions,
-    missing: 'no error of an invalid case has suggestions',
-  },
-  none: { exercised: () => true, missing: '' },
+  fix: (cases) =>
+    showsOutput(cases) ? undefined : 'no invalid case has an output',
+  suggestion: (cases) =>
+    showsSuggestions(cases)
+      ? undefined
+      : 'no error of an invalid case has suggestions',
+  none: () => undefined,
 };
 
 /**
