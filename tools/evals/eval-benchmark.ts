@@ -427,7 +427,7 @@ export function writeBenchmark(
     timestamp,
   });
 
-  writeReports(iteration, result, runs);
+  writeReports(iteration, result, runs, names);
 }
 
 // benchmark.json and benchmark.md in skill-creator's form, and summary.md with a table per model.
@@ -435,9 +435,13 @@ function writeReports(
   iteration: string,
   result: ReturnType<typeof benchmark>,
   runs: readonly GradedRun[],
+  configs: Configs,
 ): void {
   writeJson(join(iteration, 'benchmark.json'), result);
-  writeFileSync(join(iteration, 'benchmark.md'), benchmarkMarkdown(result));
+  writeFileSync(
+    join(iteration, 'benchmark.md'),
+    benchmarkMarkdown(result, configs),
+  );
   writeFileSync(join(iteration, 'summary.md'), `${summaryMarkdown(runs)}\n`);
 }
 
@@ -450,6 +454,7 @@ function titled(config: string): string {
 
 export function benchmarkMarkdown(
   result: ReturnType<typeof benchmark>,
+  configs: Configs,
 ): string {
   const { metadata } = result;
 
@@ -467,34 +472,26 @@ export function benchmarkMarkdown(
       '',
       ...summaryTable(
         result.runs.filter((entry) => entry.model === model),
-        summarisedConfigs(result.run_summary),
+        configs,
+        result.run_summary_by_model[model]?.delta,
       ),
       '',
     ]),
   ].join('\n');
 }
 
-// The configurations a run summary holds, in the order `configs` named them; `delta`, when present, comes after both.
-function summarisedConfigs(summary: RunSummary): Configs {
-  const [first, second] = Object.keys(summary);
-
-  if (first === undefined) {
-    throw new Error('a run summary holds at least one configuration');
-  }
-
-  return second === undefined ? [first] : [first, second];
-}
-
 const percent = (value: number): string => `${(value * 100).toFixed(0)}%`;
 const seconds = (value: number): string => `${value.toFixed(1)}s`;
 const count = (value: number): string => value.toFixed(0);
 
-// Each configuration's means and standard deviations, each metric on a row, with the delta between two of them.
+// Each configuration's means and standard deviations, each metric on a row, with the delta the run summary holds
+// when the round has a baseline.
 function summaryTable(
   entries: readonly ReturnType<typeof runEntry>[],
   configs: Configs,
+  summaryDelta: Delta | undefined,
 ): string[] {
-  const change = deltaColumn(entries, configs);
+  const change = deltaColumn(summaryDelta);
   const measure = (
     metric: keyof ConfigSummary,
     format: (value: number) => string,
@@ -533,12 +530,9 @@ function measured(
     .join(' | ');
 }
 
-// The table's separator and the delta column's cells; a round with one configuration has no delta cells.
-function deltaColumn(
-  entries: readonly ReturnType<typeof runEntry>[],
-  [first, second]: Configs,
-) {
-  if (second === undefined) {
+// The table's separator and the delta column's cells; a summary without a delta has no delta cells.
+function deltaColumn(change: Delta | undefined) {
+  if (change === undefined) {
     return {
       separator: '|--------|------------|',
       header: [],
@@ -547,11 +541,6 @@ function deltaColumn(
       tokens: [],
     };
   }
-
-  const change = delta(
-    configSummary(entries, first),
-    configSummary(entries, second),
-  );
 
   return {
     separator: '|--------|------------|---------------|-------|',
