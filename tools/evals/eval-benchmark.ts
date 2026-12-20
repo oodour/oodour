@@ -497,9 +497,11 @@ function summaryTable(
     format: (value: number) => string,
   ): string => measured(entries, configs, metric, format);
 
+  const header = ['Metric', ...configs.map(titled), ...change.header];
+
   return [
-    tableRow(['Metric', ...configs.map(titled), ...change.header]),
-    change.separator,
+    tableRow(header),
+    tableRow(header.map(() => '---')),
     tableRow(['Pass Rate', measure('pass_rate', percent), ...change.pass_rate]),
     tableRow([
       'Time',
@@ -530,20 +532,13 @@ function measured(
     .join(' | ');
 }
 
-// The table's separator and the delta column's cells; a summary without a delta has no delta cells.
+// The delta column's cells; a summary without a delta has no delta cells.
 function deltaColumn(change: Delta | undefined) {
   if (change === undefined) {
-    return {
-      separator: '|--------|------------|',
-      header: [],
-      pass_rate: [],
-      time_seconds: [],
-      tokens: [],
-    };
+    return { header: [], pass_rate: [], time_seconds: [], tokens: [] };
   }
 
   return {
-    separator: '|--------|------------|---------------|-------|',
     header: ['Delta'],
     pass_rate: [change.pass_rate],
     time_seconds: [`${change.time_seconds}s`],
