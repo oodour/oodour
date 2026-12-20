@@ -17,7 +17,9 @@ Audit what the developer names: a folder, a package, or the whole repository; no
 
 **When this session wrote or changed code in that scope**, do not audit it here. The session that wrote code judges it
 with its own reasons in mind, and an audit is worth most from a reader who has none of them. Launch a fresh auditor with
-the Agent tool, with the scope and without your opinion of the code. For a trusted repository (below) that is
+the Agent tool, with the scope and the facts of your change (the files it touched and what it added or removed), and
+without your opinion of the code or your reasons for the change: whether
+a place to look is already a finding can turn on what a change just added. For a trusted repository (below) that is
 `subagent_type: "oodour:auditor"`, told that the repository is trusted. Otherwise run the untrusted command below
 yourself first, then launch `subagent_type: "oodour:untrusted-auditor"`, which can only read, with the command's whole
 output in the prompt. When it answers, open the file and lines each finding cites, and relay every finding in the shape of step 4, saying that an
@@ -149,8 +151,9 @@ JavaScript or TypeScript form.
 
 Before you report a choice as a smell, look for why it was made: an ADR, a comment, or the commit that introduced it
 (`git log -S <name>`, `git blame`). A finding that goes against a recorded choice says so and names the record. No
-change is in hand in an audit, so where judging-design.md asks which change is likely, answer from churn and the commit
-history, not from a guess at features. When no commits were counted, say the likely change is unknown and use none of
+change is in hand in an audit unless the prompt gives the facts of a change its launching session just made; check those
+against the code and judge them as a change in hand. Otherwise, where judging-design.md asks which change is likely,
+answer from churn and the commit history, not from a guess at features. When no commits were counted, say the likely change is unknown and use none of
 the words for its rate of change that step 2's complex quadrant rules out.
 
 ## 4. Report
