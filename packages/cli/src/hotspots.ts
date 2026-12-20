@@ -20,6 +20,7 @@ import { gitIn, repositoryTop } from './git.ts';
 import { type History, historyOf, uncountedHistory } from './history.ts';
 import type { Host } from './host.ts';
 import { readModules } from './modules.ts';
+import { reportList, reportText } from './report-text.ts';
 
 export interface Measured {
   readonly files: readonly FileMeasures[];
@@ -229,7 +230,7 @@ function ignoredLines({ ignored }: Measured): string[] {
 
   const folders =
     ignored.length > 0
-      ? `the folder${ignored.length > 1 ? 's' : ''} ${ignored.join(', ')}, and `
+      ? `the folder${ignored.length > 1 ? 's' : ''} ${reportList(ignored)}, and `
       : '';
 
   return [
@@ -241,16 +242,16 @@ function ignoredLines({ ignored }: Measured): string[] {
 type RankedRow = Ranked['rows'][number];
 
 const listed = (items: readonly string[]): string =>
-  items.length > 0 ? items.join(', ') : 'none';
+  items.length > 0 ? reportList(items) : 'none';
 
 function tableRow(row: RankedRow, history: History): string {
   const [commits, quadrant] = history.cells(row);
   const cells = [
-    row.file,
+    reportText(row.file),
     commits,
     `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
     row.largest
-      ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
+      ? `${reportText(row.largest.name)}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
       : 'none',
     row.exportsConcreteClass ? 'yes' : 'no',
     listed(row.concreteClassesNamed),
@@ -287,13 +288,16 @@ function leftOutLines({
   return [
     ...lineFor(
       reexportsOnly,
-      `Left out, only re-exporting: ${reexportsOnly.join(', ')}.`,
+      `Left out, only re-exporting: ${reportList(reexportsOnly)}.`,
     ),
-    ...lineFor(parseErrors, `Left out, not parsed: ${parseErrors.join('; ')}`),
+    ...lineFor(
+      parseErrors,
+      `Left out, not parsed: ${reportList(parseErrors, '; ')}`,
+    ),
     ...lineFor(
       skipped,
       'Left out, not entered (links, folders it may not list, names ending in a dot or a space, other repositories): ' +
-        `${skipped.join(', ')}.`,
+        `${reportList(skipped)}.`,
     ),
   ];
 }

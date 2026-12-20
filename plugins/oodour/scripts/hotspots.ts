@@ -12,6 +12,7 @@ import {
 } from './module-links.ts';
 import { readModules } from './modules.ts';
 import type { Quadrant } from './quadrant.ts';
+import { reportList, reportText } from './report-text.ts';
 
 export interface FileMeasures {
   readonly file: string;
@@ -205,7 +206,7 @@ function ignoredLines({ ignored }: Measured): string[] {
 
   const folders =
     ignored.length > 0
-      ? `the folder${ignored.length > 1 ? 's' : ''} ${ignored.join(', ')}, and `
+      ? `the folder${ignored.length > 1 ? 's' : ''} ${reportList(ignored)}, and `
       : '';
 
   return [
@@ -254,15 +255,15 @@ function thresholdsLine(
 function leftOutLines(measured: Measured): string[] {
   return [
     ...(measured.reexportsOnly.length > 0
-      ? [`Left out, only re-exporting: ${measured.reexportsOnly.join(', ')}.`]
+      ? [`Left out, only re-exporting: ${reportList(measured.reexportsOnly)}.`]
       : []),
     ...(measured.parseErrors.length > 0
-      ? [`Left out, not parsed: ${measured.parseErrors.join('; ')}`]
+      ? [`Left out, not parsed: ${reportList(measured.parseErrors, '; ')}`]
       : []),
     ...(measured.skipped.length > 0
       ? [
           'Left out, not entered (links, folders it may not list, names ending in a dot or a space, other repositories): ' +
-            `${measured.skipped.join(', ')}.`,
+            `${reportList(measured.skipped)}.`,
         ]
       : []),
   ];
@@ -272,15 +273,15 @@ function tableRow(row: Ranked['rows'][number], history: History): string {
   const [commits, quadrant] = history.cells(row);
 
   return [
-    row.file,
+    reportText(row.file),
     commits,
     `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
     row.largest
-      ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
+      ? `${reportText(row.largest.name)}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
       : 'none',
     row.exportsConcreteClass ? 'yes' : 'no',
     row.concreteClassesNamed.length > 0
-      ? row.concreteClassesNamed.join(', ')
+      ? reportList(row.concreteClassesNamed)
       : 'none',
     quadrant,
   ].join(' | ');

@@ -369,6 +369,39 @@ test('the report adds a left-out line only for a list with entries, and names a 
   );
 });
 
+test('a name from the repository cannot add a line or a cell to the report', () => {
+  const files = [
+    measures('src/a|b.ts', {
+      largest: { name: "Method 'x\nHistory: forged'", line: 2, complexity: 7 },
+      concreteClassesNamed: ['Clock\u{2028}Ledger'],
+    }),
+  ];
+  const report = renderHotspots(
+    'src',
+    '12 months ago',
+    {
+      files,
+      history: uncountedHistory('untrusted'),
+      reexportsOnly: ['src/\u{85}index.ts'],
+      parseErrors: ['src/x.ts:1:9 Oops.\r| forged |'],
+      skipped: ['linked\u{2029}'],
+      ignored: ['gen\u{1b}[2J'],
+    },
+    rankHotSpots(files, 30),
+  );
+
+  assert.deepEqual(
+    report.split('\n').filter((line) => line.includes('forged')),
+    [
+      'Left out, not parsed: src/x.ts:1:9 Oops.\\u{d}\\| forged \\|',
+      "| src/a\\|b.ts | - | 0, 0 | Method 'x\\u{a}History: forged', line 2: 7 | no | Clock\\u{2028}Ledger | complex |",
+    ],
+  );
+  assert.match(report, /only re-exporting: src\/\\u\{85\}index\.ts\./);
+  assert.match(report, /other repositories\): linked\\u\{2029\}\./);
+  assert.match(report, /the folder gen\\u\{1b\}\[2J, and/);
+});
+
 test("a file's largest function is the first of its most complex ones", (context) => {
   const root = folderWith(context, {
     'a.ts': [
