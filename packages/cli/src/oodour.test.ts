@@ -135,6 +135,31 @@ test('measure prints the measurements as JSON, under the scope as it was given',
   });
 });
 
+test('measure prints every number with two decimals at most', (context) => {
+  const root = folderWith(context, {
+    'a.ts': 'export function add(a: number, b: number) { return a + b; }',
+  });
+  outsideAnyRepository(context);
+  const numbers: number[] = [];
+
+  JSON.parse(runCommand(['measure', root]).stdout, (_key, value: unknown) => {
+    if (typeof value === 'number') {
+      numbers.push(value);
+    }
+
+    return value;
+  });
+
+  assert.ok(
+    numbers.some((value) => !Number.isInteger(value)),
+    'a fraction',
+  );
+  assert.deepEqual(
+    numbers.filter((value) => Number(value.toFixed(2)) !== value),
+    [],
+  );
+});
+
 test('a relative folder, and no folder at all, are read from the working folder', (context) => {
   const root = repositoryWith(context, [
     { 'lib/a.ts': 'export const a = 1;', 'b.ts': 'export const b = 1;' },

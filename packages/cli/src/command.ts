@@ -124,9 +124,13 @@ const untrustedMeasures = (host: Host): Measures => ({
   files: (folder) => measureUntrustedFiles(folder, host),
 });
 
+// Two decimals, so a sum of fractions prints as 5.7, not 5.700000000000001.
+const rounded = (_key: string, value: unknown): unknown =>
+  typeof value === 'number' ? Math.round(value * 100) / 100 : value;
+
 function report(command: Command, folder: string, measures: Measures): string {
   if (command.name === 'measure') {
-    return `${JSON.stringify({ scope: command.scope, ...measures.files(folder) }, null, 2)}\n`;
+    return `${JSON.stringify({ scope: command.scope, ...measures.files(folder) }, rounded, 2)}\n`;
   }
 
   const { scope, since, limit } = command;
