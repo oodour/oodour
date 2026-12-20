@@ -47,8 +47,9 @@ shape for data that crosses a boundary: API messages, parsed JSON, store actions
   alone, a finding when the `switch` above would be one.
 - **A `switch` a framework or boundary requires is a factory at the edge**: a reducer, a message or event dispatcher, a
   command-line or HTTP router. Each branch only picks the handler object, and every handler answers one shared message
-  and reads the raw input itself; the branch translates nothing. A typed table (`satisfies Record<Kind, Handler>`) or
-  handlers that each say whether they take an input are the same choice in another form. A reducer branch that computes
+  and reads the raw input itself; the branch translates nothing. A typed table (`satisfies Record<Kind, Handler>`) is the
+  same choice in another form. Either way the handlers share one signature: a handler that needs none of the input
+  still takes it and ignores it. A reducer branch that computes
   the next state does the work: a place to look, as above, and a finding when the `switch` above would be one. The
   reasons: objects are built near the edge from raw input and used further in; once one of those triggers holds, outside
   input of kinds the code owns becomes an object as early as possible; and a switch, a lookup table and a

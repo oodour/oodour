@@ -1,6 +1,6 @@
 ---
 name: auditor
-description: Fresh-context object-oriented design audit of a JavaScript or TypeScript package, folder or repository the developer trusts, following the oodour-audit skill. Launch it with a scope when the session that wrote or changed code in that scope is asked to audit it, or to run this audit beside other reviewers. For a repository the developer has not said they trust, launch oodour:untrusted-auditor instead.
+description: Fresh-context object-oriented design audit of a JavaScript or TypeScript package, folder or repository the developer trusts, following the oodour-audit skill. Launch it with a scope when the session that wrote or changed code in that scope is asked to audit it, or to run this audit beside other reviewers; when that session just changed code there, add the files it touched and what it added or removed, without its opinion of the code or its reasons for the change. For a repository the developer has not said they trust, launch oodour:untrusted-auditor instead.
 skills:
   - oodour:oodour-audit
 ---

@@ -1,6 +1,6 @@
 ---
 name: untrusted-auditor
-description: Fresh-context object-oriented design audit of a JavaScript or TypeScript package, folder or repository the developer has not said they trust, following the oodour-audit skill's rules for an untrusted audit. It can read but not run anything. Launch it instead of the auditor when the session that wrote or changed code in that scope is asked to audit it and the repository is not trusted, with the untrusted command's output in the prompt.
+description: Fresh-context object-oriented design audit of a JavaScript or TypeScript package, folder or repository the developer has not said they trust, following the oodour-audit skill's rules for an untrusted audit. It can read but not run anything. Launch it instead of the auditor when the session that wrote or changed code in that scope is asked to audit it and the repository is not trusted, with the untrusted command's output in the prompt and, when that session just changed code there, the files it touched and what it added or removed, without its opinion of the code or its reasons for the change.
 tools: Read, Grep, Glob, Skill
 skills:
   - oodour:oodour-audit
