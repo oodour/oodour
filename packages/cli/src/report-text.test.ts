@@ -11,8 +11,9 @@ test('a name keeps every printable character and writes each control character b
   );
 });
 
-test('a pipe in a name is escaped and a backslash stays as it is', () => {
-  assert.equal(reportText('a\\|b|'), 'a\\\\|b\\|');
+test('a pipe and a backslash in a name are escaped, so no name passes for an escape', () => {
+  assert.equal(reportText('a\\|b|'), 'a\\\\\\|b\\|');
+  assert.equal(reportText('\\u{a}'), '\\\\u{a}');
 });
 
 test('a list joins its escaped names with a comma unless told otherwise', () => {

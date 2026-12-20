@@ -222,7 +222,7 @@ export function renderHotspots(
   ranked: Ranked,
 ): string {
   return [
-    `Hot spots in ${scope}: ${String(measured.files.length)} production files, ${measured.history.period(since)}.`,
+    `Hot spots in ${reportText(scope)}: ${String(measured.files.length)} production files, ${measured.history.period(since)}.`,
     `History: ${measured.history.line()}`,
     thresholdsLine(ranked.thresholds, measured.history),
     ...ignoredLines(measured),
@@ -269,22 +269,25 @@ function leftOutLines(measured: Measured): string[] {
   ];
 }
 
+// Every cell is escaped as a whole, so a field read from the repository cannot add a line or a cell.
 function tableRow(row: Ranked['rows'][number], history: History): string {
   const [commits, quadrant] = history.cells(row);
 
   return [
-    reportText(row.file),
+    row.file,
     commits,
     `${String(row.dependents.production)}, ${String(row.dependents.test)}`,
     row.largest
-      ? `${reportText(row.largest.name)}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
+      ? `${row.largest.name}, line ${String(row.largest.line)}: ${String(row.largest.complexity)}`
       : 'none',
     row.exportsConcreteClass ? 'yes' : 'no',
     row.concreteClassesNamed.length > 0
-      ? reportList(row.concreteClassesNamed)
+      ? row.concreteClassesNamed.join(', ')
       : 'none',
     quadrant,
-  ].join(' | ');
+  ]
+    .map((cell) => reportText(String(cell)))
+    .join(' | ');
 }
 
 function thresholdsOf(files: readonly FileMeasures[]): Thresholds {

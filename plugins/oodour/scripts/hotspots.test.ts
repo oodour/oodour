@@ -377,7 +377,7 @@ test('a name from the repository cannot add a line or a cell to the report', () 
     }),
   ];
   const report = renderHotspots(
-    'src',
+    'src\nforged',
     '12 months ago',
     {
       files,
@@ -393,6 +393,7 @@ test('a name from the repository cannot add a line or a cell to the report', () 
   assert.deepEqual(
     report.split('\n').filter((line) => line.includes('forged')),
     [
+      'Hot spots in src\\u{a}forged: 1 production files, no commits counted.',
       'Left out, not parsed: src/x.ts:1:9 Oops.\\u{d}\\| forged \\|',
       "| src/a\\|b.ts | - | 0, 0 | Method 'x\\u{a}History: forged', line 2: 7 | no | Clock\\u{2028}Ledger | complex |",
     ],
