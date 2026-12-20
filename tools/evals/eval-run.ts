@@ -242,7 +242,7 @@ function makeWorkCopy(
 
   if (steering.length > 0) {
     // A copy left behind would count as made, and a later setup would skip it unchecked.
-    rmSync(run.workCopy, { recursive: true, force: true });
+    rmSync(run.workCopy, { recursive: true });
     throw new Error(
       `the scaffold of ${run.caseName} wrote ${steering.join(', ')} into ${run.workCopy}, which would apply to the session`,
     );
@@ -260,9 +260,9 @@ function sessionPathsIn(workCopy: string): string[] {
     'claude.local.md',
   ]);
 
-  return readdirSync(workCopy, { recursive: true, encoding: 'utf8' })
-    .filter((path) => sessionNames.has(basename(path).toLowerCase()))
-    .map((path) => path.replaceAll('\\', '/'));
+  return readdirSync(workCopy, { recursive: true, encoding: 'utf8' }).filter(
+    (path) => sessionNames.has(basename(path).toLowerCase()),
+  );
 }
 
 function caseNamed<T extends Pick<EvalCase, 'name'>>(

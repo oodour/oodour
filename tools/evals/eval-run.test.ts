@@ -230,11 +230,33 @@ sessionPaths.forEach(([path, named]) => {
       },
       (error: unknown) =>
         error instanceof Error &&
-        error.message.includes(` wrote ${named} into `) &&
+        error.message.includes(` wrote ${join(named)} into `) &&
         error.message.endsWith('which would apply to the session'),
     );
     assert.equal(existsSync(plan[0]?.workCopy ?? root), false);
   });
+});
+
+test('setup names every session path a scaffold wrote', () => {
+  const root = temp();
+  const plan = planRuns(
+    `${root}/iteration-1`,
+    iteration,
+    ['demeter-chain'],
+    `${root}/work`,
+  );
+
+  assert.throws(() => {
+    setup(
+      `${root}/iteration-1`,
+      [{ ...evalCase, scaffold: 's.sh' }],
+      plan,
+      (_script, cwd) => {
+        writeFileSync(`${cwd}/.mcp.json`, '');
+        writeFileSync(`${cwd}/CLAUDE.md`, '');
+      },
+    );
+  }, /wrote (\.mcp\.json, CLAUDE\.md|CLAUDE\.md, \.mcp\.json) into /);
 });
 
 test('setup keeps a scaffold that writes files Claude Code does not read as instructions', () => {
