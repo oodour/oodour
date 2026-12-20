@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { existingRules, listExistingRules } from './existing-rules.ts';
+import {
+  existingRules,
+  listCues,
+  listExistingRules,
+} from './existing-rules.ts';
 import { rules } from './rules/index.ts';
 import { installedRule } from './testing/installed-rules.ts';
 import { testConfiguredRules } from './testing/rule-testers.ts';
@@ -88,8 +92,7 @@ test('every rule the catalog names exists in its installed package', () => {
 });
 
 test('no cue is deprecated in its installed package', () => {
-  const deprecated = listExistingRules()
-    .filter(({ stance }) => 'cue' in stance)
+  const deprecated = listCues()
     .filter((row) => Boolean(installedRule(row)?.meta?.deprecated))
     .map(({ id }) => id);
 
