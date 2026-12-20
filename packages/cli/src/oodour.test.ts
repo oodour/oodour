@@ -160,6 +160,31 @@ test('measure prints every number with two decimals at most', (context) => {
   );
 });
 
+test('measure rounds a number to its nearest two decimals', (context) => {
+  const root = folderWith(context, {
+    'a.ts': 'export function add(a: number, b: number) { return a + b; }',
+  });
+  outsideAnyRepository(context);
+  const numberByKey = new Map<string, number>();
+
+  JSON.parse(runCommand(['measure', root]).stdout, (key, value: unknown) => {
+    if (typeof value === 'number') {
+      numberByKey.set(key, value);
+    }
+
+    return value;
+  });
+
+  const [length = 0, vocabulary = 0] = ['length', 'vocabulary'].map((key) =>
+    numberByKey.get(key),
+  );
+
+  assert.equal(
+    numberByKey.get('volume'),
+    Number((length * Math.log2(vocabulary)).toFixed(2)),
+  );
+});
+
 test('a relative folder, and no folder at all, are read from the working folder', (context) => {
   const root = repositoryWith(context, [
     { 'lib/a.ts': 'export const a = 1;', 'b.ts': 'export const b = 1;' },
@@ -314,6 +339,7 @@ const wrongArguments: readonly (readonly [readonly string[], string])[] = [
   [[], 'no command'],
   [['churn', '.'], 'unknown command churn'],
   [['hotspots', 'a', 'b'], 'one folder at most, not b'],
+  [['--help', 'hotspots'], "Unknown option '--help'"],
   [['hotspots', '--depth', '3'], "Unknown option '--depth'"],
   [
     ['hotspots', '--limit', 'ten'],

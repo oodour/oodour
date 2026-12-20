@@ -256,6 +256,7 @@ const wrongArguments: readonly (readonly [readonly string[], string])[] = [
   [[], 'no command'],
   [['churn', '.'], 'unknown command churn'],
   [['hotspots', 'a', 'b'], 'one folder at most, not b'],
+  [['--help', 'hotspots'], "Unknown option '--help'"],
   [['hotspots', '--depth', '3'], "Unknown option '--depth'"],
   [
     ['hotspots', '--limit', 'ten'],
