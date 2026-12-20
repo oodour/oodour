@@ -49,7 +49,7 @@ function ranGrader(
   withOnly: boolean,
   toolUsed: NonNullable<ReturnType<typeof parseGrader>['toolUsed']>,
 ): ReturnType<typeof parseGrader> {
-  return { name: 'g', text: 'It ran.', withOnly, toolUsed };
+  return { type: 'tool_used', name: 'g', text: 'It ran.', withOnly, toolUsed };
 }
 
 test('a tool_used grader takes its tool, input pattern, bounds from 1 with no maximum by default, and its arm', () => {
@@ -80,6 +80,7 @@ test('an llm grader is judged on its body; an unknown type, a missing tool or a 
   assert.deepEqual(
     parseGrader('graders/c1.md', '---\ntype: llm\n---\n\nPASS if: x.\n'),
     {
+      type: 'llm',
       name: 'c1',
       text: 'PASS if: x.',
       withOnly: false,
@@ -130,6 +131,7 @@ test('a check grader takes the command it runs in the work copy, and counts for 
     ],
     [
       {
+        type: 'check',
         name: 'tests-pass',
         text: 'The tests pass.',
         withOnly: false,
@@ -137,6 +139,7 @@ test('a check grader takes the command it runs in the work copy, and counts for 
         command: ['node', '--test'],
       },
       {
+        type: 'check',
         name: 'tests-pass',
         text: 'The tests pass.',
         withOnly: true,

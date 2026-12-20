@@ -14,6 +14,7 @@ import {
   metadataFile,
   readEvalMetadata,
   readIteration,
+  tagged,
   writeEvalMetadata,
 } from './eval-layout.ts';
 
@@ -199,6 +200,67 @@ test('isAssertion refuses a grader without its name, text or arm', () => {
   );
 });
 
+const tool = { tool: 'Read', inputMatch: null, min: 1, max: null };
+
+const taggedGraders = {
+  llm: { type: 'llm', name: 'g', text: 'a', withOnly: false, toolUsed: null },
+  tool_used: {
+    type: 'tool_used',
+    name: 'g',
+    text: 'a',
+    withOnly: false,
+    toolUsed: tool,
+  },
+  check: {
+    type: 'check',
+    name: 'g',
+    text: 'a',
+    withOnly: false,
+    toolUsed: null,
+    command: ['node', '--test'],
+  },
+} as const;
+
+test('isAssertion takes a grader of each kind its tag names, and refuses an unknown tag', () => {
+  assert.deepEqual(
+    [
+      ...Object.values(taggedGraders),
+      { ...taggedGraders.llm, type: 'regex' },
+      { ...taggedGraders.llm, type: null },
+    ].map((value) => isAssertion(value)),
+    [true, true, true, false, false],
+  );
+});
+
+test('isAssertion refuses a grader whose fields are those of another kind than its tag names', () => {
+  assert.deepEqual(
+    [
+      { ...taggedGraders.llm, type: 'tool_used' },
+      { ...taggedGraders.llm, type: 'check' },
+      { ...taggedGraders.tool_used, type: 'llm' },
+      { ...taggedGraders.check, type: 'llm' },
+      { ...taggedGraders.check, type: 'tool_used' },
+    ].map((value) => isAssertion(value)),
+    [false, false, false, false, false],
+  );
+});
+
+test('tagged keeps a grader tag, and gives one read before the tag the kind its fields tell', () => {
+  const grader = { name: 'g', text: 'a', withOnly: false };
+  const untagged = [
+    { ...grader, toolUsed: null },
+    { ...grader, toolUsed: tool },
+    { ...grader, toolUsed: null, command: ['node', '--test'] },
+  ];
+
+  assert.deepEqual(
+    [...Object.values(taggedGraders), ...untagged].map(
+      (assertion) => tagged(assertion).type,
+    ),
+    ['llm', 'tool_used', 'check', 'llm', 'tool_used', 'check'],
+  );
+});
+
 const metadata = {
   eval_id: 1,
   eval_name: 'demeter-chain',
@@ -238,6 +300,19 @@ test('readEvalMetadata gives back what writeEvalMetadata wrote, and refuses a fi
       [],
     ].map(readsMetadata),
     [true, false, false, false, false, false, false, false],
+  );
+});
+
+test('writeEvalMetadata writes each grader tag into eval_metadata.json', () => {
+  const evalDir = join(mkdtempSync(join(tmpdir(), 'eval-layout-')), 'eval-x');
+  writeEvalMetadata(evalDir, {
+    ...metadata,
+    assertions: Object.values(taggedGraders),
+  });
+
+  assert.deepEqual(
+    readEvalMetadata(evalDir).assertions.map(({ type }) => type),
+    ['llm', 'tool_used', 'check'],
   );
 });
 

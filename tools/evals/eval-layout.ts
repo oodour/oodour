@@ -8,7 +8,14 @@
 // Repository-only; nothing here ships with the plugin.
 import { globSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { isRecord, readJson, writeJson } from './json-values.ts';
+import {
+  isListOf,
+  isNonEmptyListOf,
+  isRecord,
+  isString,
+  readJson,
+  writeJson,
+} from './json-values.ts';
 
 // The file's JSON object, or an empty one when the file holds some other JSON value.
 function readRecord(path: string): Readonly<Record<string, unknown>> {
@@ -30,14 +37,6 @@ export interface Iteration {
   readonly runs: Readonly<Record<string, number>>;
   // The case folders, absolute.
   readonly cases: readonly string[];
-}
-
-function isStringList(value: unknown): value is readonly string[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((item) => typeof item === 'string')
-  );
 }
 
 function isRunCount(value: unknown): value is number {
@@ -96,13 +95,15 @@ export function readIteration(iterationDir: string): Iteration {
   const file = `${iterationDir}/iteration.json`;
   const { configs, models, runs, cases } = readRecord(file);
   const plugins = configPlugins(configs);
-  const counts = isStringList(models) ? runsPerModel(runs, models) : null;
+  const counts = isNonEmptyListOf(models, isString)
+    ? runsPerModel(runs, models)
+    : null;
 
   if (
     plugins === null ||
-    !isStringList(models) ||
+    !isNonEmptyListOf(models, isString) ||
     counts === null ||
-    !isStringList(cases)
+    !isNonEmptyListOf(cases, isString)
   ) {
     throw new Error(
       `${file} needs configs (name -> {plugin: <folder> | null}), models, runs (a count, or a count per model) and cases`,
@@ -131,31 +132,73 @@ interface Grader {
   readonly withOnly: boolean;
 }
 
+// The kinds of grader in `claude plugin eval`'s format, a set fixed outside this code, as the front matter's `type`
+// names them.
+export const graderKinds = ['llm', 'tool_used', 'check'] as const;
+
+export type GraderKind = (typeof graderKinds)[number];
+
 // An `llm` grader: it has no check and goes to the judges.
 export interface JudgedAssertion extends Grader {
+  readonly type?: 'llm';
   readonly toolUsed: null;
 }
 
 // A `tool_used` grader, graded from the session's calls.
 export interface CheckedAssertion extends Grader {
+  readonly type?: 'tool_used';
   readonly toolUsed: ToolUsedCheck;
 }
 
 // A `check` grader: a command run in the run's work copy after the session, which passes on exit status 0.
 export interface CommandAssertion extends Grader {
+  readonly type?: 'check';
   readonly toolUsed: null;
   readonly command: readonly string[];
 }
 
-// One grader of a case.
+// One grader of a case. Its `type` names its kind; eval_metadata.json written before the tag has none.
 export type Assertion = JudgedAssertion | CheckedAssertion | CommandAssertion;
 
+// A grader whose kind is named by its tag, so a switch on `type` covers every kind.
+export type TaggedAssertion =
+  | (JudgedAssertion & { readonly type: 'llm' })
+  | (CheckedAssertion & { readonly type: 'tool_used' })
+  | (CommandAssertion & { readonly type: 'check' });
+
+// The grader with its kind's tag: its own, or for one read from eval_metadata.json written before the tag, the kind
+// its shape tells. Goes once every iteration still graded has been set up again, and the tag is required.
+export function tagged(assertion: Assertion): TaggedAssertion {
+  switch (assertion.type) {
+    case 'llm':
+      return { ...assertion, type: assertion.type };
+    case 'tool_used':
+      return { ...assertion, type: assertion.type };
+    case 'check':
+      return { ...assertion, type: assertion.type };
+    case undefined:
+      return taggedByShape(assertion);
+    default:
+      return assertion satisfies never;
+  }
+}
+
+function taggedByShape(assertion: Assertion): TaggedAssertion {
+  if ('command' in assertion) {
+    return { ...assertion, type: 'check' };
+  }
+
+  return assertion.toolUsed === null
+    ? { ...assertion, type: 'llm' }
+    : { ...assertion, type: 'tool_used' };
+}
+
 export function isCheck(assertion: Assertion): assertion is CommandAssertion {
-  return 'command' in assertion;
+  return tagged(assertion).type === 'check';
 }
 
 export function isJudged(assertion: Assertion): assertion is JudgedAssertion {
-  return assertion.toolUsed === null && !isCheck(assertion);
+  return tagged(assertion).type === 'llm';
 }
 
 // How a check grader's command ended in the run's work copy after the session: its exit status, or null when it did
@@ -187,23 +230,46 @@ function isToolUsedCheck(value: unknown): value is ToolUsedCheck {
 }
 
 export function isAssertion(value: unknown): value is Assertion {
+  return isRecord(value) && isGrader(value) && hasKindFields(value);
+}
+
+function isGrader(value: Readonly<Record<string, unknown>>): boolean {
   return (
-    isRecord(value) &&
-    typeof value['name'] === 'string' &&
-    typeof value['text'] === 'string' &&
-    typeof value['withOnly'] === 'boolean' &&
-    (value['toolUsed'] === null || isToolUsedCheck(value['toolUsed'])) &&
-    (!('command' in value) ||
-      (value['toolUsed'] === null && isCommand(value['command'])))
+    isString(value['name']) &&
+    isString(value['text']) &&
+    typeof value['withOnly'] === 'boolean'
   );
 }
 
+// The fields the grader's kind needs, and none another kind has.
+function hasKindFields(value: Readonly<Record<string, unknown>>): boolean {
+  const { toolUsed } = value;
+  const kind = 'type' in value ? value['type'] : kindByShape(value);
+
+  switch (kind) {
+    case 'llm':
+      return toolUsed === null && !('command' in value);
+    case 'tool_used':
+      return isToolUsedCheck(toolUsed) && !('command' in value);
+    case 'check':
+      return toolUsed === null && isCommand(value['command']);
+    default:
+      return false;
+  }
+}
+
+// The kind of a grader from eval_metadata.json written before the tag. Goes with `taggedByShape`.
+function kindByShape(value: Readonly<Record<string, unknown>>): GraderKind {
+  if ('command' in value) {
+    return 'check';
+  }
+
+  return value['toolUsed'] === null ? 'llm' : 'tool_used';
+}
+
+// A check grader's command: a program and its arguments.
 export function isCommand(value: unknown): value is readonly string[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((part) => typeof part === 'string')
-  );
+  return isNonEmptyListOf(value, isString);
 }
 
 // A case as eval-run.ts setup writes it into each of its eval folders, for the grader, the judges and the benchmark.
@@ -231,17 +297,6 @@ export function writeEvalMetadata(
 ): void {
   mkdirSync(evalDir, { recursive: true });
   writeJson(metadataFile(evalDir), metadata);
-}
-
-function isListOf<T>(
-  value: unknown,
-  guard: (item: unknown) => item is T,
-): value is readonly T[] {
-  return Array.isArray(value) && value.every(guard);
-}
-
-function isString(value: unknown): value is string {
-  return typeof value === 'string';
 }
 
 function isCaseIdentity(value: Readonly<Record<string, unknown>>): boolean {

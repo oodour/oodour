@@ -14,21 +14,27 @@ import {
   evalFolderOf,
   finalFile,
   gradingFile,
-  isCheck,
   isCheckResult,
-  isJudged,
   iterationOf,
   judgeFiles,
   readEvalMetadata,
   readIteration,
   resultFile,
+  tagged,
   timingFile,
   type Assertion,
   type CheckResult,
   type CheckResults,
+  type TaggedAssertion,
   type ToolUsedCheck,
 } from './eval-layout.ts';
-import { isRecord, readJson, writeJson } from './json-values.ts';
+import {
+  isListOf,
+  isRecord,
+  isString,
+  readJson,
+  writeJson,
+} from './json-values.ts';
 import {
   sessionTranscripts,
   toolCalls,
@@ -201,29 +207,32 @@ function verdict(
     return { name, text, withOnly, passed: false, evidence: sessionError };
   }
 
-  if (isCheck(assertion)) {
-    return {
-      name,
-      text,
-      withOnly,
-      ...checkVerdict(assertion.command, checks[name]),
-    };
+  const found = kindVerdict(tagged(assertion), calls, judges, checks);
+
+  return found === undefined || found === 'split'
+    ? found
+    : { name, withOnly, ...found };
+}
+
+// The grader's verdict as its kind gives it: from the recorded check, the session's calls, or the judges' majority.
+function kindVerdict(
+  grader: TaggedAssertion,
+  calls: readonly ToolCall[],
+  judges: readonly (readonly Expectation[])[],
+  checks: CheckResults,
+): Expectation | 'split' | undefined {
+  const { text } = grader;
+
+  switch (grader.type) {
+    case 'check':
+      return { text, ...checkVerdict(grader.command, checks[grader.name]) };
+    case 'tool_used':
+      return { text, ...toolUsedVerdict(calls, grader.toolUsed) };
+    case 'llm':
+      return judgedVerdict(text, judges);
+    default:
+      return grader satisfies never;
   }
-
-  if (!isJudged(assertion)) {
-    return {
-      name,
-      text,
-      withOnly,
-      ...toolUsedVerdict(calls, assertion.toolUsed),
-    };
-  }
-
-  const judged = judgedVerdict(text, judges);
-
-  return judged === undefined || judged === 'split'
-    ? judged
-    : { name, withOnly, ...judged };
 }
 
 // skill-creator's aggregate_benchmark.py takes tokens from timing.json only when grading.json has no `timing`, so
@@ -325,21 +334,15 @@ export function listed<T>(
   guard: (item: unknown) => item is T,
   what: string,
 ): T[] {
-  if (!Array.isArray(value) || !value.every(guard)) {
+  if (!isListOf(value, guard)) {
     throw new Error(`${what} is not a list of the expected records`);
   }
 
-  return value;
+  return [...value];
 }
 
 function numbers(value: unknown, keys: readonly string[]): boolean {
   return isRecord(value) && keys.every((key) => typeof value[key] === 'number');
-}
-
-function strings(value: unknown): boolean {
-  return (
-    Array.isArray(value) && value.every((item) => typeof item === 'string')
-  );
 }
 
 function isGrading(value: unknown): value is Grading {
@@ -384,7 +387,7 @@ function isUserNotes(notes: unknown): boolean {
   return (
     isRecord(notes) &&
     ['uncertainties', 'needs_review', 'workarounds'].every((key) =>
-      strings(notes[key]),
+      isListOf(notes[key], isString),
     )
   );
 }

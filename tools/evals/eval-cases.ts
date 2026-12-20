@@ -9,7 +9,7 @@ import {
   isCommand,
   type ToolUsedCheck,
 } from './eval-layout.ts';
-import { isRecord } from './json-values.ts';
+import { isListOf, isRecord, isString } from './json-values.ts';
 
 export interface EvalCase {
   readonly name: string;
@@ -103,6 +103,7 @@ const graderReaders: ReadonlyMap<unknown, GraderReader> = new Map<
   [
     'llm',
     (name, body, { arm }, file) => ({
+      type: 'llm',
       name,
       text: body,
       withOnly: withOnly(arm, undefined, file),
@@ -128,6 +129,7 @@ function toolUsedGrader(
   const call = toolCall(tool, inputMatch, file);
 
   return {
+    type: 'tool_used',
     name,
     text: body,
     withOnly: withOnly(arm, call.tool, file),
@@ -156,6 +158,7 @@ function checkGrader(
   }
 
   return {
+    type: 'check',
     name,
     text: body,
     withOnly: withOnly(arm, undefined, file),
@@ -246,16 +249,13 @@ export function readCase(folder: string): EvalCase {
 }
 
 function toolNames(value: unknown, promptFile: string): string[] {
-  if (
-    !Array.isArray(value) ||
-    !value.every((tool) => typeof tool === 'string')
-  ) {
+  if (!isListOf(value, isString)) {
     throw new Error(
       `${promptFile}: allowed_tools must be a list of tool names`,
     );
   }
 
-  return value;
+  return [...value];
 }
 
 function timeoutMinutes(timeoutSeconds: unknown, promptFile: string): number {
