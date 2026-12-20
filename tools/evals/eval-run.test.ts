@@ -194,16 +194,19 @@ const demeterChainMetadata = {
   assertions: [],
 };
 
-// Each path Claude Code reads from the working folder of a session, so a scaffold that unpacked one would steer it.
+// Each path Claude Code reads from the working folder of a session, so a scaffold that unpacked one would steer it,
+// with the path setup names when it refuses it.
 const sessionPaths = [
-  '.claude/skills',
-  '.mcp.json',
-  'CLAUDE.md',
-  'CLAUDE.local.md',
-  'packages/a/CLAUDE.md',
-];
+  ['.claude/skills/s.md', '.claude'],
+  ['.mcp.json', '.mcp.json'],
+  ['CLAUDE.md', 'CLAUDE.md'],
+  ['CLAUDE.local.md', 'CLAUDE.local.md'],
+  ['packages/a/CLAUDE.md', 'packages/a/CLAUDE.md'],
+  ['docs/claude.md', 'docs/claude.md'],
+  ['packages/b/.claude/settings.json', 'packages/b/.claude'],
+] as const;
 
-sessionPaths.forEach((path) => {
+sessionPaths.forEach(([path, named]) => {
   test(`setup refuses a scaffold that writes ${path} into the working copy`, () => {
     const root = temp();
     const plan = planRuns(
@@ -227,9 +230,10 @@ sessionPaths.forEach((path) => {
       },
       (error: unknown) =>
         error instanceof Error &&
-        error.message.includes(`wrote ${path.split('/')[0] ?? ''}`) &&
+        error.message.includes(` wrote ${named} into `) &&
         error.message.endsWith('which would apply to the session'),
     );
+    assert.equal(existsSync(plan[0]?.workCopy ?? root), false);
   });
 });
 

@@ -19,6 +19,7 @@ import {
   mkdirSync,
   readdirSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -240,25 +241,28 @@ function makeWorkCopy(
   const steering = sessionPathsIn(run.workCopy);
 
   if (steering.length > 0) {
+    // A copy left behind would count as made, and a later setup would skip it unchecked.
+    rmSync(run.workCopy, { recursive: true, force: true });
     throw new Error(
       `the scaffold of ${run.caseName} wrote ${steering.join(', ')} into ${run.workCopy}, which would apply to the session`,
     );
   }
 }
 
-// The paths in a working copy that Claude Code reads as settings or instructions for a session started there; a
-// CLAUDE.md below the top loads once the session reads that folder.
+// The paths in a working copy that Claude Code reads as settings or instructions for a session started there, at any
+// depth: a CLAUDE.md or .claude folder below the top loads once the session works in that folder. Names match in any
+// case, as the file systems of Windows and macOS do.
 function sessionPathsIn(workCopy: string): string[] {
-  const instructions = new Set(['CLAUDE.md', 'CLAUDE.local.md']);
+  const sessionNames = new Set([
+    '.claude',
+    '.mcp.json',
+    'claude.md',
+    'claude.local.md',
+  ]);
 
-  return [
-    ...['.claude', '.mcp.json'].filter((name) =>
-      existsSync(join(workCopy, name)),
-    ),
-    ...readdirSync(workCopy, { recursive: true, encoding: 'utf8' })
-      .filter((path) => instructions.has(basename(path)))
-      .map((path) => path.replaceAll('\\', '/')),
-  ];
+  return readdirSync(workCopy, { recursive: true, encoding: 'utf8' })
+    .filter((path) => sessionNames.has(basename(path).toLowerCase()))
+    .map((path) => path.replaceAll('\\', '/'));
 }
 
 function caseNamed<T extends Pick<EvalCase, 'name'>>(
