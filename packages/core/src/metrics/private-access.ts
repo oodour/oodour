@@ -5,6 +5,7 @@ import {
 import ts from 'typescript';
 import { holdsOnly } from '../holds-only.ts';
 import { defineMetric } from '../metric.ts';
+import { propertyName } from '../property-name.ts';
 import { isTyped, type Source, typeAt, variableOf } from '../source.ts';
 import { withoutTypeAssertions } from '../without-type-assertions.ts';
 
@@ -51,9 +52,9 @@ function nonPublicName(
   node: TSESTree.MemberExpression,
   source: Source,
 ): string | undefined {
-  const name = staticName(node);
+  const name = propertyName(node);
 
-  if (!isTyped(source) || name === undefined) {
+  if (!isTyped(source) || name === null) {
     return undefined;
   }
 
@@ -65,20 +66,6 @@ function nonPublicName(
       member.getProperty(name)?.declarations?.some(isNonPublic) === true,
   )
     ? name
-    : undefined;
-}
-
-/** The property name the access spells out: `a.name` or `a['name']`. */
-function staticName({
-  property,
-  computed,
-}: TSESTree.MemberExpression): string | undefined {
-  if (!computed && property.type === T.Identifier) {
-    return property.name;
-  }
-
-  return property.type === T.Literal && typeof property.value === 'string'
-    ? property.value
     : undefined;
 }
 
