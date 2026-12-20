@@ -12,7 +12,10 @@ Obsession; Consistency; Does it do one job?; More smells.
    before it did; changes that keep getting dearer are the sign to restructure. Judge a restructuring by where it is
    heading, not halfway: its intermediate states often read and score worse than both its start and its end. One
    exception from a code's first version: loosen coupling early, because nobody can predict where change will land, and
-   it costs least before a second user reuses the code. Other improvements that no requirement asks for yet spend time
+   it costs least before a second user reuses the code. That exception covers how an object reaches its collaborators:
+   behaviour on instances, collaborators injected as roles, objects created at the edges, and no chains through other
+   objects. Replacing a conditional on kinds the code owns with an object per kind is not part of it; that waits for the
+   change that Choosing versus doing in [variants-and-conditionals.md](variants-and-conditionals.md) names. Other improvements that no requirement asks for yet spend time
    now on a hoped-for saving; judge each on its own odds. Two cheap habits stand apart from these bets: while code is in
    your hands anyway, as you write it or before you check it in, inject its dependency and split a long method into
    parts named for what they do. Both are housekeeping, not design: do them almost always, and leave them optional.
@@ -165,8 +168,8 @@ new class: names that share a prefix or suffix when a new requirement arrives, a
 class does, parts that change at different rates, a duty a test cannot fake, or a group of methods that leans on the
 same few values. When one shows, weigh the split against the leaf's opening step 1 and the paragraph after this one,
 then split or contain the job as they say. Leave a short method that works alone while nothing asks for a change, yet
-treat the split as a judgment call: an unrequested change is a bet, and one that loosens coupling is worth making even
-then. For the steps of Extract Class, see Primitive Obsession above.
+treat the split as a judgment call: an unrequested change is a bet, and one that loosens coupling in the sense of step 1
+is worth making even then. For the steps of Extract Class, see Primitive Obsession above.
 
 When you are already changing the class and the second job is plainly separate, split it now; when you are in doubt and
 nothing yet asks for it to move, contain it rather than extract it: give it its own methods inside the class, or a small
