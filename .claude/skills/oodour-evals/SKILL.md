@@ -49,8 +49,8 @@ The scripts live in `tools/evals/`; each says its usage in its header. Run them 
    `dist/eval/oodour-cli/`. Until the packages are published, use that folder as the plugin, or the same build from
    each worktree.
 2. Write `dist/eval-rounds/iteration-<n>/iteration.json` with the configuration under test first. The benchmark's
-   delta is the first minus the second; a round that only reruns cases has one configuration, and its benchmark has
-   no delta. Name the configurations with words no session writes, such as `with_plugin`,
+   delta is the first minus the second. A round that measures no change, such as cases run again under the current
+   text to check a fix, names one configuration, and its benchmark has no delta. Name the configurations with words no session writes, such as `with_plugin`,
    `without_plugin`, `new_skill` and `old_skill`, because `eval-blind.ts` replaces every occurrence of the names in
    what the judges read.
 
@@ -158,7 +158,9 @@ Done when `benchmark.md`, `summary.md` and `analysis.md` exist.
 
 Read `benchmark.md`, `summary.md`, `analysis.md` and the judges' `judge-<case>-<n>.md`. Name every grader where the
 configuration under test did worse for a model, and trace each to text that differs or call it one sample. Unless the
-request names another rule, keep a change only where no grader got worse for any model.
+request names another rule, keep a change only where no grader got worse for any model. A round with one
+configuration has no baseline: record each grader's pass rate per model and compare it with the earlier round it
+checks, by that round's `benchmark.md`.
 
 When the results are not clear, raise the runs instead of deciding, and keep the runs done, as Lars's rule above says.
 Results are not clear when a worse grader traces to no text that differs, or when a gain rests on one run per model. Raise `runs` in
