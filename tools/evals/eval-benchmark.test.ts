@@ -298,15 +298,22 @@ test('benchmark summarises each model apart, in name order, while run_summary po
   assert.deepEqual(
     [
       Object.keys(result.run_summary_by_model),
-      result.run_summary_by_model['opus']?.delta.pass_rate,
-      result.run_summary_by_model['sonnet']?.delta.pass_rate,
-      result.run_summary.delta.pass_rate,
+      result.run_summary_by_model['opus']?.delta?.pass_rate,
+      result.run_summary_by_model['sonnet']?.delta?.pass_rate,
+      result.run_summary.delta?.pass_rate,
     ],
     [['opus', 'sonnet'], '+0.25', '+0.50', '+0.33'],
   );
   assert.match(
     benchmarkMarkdown(result),
     /## Summary: opus\n\n2 runs each per configuration\n[^#]*\+0\.25 \|[^#]*## Summary: sonnet\n\n1 run each per configuration\n[^#]*\| Pass Rate \| 50% ± 0% \| 0% ± 0% \| \+0\.50 \|/,
+  );
+});
+
+test('benchmarkMarkdown refuses a run summary that holds no configuration', () => {
+  assert.throws(
+    () => benchmarkMarkdown({ ...benchmark(runs, options), run_summary: {} }),
+    /^Error: a run summary holds at least one configuration$/,
   );
 });
 
@@ -514,6 +521,48 @@ test('writeBenchmark names every model and, when the first configuration has no 
   });
 });
 
+test('writeBenchmark summarises a round with one configuration, with no delta', () => {
+  const iteration = gradedIteration({
+    configs: { with_plugin: { plugin: 'plugins/oodour' } },
+  });
+
+  writeBenchmark(iteration, 'oodour', '2026-11-30T00:00:00Z');
+  const table = writtenTable(iteration);
+
+  assert.deepEqual(
+    [
+      writtenSummaryKeys(iteration),
+      table.slice(0, 3),
+      table.map((line) => line.split('|').length),
+    ],
+    [
+      ['with_plugin'],
+      [
+        '| Metric | With Plugin |',
+        '|--------|------------|',
+        '| Pass Rate | 75% ± 35% |',
+      ],
+      [4, 4, 4, 4, 4],
+    ],
+  );
+});
+
+function writtenSummaryKeys(iteration: string): string[] | undefined {
+  const written: unknown = JSON.parse(
+    readFileSync(join(iteration, 'benchmark.json'), 'utf8'),
+  );
+  const summary = isRecord(written) ? written['run_summary'] : undefined;
+
+  return isRecord(summary) ? Object.keys(summary) : undefined;
+}
+
+// The table rows of the iteration's benchmark.md.
+function writtenTable(iteration: string): string[] {
+  return readFileSync(join(iteration, 'benchmark.md'), 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('|'));
+}
+
 // A graded iteration with one of its files replaced by the given text.
 function brokenIteration(file: string, text: string): string {
   const iteration = gradedIteration();
@@ -522,7 +571,7 @@ function brokenIteration(file: string, text: string): string {
   return iteration;
 }
 
-test('writeBenchmark refuses an iteration without two configurations, and a run whose metadata, grading or timing is broken', () => {
+test('writeBenchmark refuses an iteration with more than two configurations, and a run whose metadata, grading or timing is broken', () => {
   const threeConfigs = gradedIteration({
     configs: {
       a: { plugin: null },
@@ -534,7 +583,7 @@ test('writeBenchmark refuses an iteration without two configurations, and a run 
 
   (
     [
-      [threeConfigs, /must name two configs; it names 3$/],
+      [threeConfigs, /must name one or two configs; it names 3$/],
       [
         brokenIteration('eval_metadata.json', '{"eval_id":1}'),
         /eval_metadata\.json is not the case metadata eval-run\.ts setup writes; run setup again$/,
