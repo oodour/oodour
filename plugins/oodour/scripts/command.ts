@@ -25,6 +25,7 @@ export interface CommandResult {
 const usage =
   'usage: node oodour.ts [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n';
 const trustFlag = '--trusted-repository';
+const helpFlags: ReadonlySet<string | undefined> = new Set(['--help', '-h']);
 
 interface Arguments {
   readonly positionals: readonly string[];
@@ -157,6 +158,10 @@ export function runCommand(
   args: readonly string[],
   host: Host = nodeHost,
 ): CommandResult {
+  if (args.length === 1 && helpFlags.has(args[0])) {
+    return { status: 0, stdout: usage, stderr: '' };
+  }
+
   if (args[0] === trustFlag) {
     return runWith(
       args.slice(1),

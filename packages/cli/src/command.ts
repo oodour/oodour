@@ -34,6 +34,7 @@ const usage =
   'usage: oodour [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n' +
   '       oodour [--trusted-repository] measure [-- <folder>]\n';
 const trustFlag = '--trusted-repository';
+const helpFlags: ReadonlySet<string | undefined> = new Set(['--help', '-h']);
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -123,9 +124,13 @@ const untrustedMeasures = (host: Host): Measures => ({
   files: (folder) => measureUntrustedFiles(folder, host),
 });
 
+// Two decimals, so a sum of fractions prints as 5.7, not 5.700000000000001.
+const rounded = (_key: string, value: unknown): unknown =>
+  typeof value === 'number' ? Math.round(value * 100) / 100 : value;
+
 function report(command: Command, folder: string, measures: Measures): string {
   if (command.name === 'measure') {
-    return `${JSON.stringify({ scope: command.scope, ...measures.files(folder) }, null, 2)}\n`;
+    return `${JSON.stringify({ scope: command.scope, ...measures.files(folder) }, rounded, 2)}\n`;
   }
 
   const { scope, since, limit } = command;
@@ -167,6 +172,10 @@ export function runCommand(
   args: readonly string[],
   host: Host = nodeHost,
 ): CommandResult {
+  if (args.length === 1 && helpFlags.has(args[0])) {
+    return { status: 0, stdout: usage, stderr: '' };
+  }
+
   if (args[0] === trustFlag) {
     return runWith(args.slice(1), trustedMeasures(host), host);
   }

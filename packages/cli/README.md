@@ -44,7 +44,7 @@ why.
 `measure` prints every metric of every production file as JSON: per file, each function with its name, line and the value of every
 function metric, then the class and file metrics. With types, `acrossFiles` then lists each key of one type that two or more
 files give a default, with where the type is declared and every place that gives the default. At the end come the files it left
-out, with the reason.
+out, with the reason. Numbers are rounded to two decimals.
 
 ## Trust
 
@@ -57,7 +57,7 @@ Git, and `measure` loads the project's TypeScript program to add the metrics tha
 
 ## Exit status
 
-The command exits with 0 when it printed its report. It exits with 1 when the folder is missing, is a network or device
+The command exits with 0 when it printed its report, or the usage for `--help` or `-h`. It exits with 1 when the folder is missing, is a network or device
 path, or the run failed, with the reason on standard error. It exits with 2 for a command line it does not take, with
 the usage on standard error.
 

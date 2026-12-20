@@ -135,6 +135,56 @@ test('measure prints the measurements as JSON, under the scope as it was given',
   });
 });
 
+test('measure prints every number with two decimals at most', (context) => {
+  const root = folderWith(context, {
+    'a.ts': 'export function add(a: number, b: number) { return a + b; }',
+  });
+  outsideAnyRepository(context);
+  const numbers: number[] = [];
+
+  JSON.parse(runCommand(['measure', root]).stdout, (_key, value: unknown) => {
+    if (typeof value === 'number') {
+      numbers.push(value);
+    }
+
+    return value;
+  });
+
+  assert.ok(
+    numbers.some((value) => !Number.isInteger(value)),
+    'a fraction',
+  );
+  assert.deepEqual(
+    numbers.filter((value) => Number(value.toFixed(2)) !== value),
+    [],
+  );
+});
+
+test('measure rounds a number to its nearest two decimals', (context) => {
+  const root = folderWith(context, {
+    'a.ts': 'export function add(a: number, b: number) { return a + b; }',
+  });
+  outsideAnyRepository(context);
+  const numberByKey = new Map<string, number>();
+
+  JSON.parse(runCommand(['measure', root]).stdout, (key, value: unknown) => {
+    if (typeof value === 'number') {
+      numberByKey.set(key, value);
+    }
+
+    return value;
+  });
+
+  const [length = 0, vocabulary = 0] = ['length', 'vocabulary'].map((key) =>
+    numberByKey.get(key),
+  );
+
+  assert.equal(
+    numberByKey.get('volume'),
+    Number((length * Math.log2(vocabulary)).toFixed(2)),
+  );
+});
+
 test('a relative folder, and no folder at all, are read from the working folder', (context) => {
   const root = repositoryWith(context, [
     { 'lib/a.ts': 'export const a = 1;', 'b.ts': 'export const b = 1;' },
@@ -289,6 +339,7 @@ const wrongArguments: readonly (readonly [readonly string[], string])[] = [
   [[], 'no command'],
   [['churn', '.'], 'unknown command churn'],
   [['hotspots', 'a', 'b'], 'one folder at most, not b'],
+  [['--help', 'hotspots'], "Unknown option '--help'"],
   [['hotspots', '--depth', '3'], "Unknown option '--depth'"],
   [
     ['hotspots', '--limit', 'ten'],
@@ -312,6 +363,16 @@ const wrongArguments: readonly (readonly [readonly string[], string])[] = [
     '--since and --limit belong to hotspots, not measure',
   ],
 ];
+
+test('--help and -h print the usage and exit 0', () => {
+  assert.deepEqual(
+    [['--help'], ['-h']].map((args) => runCommand(args)),
+    [
+      { status: 0, stdout: usage, stderr: '' },
+      { status: 0, stdout: usage, stderr: '' },
+    ],
+  );
+});
 
 test('a wrong argument is named above the usage, with exit 2', () => {
   for (const [args, reason] of wrongArguments) {
