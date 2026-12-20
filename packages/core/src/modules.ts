@@ -123,16 +123,22 @@ function importsBehindReexports(
     present(resolve(specifier, file)),
   );
   const taken = namesTaken(shape, file, resolve);
-  const behindNames = (imported: string): string[] | undefined =>
+  const wholly = new Set(
+    shape.namespaceImports.flatMap((specifier) =>
+      present(resolve(specifier, file)),
+    ),
+  );
+  const byNamesAlone = (imported: string): boolean =>
     imports.indexOf(imported) === imports.lastIndexOf(imported) &&
-    graph.linked.get(imported)?.shape.reexportsOnly === true
+    !wholly.has(imported) &&
+    graph.linked.get(imported)?.shape.reexportsOnly === true;
+  const behindNames = (imported: string): string[] | undefined =>
+    byNamesAlone(imported)
       ? taken
           .get(imported)
           ?.map((name) => fileExporting(graph, imported, name) ?? imported)
       : undefined;
 
-  // shortcut: `import a, * as all from` reads as the default alone, as the shape names no namespace import; record
-  // namespace imports in the shape if that form turns up.
   return shape.reexportsOnly
     ? imports
     : imports.flatMap((imported) => behindNames(imported) ?? [imported]);

@@ -452,6 +452,19 @@ test('an import that names nothing counts as an import of everything the file pa
   ]);
 });
 
+test('a namespace import beside a default import counts as an import of everything the file passes on', (context) => {
+  const modules = modulesOf(context, {
+    'index.ts': "export { default } from './a'; export * from './b';",
+    'a.ts': 'export default 1;',
+    'b.ts': 'export const b = 2;',
+    'user.ts': "import a, * as all from './index';",
+  });
+
+  assert.deepEqual(dependentsThroughReexports(modules).get('b.ts'), [
+    'user.ts',
+  ]);
+});
+
 test('a name no file is found to export counts as an import of everything the file passes on', (context) => {
   const modules = modulesOf(context, {
     'index.ts': "export * from './a'; export * from 'outside';",

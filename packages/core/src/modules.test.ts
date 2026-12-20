@@ -456,6 +456,19 @@ describe('dependentsThroughReexports', () => {
     ]);
   });
 
+  it('counts a namespace import beside a default import as an import of everything the file passes on', () => {
+    const modules = modulesOf({
+      'index.ts': "export { default } from './a'; export * from './b';",
+      'a.ts': 'export default 1;',
+      'b.ts': 'export const b = 2;',
+      'user.ts': "import a, * as all from './index';",
+    });
+
+    assert.deepEqual(dependentsThroughReexports(modules).get('b.ts'), [
+      'user.ts',
+    ]);
+  });
+
   it('counts a name it cannot trace as an import of everything the file passes on', () => {
     const modules = modulesOf({
       'index.ts': "export * from './a'; export * from 'outside';",

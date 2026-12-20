@@ -31,6 +31,8 @@ export interface ModuleShape {
     readonly from: string;
     readonly name: string;
   }[];
+  /** The files imported as a namespace, `import * as`, which takes every name they export. */
+  readonly namespaceImports: readonly string[];
   readonly createdClasses: readonly string[];
 }
 
@@ -60,6 +62,7 @@ export function moduleShape(
     ownExportNames: statements.flatMap(ownExportNamesOf),
     reexports: reexportsOf(statements, resolve),
     importedNames: importedNamesOf(statements, resolve),
+    namespaceImports: namespaceImportsOf(statements, resolve),
     createdClasses: createdClassesOf(source),
   };
 }
@@ -148,6 +151,22 @@ function importedNamesOf(
             name,
           }));
     });
+}
+
+function namespaceImportsOf(
+  statements: readonly ts.Statement[],
+  resolve: (specifier: string) => string | undefined,
+): string[] {
+  return statements
+    .filter(ts.isImportDeclaration)
+    .filter(({ importClause }) =>
+      present(importClause?.namedBindings).some(ts.isNamespaceImport),
+    )
+    .flatMap(({ moduleSpecifier }) =>
+      ts.isStringLiteral(moduleSpecifier)
+        ? present(resolve(moduleSpecifier.text))
+        : [],
+    );
 }
 
 function concreteClassesByExportName(

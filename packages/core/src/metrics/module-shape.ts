@@ -46,6 +46,8 @@ export interface ModuleShape {
     readonly specifier: string;
     readonly name: string;
   }[];
+  /** The modules the file imports as a namespace, `import * as`, which takes every name they export. */
+  readonly namespaceImports: readonly string[];
   /** The classes declared here that the file creates with `new`. */
   readonly createdClasses: readonly string[];
 }
@@ -307,6 +309,15 @@ function importedNamesOf(
   });
 }
 
+function namespaceImportsOf(statement: TSESTree.ProgramStatement): string[] {
+  return statement.type === AST_NODE_TYPES.ImportDeclaration &&
+    statement.specifiers.some(
+      ({ type }) => type === AST_NODE_TYPES.ImportNamespaceSpecifier,
+    )
+    ? [statement.source.value]
+    : [];
+}
+
 /**
  * What a file imports, passes on and exports, and which of its own classes it creates: one value per file, the module
  * facts a hot-spot ranking links into an import graph.
@@ -347,6 +358,7 @@ export const moduleShape = defineMetric({
       ownExportNames: statements.flatMap(ownExportNamesOf),
       reexports: statements.flatMap(reexportsOf),
       importedNames: statements.flatMap(importedNamesOf),
+      namespaceImports: statements.flatMap(namespaceImportsOf),
       createdClasses: [...created].filter((name) => declared.has(name)),
     };
   },

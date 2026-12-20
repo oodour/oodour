@@ -88,7 +88,13 @@ function fileExporting(
 /** The files a file imports, a file that only re-exports and is named once, by names alone, replaced by the files behind the names. */
 function importsBehindReexports(
   shapes: ReadonlyMap<string, ModuleShape>,
-  { imports, reexportsOnly, importedNames, reexports }: ModuleShape,
+  {
+    imports,
+    reexportsOnly,
+    importedNames,
+    reexports,
+    namespaceImports,
+  }: ModuleShape,
   behind: (barrel: string, name: string) => string | undefined,
 ): readonly string[] {
   const taken = Map.groupBy(
@@ -105,16 +111,17 @@ function importsBehindReexports(
     ],
     ({ from }) => from,
   );
-  const behindNames = (imported: string): string[] | undefined =>
+  const byNamesAlone = (imported: string): boolean =>
     imports.indexOf(imported) === imports.lastIndexOf(imported) &&
-    shapes.get(imported)?.reexportsOnly === true
+    !namespaceImports.includes(imported) &&
+    shapes.get(imported)?.reexportsOnly === true;
+  const behindNames = (imported: string): string[] | undefined =>
+    byNamesAlone(imported)
       ? taken
           .get(imported)
           ?.map(({ name }) => behind(imported, name) ?? imported)
       : undefined;
 
-  // shortcut: `import a, * as all from` reads as the default alone, as the shape names no namespace import; record
-  // namespace imports in the shape if that form turns up.
   return reexportsOnly
     ? imports
     : imports.flatMap((imported) => behindNames(imported) ?? [imported]);
