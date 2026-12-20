@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { muirTestEach } from '@muirjs/madrox-node-test';
 import { setImmediate } from 'node:timers/promises';
-import { checkEnvironment, main, type RunDeps } from './eval-run.ts';
+import { main, type RunDeps } from './eval-run.ts';
 import { isRecord, readJson } from './json-values.ts';
 
 interface Round {
@@ -328,19 +328,6 @@ test("main run books each check grader's time limit in the heavy-lock slot, besi
   assert.match(
     calls.find((call) => call.includes('acquire')) ?? '',
     / --minutes 21 /,
-  );
-});
-
-test('checkEnvironment hands a check only the variables a program needs to start, never the runner secrets', () => {
-  assert.deepEqual(
-    checkEnvironment({
-      Path: 'C:/bin',
-      SystemRoot: 'C:/Windows',
-      TEMP: 'C:/t',
-      ANTHROPIC_API_KEY: 'secret',
-      GH_TOKEN: 'secret',
-    }),
-    { Path: 'C:/bin', SystemRoot: 'C:/Windows', TEMP: 'C:/t' },
   );
 });
 

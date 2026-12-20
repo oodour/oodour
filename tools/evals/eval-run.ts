@@ -31,8 +31,13 @@ import {
   type EvalCase,
 } from './eval-cases.ts';
 import {
+  checkMinutes,
+  recordChecks,
+  runCheck,
+  type RunCheck,
+} from './eval-checks.ts';
+import {
   absolute,
-  checksFile,
   evalFolder,
   isCheck,
   outputsFolder,
@@ -41,12 +46,21 @@ import {
   resultFile,
   runFolder,
   writeEvalMetadata,
-  type Assertion,
-  type CheckResult,
   type Iteration,
 } from './eval-layout.ts';
-import { isRecord, readJson, writeJson } from './json-values.ts';
-import { slimOutput, stopReason, type StopReason } from './slim-output.ts';
+import { isRecord, readJson } from './json-values.ts';
+import { slimOutput, stopReason } from './slim-output.ts';
+import {
+  heavyLock,
+  noLock,
+  runAll,
+  slotMinutes,
+  slotPace,
+  type Lock,
+  type LockDeps,
+  type Ran,
+  type RunStatus,
+} from './eval-slots.ts';
 
 export interface PlannedRun {
   readonly caseName: string;
@@ -323,73 +337,6 @@ function firstFree(taken: ReadonlySet<string>, candidate = 1): number {
     : candidate;
 }
 
-// A heavy-lock part holds the machine for 30 minutes at most, so waiting sessions get a turn between parts; a wave
-// whose worst case is longer is booked whole, as slotMinutes says.
-const partMinutes = 30;
-
-// The minutes a part books for the runs still to start: 30 while their waves at their worst case need more, less when
-// they fit in less, and one whole wave when a wave alone passes 30.
-export function slotMinutes(
-  pending: number,
-  concurrency: number,
-  worstMinutes: number,
-): number {
-  return Math.max(
-    worstMinutes,
-    Math.min(partMinutes, Math.ceil(pending / concurrency) * worstMinutes),
-  );
-}
-
-export type RunStatus = number | StopReason;
-
-export interface Ran {
-  readonly failed: readonly string[];
-  readonly unstarted: readonly PlannedRun[];
-}
-
-/** How many runs go at once, and whether one more may start now. */
-export interface Pace {
-  readonly concurrency: number;
-  readonly canStart: () => boolean;
-}
-
-// Starts the runs at the pace, reports one line per run as it ends, and gives back the run folders that did not exit 0
-// and the runs it did not start. A session that throws fails the whole only once every other session has ended, so a
-// caller's lock outlives them all.
-export async function runAll(
-  runs: readonly PlannedRun[],
-  { concurrency, canStart }: Pace,
-  start: (run: PlannedRun) => Promise<RunStatus>,
-  report: (line: string) => void,
-): Promise<Ran> {
-  const queue = [...runs];
-  const failed: string[] = [];
-  const next = (): PlannedRun | undefined =>
-    canStart() ? queue.shift() : undefined;
-  const worker = async (): Promise<void> => {
-    for (let run = next(); run !== undefined; run = next()) {
-      const status = await start(run);
-      report(`${run.runDir} exit ${String(status)}`);
-
-      if (status !== 0) {
-        failed.push(run.runDir);
-      }
-    }
-  };
-  const settled = await Promise.allSettled(
-    Array.from({ length: Math.min(concurrency, runs.length) }, worker),
-  );
-  const thrown = settled.find(
-    (result): result is PromiseRejectedResult => result.status === 'rejected',
-  );
-
-  if (thrown !== undefined) {
-    throw thrown.reason;
-  }
-
-  return { failed, unstarted: queue };
-}
-
 // A usage limit, or auto mode failing to check an action, ends a session with exit 1; its output file tells either
 // from a failed run.
 export function runStatus(status: number | null, out: string): RunStatus {
@@ -399,7 +346,7 @@ export function runStatus(status: number | null, out: string): RunStatus {
 }
 
 /** What the command needs from outside: sessions, scaffold scripts, the heavy lock, the clock and the console. */
-export interface RunDeps {
+export interface RunDeps extends LockDeps {
   /** Starts run-slim with the arguments, writing to `out`, and gives back its exit code. */
   readonly slimRun: (
     runSlim: string,
@@ -407,81 +354,11 @@ export interface RunDeps {
     out: string,
   ) => Promise<number | null>;
   readonly scaffold: (script: string, cwd: string) => void;
-  /** Runs the heavy-lock script with the arguments and gives back its exit code. */
-  readonly heavyLock: (script: string, args: readonly string[]) => number;
-  readonly wait: (milliseconds: number) => Promise<void>;
   readonly log: (line: string) => void;
   readonly warn: (line: string) => void;
-  /** The process that holds the slot, so the lock can tell when it ends. */
-  readonly pid: number;
   /** The clock, in milliseconds, that decides whether a run still fits in its slot. */
   readonly now: () => number;
-  /** Runs a check grader's command (program and arguments, no shell) in the folder, and gives back how it ended. */
-  readonly runCheck: (
-    command: readonly string[],
-    cwd: string,
-  ) => Promise<CheckResult>;
-}
-
-interface Lock {
-  readonly script: string;
-  readonly owner: string;
-}
-
-interface Slot {
-  readonly task: string;
-  readonly minutes: number;
-}
-
-/** Runs work inside a slot of the heavy lock, or straight away when the round takes no lock. */
-interface SlotHolder {
-  hold<T>(slot: Slot, work: () => Promise<T>): Promise<T>;
-}
-
-const noLock: SlotHolder = { hold: (_slot, work) => work() };
-
-// The heavy-lock acquire codes that mean "not yet": another holder has the slot, or this one fell off the waiting list.
-const slotHeld = 2;
-const droppedFromWaitingList = 4;
-
-function heavyLock(lock: Lock, deps: RunDeps): SlotHolder {
-  const call = (args: readonly string[]): number =>
-    deps.heavyLock(lock.script, args);
-
-  // Waits for the slot, then retries acquiring it every 30 seconds until it is held.
-  const acquire = async (slot: readonly string[]): Promise<void> => {
-    const acquiring = ['acquire', ...slot, '--pid', String(deps.pid)];
-    call(['wait', ...slot]);
-
-    for (let code = call(acquiring); code !== 0; code = call(acquiring)) {
-      if (code === droppedFromWaitingList) {
-        call(['wait', ...slot]);
-      } else if (code !== slotHeld) {
-        throw new Error(`heavy-lock acquire exited ${String(code)}`);
-      }
-
-      await deps.wait(30_000);
-    }
-  };
-
-  return {
-    async hold({ task, minutes }, work) {
-      await acquire([
-        '--owner',
-        lock.owner,
-        '--task',
-        task,
-        '--minutes',
-        String(minutes),
-      ]);
-
-      try {
-        return await work();
-      } finally {
-        call(['release', '--owner', lock.owner]);
-      }
-    },
-  };
+  readonly runCheck: RunCheck;
 }
 
 const usage =
@@ -725,27 +602,6 @@ function sessionStarter(
   };
 }
 
-// Runs each check grader's command in the run's working copy, where the session left its edits, so grading only reads.
-async function recordChecks(
-  run: PlannedRun,
-  assertions: readonly Assertion[],
-  runCheck: RunDeps['runCheck'],
-): Promise<void> {
-  const checks: (readonly [string, CheckResult])[] = [];
-
-  for (const check of assertions.filter(isCheck)) {
-    checks.push([check.name, await runCheck(check.command, run.workCopy)]);
-  }
-
-  if (checks.length > 0) {
-    mkdirSync(outputsFolder(run.runDir), { recursive: true });
-    writeJson(checksFile(run.runDir), Object.fromEntries(checks));
-  }
-}
-
-// How long one check may run before it is stopped; the slot books it for every check of a case.
-const checkMinutes = 2;
-
 // The worst case of one run: the longest a chosen case's session and its checks may take, with two minutes' margin.
 function worstMinutes({ chosen }: Round): number {
   return (
@@ -790,7 +646,7 @@ function partRunner(
   round: Round,
   start: StartSession,
   deps: RunDeps,
-): (part: number, runs: readonly PlannedRun[]) => Promise<Ran> {
+): (part: number, runs: readonly PlannedRun[]) => Promise<Ran<PlannedRun>> {
   const { options } = round;
   const holder = options.lock === null ? noLock : heavyLock(options.lock, deps);
   const worst = worstMinutes(round);
@@ -803,27 +659,6 @@ function partRunner(
       { task: partTask(options, part, runs.length), minutes },
       () => runAll(runs, pace, start, deps.log),
     );
-  };
-}
-
-// The first wave starts whatever its length; after it, a run starts only within `startMinutes` of the first start, which
-// comes as the slot is held, so one at its worst case still ends inside the slot.
-export function slotPace(
-  concurrency: number,
-  startMinutes: number,
-  now: () => number,
-): Pace {
-  let lastStart: number | undefined;
-  let asked = 0;
-
-  return {
-    concurrency,
-    canStart: () => {
-      lastStart ??= now() + startMinutes * 60_000;
-      asked += 1;
-
-      return asked <= concurrency || now() <= lastStart;
-    },
   };
 }
 
@@ -853,64 +688,6 @@ function bashScaffold(script: string, cwd: string): void {
   if (result.status !== 0) {
     throw new Error(`bash ${script} failed in ${cwd}: ${result.stderr}`);
   }
-}
-
-// The variables a check may see: enough for a program to start and find a temporary folder. A check runs code the
-// session wrote, so the runner's tokens and keys stay out.
-const checkVariables = new Set([
-  'path',
-  'pathext',
-  'systemroot',
-  'windir',
-  'comspec',
-  'temp',
-  'tmp',
-  'tmpdir',
-  'home',
-  'userprofile',
-  'lang',
-]);
-
-export function checkEnvironment(
-  environment: NodeJS.ProcessEnv,
-): NodeJS.ProcessEnv {
-  return Object.fromEntries(
-    Object.entries(environment).filter(([name]) =>
-      checkVariables.has(name.toLowerCase()),
-    ),
-  );
-}
-
-// No shell, so a check names a program file such as `node`; on Windows `npm` is `npm.cmd` and would not start. `node`
-// runs as this runner's own Node.js, whatever PATH finds first. The output kept is the end, where a test runner prints
-// its summary; a check that runs past its limit ends with status null, and one whose program is missing with a
-// negative status.
-function runCheck(
-  command: readonly string[],
-  cwd: string,
-): Promise<CheckResult> {
-  const [program = '', ...args] = command;
-  const child = spawn(program === 'node' ? process.execPath : program, args, {
-    cwd,
-    env: checkEnvironment(process.env),
-    timeout: checkMinutes * 60_000,
-  });
-  let output = '';
-  const keep = (chunk: Buffer | string): void => {
-    output = `${output}${String(chunk)}`.slice(-4000);
-  };
-
-  child.stdout.on('data', keep);
-  child.stderr.on('data', keep);
-  child.on('error', (error) => {
-    keep(error.message);
-  });
-
-  return new Promise((done) => {
-    child.on('close', (status) => {
-      done({ status, output });
-    });
-  });
 }
 
 const realDeps: RunDeps = {
