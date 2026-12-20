@@ -49,7 +49,8 @@ The scripts live in `tools/evals/`; each says its usage in its header. Run them 
    `dist/eval/oodour-cli/`. Until the packages are published, use that folder as the plugin, or the same build from
    each worktree.
 2. Write `dist/eval-rounds/iteration-<n>/iteration.json` with the configuration under test first. The benchmark's
-   delta is the first minus the second. Name the configurations with words no session writes, such as `with_plugin`,
+   delta is the first minus the second; a round that only reruns cases has one configuration, and its benchmark has
+   no delta. Name the configurations with words no session writes, such as `with_plugin`,
    `without_plugin`, `new_skill` and `old_skill`, because `eval-blind.ts` replaces every occurrence of the names in
    what the judges read.
 

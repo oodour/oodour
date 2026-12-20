@@ -298,9 +298,9 @@ test('benchmark summarises each model apart, in name order, while run_summary po
   assert.deepEqual(
     [
       Object.keys(result.run_summary_by_model),
-      result.run_summary_by_model['opus']?.delta.pass_rate,
-      result.run_summary_by_model['sonnet']?.delta.pass_rate,
-      result.run_summary.delta.pass_rate,
+      result.run_summary_by_model['opus']?.delta?.pass_rate,
+      result.run_summary_by_model['sonnet']?.delta?.pass_rate,
+      result.run_summary.delta?.pass_rate,
     ],
     [['opus', 'sonnet'], '+0.25', '+0.50', '+0.33'],
   );
@@ -514,6 +514,28 @@ test('writeBenchmark names every model and, when the first configuration has no 
   });
 });
 
+test('writeBenchmark summarises a round with one configuration, with no delta', () => {
+  const iteration = gradedIteration({
+    configs: { with_plugin: { plugin: 'plugins/oodour' } },
+  });
+
+  writeBenchmark(iteration, 'oodour', '2026-11-30T00:00:00Z');
+  const written: unknown = JSON.parse(
+    readFileSync(join(iteration, 'benchmark.json'), 'utf8'),
+  );
+  const summary = isRecord(written) ? written['run_summary'] : undefined;
+
+  assert.deepEqual(
+    [
+      isRecord(summary) ? Object.keys(summary) : undefined,
+      readFileSync(join(iteration, 'benchmark.md'), 'utf8').includes(
+        '| Metric | With Plugin |\n|--------|------------|\n| Pass Rate | 75% ± 35% |',
+      ),
+    ],
+    [['with_plugin'], true],
+  );
+});
+
 // A graded iteration with one of its files replaced by the given text.
 function brokenIteration(file: string, text: string): string {
   const iteration = gradedIteration();
@@ -522,7 +544,7 @@ function brokenIteration(file: string, text: string): string {
   return iteration;
 }
 
-test('writeBenchmark refuses an iteration without two configurations, and a run whose metadata, grading or timing is broken', () => {
+test('writeBenchmark refuses an iteration with more than two configurations, and a run whose metadata, grading or timing is broken', () => {
   const threeConfigs = gradedIteration({
     configs: {
       a: { plugin: null },
@@ -534,7 +556,7 @@ test('writeBenchmark refuses an iteration without two configurations, and a run 
 
   (
     [
-      [threeConfigs, /must name two configs; it names 3$/],
+      [threeConfigs, /must name one or two configs; it names 3$/],
       [
         brokenIteration('eval_metadata.json', '{"eval_id":1}'),
         /eval_metadata\.json is not the case metadata eval-run\.ts setup writes; run setup again$/,

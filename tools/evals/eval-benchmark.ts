@@ -54,8 +54,19 @@ export interface GradedRun {
   readonly timing: Timing;
 }
 
+// The configuration under test, then the baseline it is measured against when the round has one.
+type Configs = readonly [string] | readonly [string, string];
+
+type Delta = ReturnType<typeof delta>;
+
+// Each configuration's summary under its name, and the delta when the round has a baseline.
+interface RunSummary {
+  readonly delta?: Delta;
+  readonly [config: string]: ConfigSummary | Delta | undefined;
+}
+
 export interface BenchmarkOptions {
-  readonly configs: readonly [string, string];
+  readonly configs: Configs;
   readonly skillName: string;
   readonly skillPath: string;
   readonly executorModel: string;
@@ -114,19 +125,25 @@ function configSummary(
   };
 }
 
-// The delta is the first configuration's means minus the second's, in the order `configs` names them.
+// The delta is the first configuration's means minus the second's, in the order `configs` names them; a round with
+// one configuration has no delta.
 function runSummary(
   entries: readonly ReturnType<typeof runEntry>[],
-  [first, second]: readonly [string, string],
-) {
+  [first, second]: Configs,
+): RunSummary {
   const primary = configSummary(entries, first);
-  const baseline = configSummary(entries, second);
-  const perConfig = Object.fromEntries([
-    [first, primary],
-    [second, baseline],
-  ]);
 
-  return { ...perConfig, delta: delta(primary, baseline) };
+  if (second === undefined) {
+    return { [first]: primary };
+  }
+
+  const baseline = configSummary(entries, second);
+
+  return {
+    [first]: primary,
+    [second]: baseline,
+    delta: delta(primary, baseline),
+  };
 }
 
 // `run_summary` pools the models, as skill-creator's schema has it; a round runs each model a different number of
@@ -338,20 +355,20 @@ function caseSummary(name: string, ofCase: readonly GradedRun[]): CaseSummary {
   };
 }
 
-function twoConfigs(
+function configNames(
   configs: Readonly<Record<string, unknown>>,
   iteration: string,
-): readonly [string, string] {
+): Configs {
   const names = Object.keys(configs);
   const [first, second] = names;
 
-  if (names.length !== 2 || first === undefined || second === undefined) {
+  if (names.length > 2 || first === undefined) {
     throw new Error(
-      `iteration.json in ${iteration} must name two configs; it names ${String(names.length)}`,
+      `iteration.json in ${iteration} must name one or two configs; it names ${String(names.length)}`,
     );
   }
 
-  return [first, second];
+  return second === undefined ? [first] : [first, second];
 }
 
 function readGradedRun({
@@ -378,14 +395,15 @@ function readGradedRun({
   };
 }
 
-// iteration.json names the two configurations, the one under test first; its `models` name the executors.
+// iteration.json names one or two configurations, the one under test first; its `models` name the executors.
 export function writeBenchmark(
   iteration: string,
   skillName: string,
   timestamp: string,
 ): void {
   const { configs, models } = readIteration(iteration);
-  const [first, second] = twoConfigs(configs, iteration);
+  const names = configNames(configs, iteration);
+  const [first] = names;
   const runs = gradedRuns(iteration).map(readGradedRun);
   const waiting = runs
     .filter((run) => run.grading.user_notes_summary.needs_review.length > 0)
@@ -402,7 +420,7 @@ export function writeBenchmark(
   }
 
   const result = benchmark(runs, {
-    configs: [first, second],
+    configs: names,
     skillName,
     skillPath: configs[first] ?? '(no plugin)',
     executorModel: models.join(', '),
@@ -442,52 +460,97 @@ export function benchmarkMarkdown(
     `**Date**: ${metadata.timestamp}`,
     `**Evals**: ${metadata.evals_run.join(', ')}`,
     '',
-    ...Object.entries(result.run_summary_by_model).flatMap(
-      ([model, summary]) => [
-        `## Summary: ${model}`,
-        '',
-        runCountLine(result.runs.filter((entry) => entry.model === model)),
-        '',
-        ...summaryTable(
-          result.runs.filter((entry) => entry.model === model),
-          summary,
-        ),
-        '',
-      ],
-    ),
+    ...Object.keys(result.run_summary_by_model).flatMap((model) => [
+      `## Summary: ${model}`,
+      '',
+      runCountLine(result.runs.filter((entry) => entry.model === model)),
+      '',
+      ...summaryTable(
+        result.runs.filter((entry) => entry.model === model),
+        summarisedConfigs(result.run_summary),
+      ),
+      '',
+    ]),
   ].join('\n');
+}
+
+// The configurations a run summary holds, in the order `configs` named them.
+function summarisedConfigs(summary: RunSummary): Configs {
+  const [first, second] = Object.keys(summary).filter((key) => key !== 'delta');
+
+  if (first === undefined) {
+    throw new Error('a run summary holds at least one configuration');
+  }
+
+  return second === undefined ? [first] : [first, second];
 }
 
 const percent = (value: number): string => `${(value * 100).toFixed(0)}%`;
 const seconds = (value: number): string => `${value.toFixed(1)}s`;
 const count = (value: number): string => value.toFixed(0);
 
-// The two configurations' means and standard deviations, each metric on a row, with the delta between them.
+// Each configuration's means and standard deviations, each metric on a row, with the delta between two of them.
 function summaryTable(
   entries: readonly ReturnType<typeof runEntry>[],
-  summary: ReturnType<typeof runSummary>,
+  configs: Configs,
 ): string[] {
-  const { delta: change, ...perConfig } = summary;
-  const configs = Object.keys(perConfig);
+  const change = deltaColumn(entries, configs);
   const measure = (
     metric: keyof ConfigSummary,
     format: (value: number) => string,
-  ): string =>
-    configs
-      .map((config) => {
-        const { mean, stddev } = configSummary(entries, config)[metric];
-
-        return `${format(mean)} ± ${format(stddev)}`;
-      })
-      .join(' | ');
+  ): string => measured(entries, configs, metric, format);
 
   return [
-    `| Metric | ${configs.map(titled).join(' | ')} | Delta |`,
-    '|--------|------------|---------------|-------|',
-    `| Pass Rate | ${measure('pass_rate', percent)} | ${change.pass_rate} |`,
-    `| Time | ${measure('time_seconds', seconds)} | ${change.time_seconds}s |`,
-    `| Tokens | ${measure('tokens', count)} | ${change.tokens} |`,
+    tableRow(['Metric', ...configs.map(titled), change?.header]),
+    change === undefined
+      ? '|--------|------------|'
+      : '|--------|------------|---------------|-------|',
+    tableRow(['Pass Rate', measure('pass_rate', percent), change?.pass_rate]),
+    tableRow(['Time', measure('time_seconds', seconds), change?.time_seconds]),
+    tableRow(['Tokens', measure('tokens', count), change?.tokens]),
   ];
+}
+
+function tableRow(cells: readonly (string | undefined)[]): string {
+  return `| ${cells.filter((cell) => cell !== undefined).join(' | ')} |`;
+}
+
+// Each configuration's mean and standard deviation of one metric, as table cells.
+function measured(
+  entries: readonly ReturnType<typeof runEntry>[],
+  configs: Configs,
+  metric: keyof ConfigSummary,
+  format: (value: number) => string,
+): string {
+  return configs
+    .map((config) => {
+      const { mean, stddev } = configSummary(entries, config)[metric];
+
+      return `${format(mean)} ± ${format(stddev)}`;
+    })
+    .join(' | ');
+}
+
+// The delta column's cells, or none for a round with one configuration.
+function deltaColumn(
+  entries: readonly ReturnType<typeof runEntry>[],
+  [first, second]: Configs,
+) {
+  if (second === undefined) {
+    return undefined;
+  }
+
+  const change = delta(
+    configSummary(entries, first),
+    configSummary(entries, second),
+  );
+
+  return {
+    header: 'Delta',
+    pass_rate: change.pass_rate,
+    time_seconds: `${change.time_seconds}s`,
+    tokens: change.tokens,
+  };
 }
 
 function rounded(value: number): number {
