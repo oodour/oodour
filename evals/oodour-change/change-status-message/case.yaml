@@ -1,0 +1,6 @@
+schema_version: '1.1'
+name: change-status-message
+# A no-harm control: in iteration 20 every run passed with and without the plugin, on Opus and Sonnet.
+tags: [change, conditionals, decoy, no-harm]
+context:
+  scaffold_script: scaffold.sh
