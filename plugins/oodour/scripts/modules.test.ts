@@ -37,6 +37,15 @@ test('a relative import names the file it resolves to', (context) => {
   assert.deepEqual(modules.get('src/a.ts')?.imports, ['src/b.ts']);
 });
 
+test('a file that does more than re-export is listed once, whatever names are taken from it', (context) => {
+  const modules = modulesOf(context, {
+    'a.ts': "import { b, c } from './b';",
+    'b.ts': 'export const b = 1, c = 2;',
+  });
+
+  assert.deepEqual(modules.get('a.ts')?.imports, ['b.ts']);
+});
+
 test('a dynamic import, a require call and an export from a file each name the file', (context) => {
   const modules = modulesOf(context, {
     'a.js':
@@ -358,6 +367,7 @@ test('a file names what it exports from its own scope, and not what it passes on
       'export namespace J {}',
       'export declare function k(): void;',
       'const l = 3;',
+      'export const { q } = { q: 4 };',
       'export { l as m, b };',
       'export default l;',
       "export { n } from './n';",
@@ -366,16 +376,20 @@ test('a file names what it exports from its own scope, and not what it passes on
     ].join('\n'),
     'default-class.ts': 'export default class {}',
     'default-function.ts': 'export default function f() {}',
+    'equals.ts': 'const x = 1;\nexport = x;',
   });
   const ownExportNames = (file: string): readonly string[] =>
     moduleShape(join(root, file), () => undefined).ownExportNames;
 
   assert.deepEqual(
-    ['a.ts', 'default-class.ts', 'default-function.ts'].map(ownExportNames),
+    ['a.ts', 'default-class.ts', 'default-function.ts', 'equals.ts'].map(
+      ownExportNames,
+    ),
     [
       ['c', 'd', 'e', 'F', 'G', 'H', 'I', 'J', 'k', 'm', 'b', 'default'],
       ['default'],
       ['default'],
+      [],
     ],
   );
 });

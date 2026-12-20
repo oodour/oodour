@@ -100,9 +100,9 @@ function declaredNames(statement: ts.Statement): string[] {
     );
   }
 
-  return ts.isDeclarationStatement(statement)
-    ? identifierNames(statement.name)
-    : [];
+  return identifierNames(
+    ts.isDeclarationStatement(statement) ? statement.name : undefined,
+  );
 }
 
 function reexportsOf(
@@ -162,11 +162,9 @@ function namespaceImportsOf(
     .filter(({ importClause }) =>
       present(importClause?.namedBindings).some(ts.isNamespaceImport),
     )
-    .flatMap(({ moduleSpecifier }) =>
-      ts.isStringLiteral(moduleSpecifier)
-        ? present(resolve(moduleSpecifier.text))
-        : [],
-    );
+    .map(({ moduleSpecifier }) => moduleSpecifier)
+    .filter(ts.isStringLiteral)
+    .flatMap(({ text }) => present(resolve(text)));
 }
 
 function concreteClassesByExportName(

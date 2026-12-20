@@ -132,6 +132,7 @@ describe('moduleShape', () => {
       { specifier: './a', name: 'b' },
       { specifier: './a', name: 'd e' },
     ]);
+    assert.deepEqual(shape.namespaceImports, ['./g']);
   });
 
   it('names what the file exports from its own scope, and not what it passes on from another module', () => {
@@ -148,6 +149,7 @@ describe('moduleShape', () => {
         'export namespace J {}',
         'export declare function k(): void;',
         'const l = 3;',
+        'export const { q } = { q: 4 };',
         'export { l as m, b };',
         'export default l;',
         "export { n } from './n';",
@@ -206,6 +208,15 @@ describe('linkModules', () => {
     });
 
     assert.deepEqual(modules.get('src/a.ts')?.imports, ['src/b.ts']);
+  });
+
+  it('lists a file that does more than re-export once, whatever names are taken from it', () => {
+    const modules = modulesOf({
+      'a.ts': "import { b, c } from './b';",
+      'b.ts': 'export const b = 1, c = 2;',
+    });
+
+    assert.deepEqual(modules.get('a.ts')?.imports, ['b.ts']);
   });
 
   it('names the file of a dynamic import, a require call and an export from a file', () => {
