@@ -20,12 +20,10 @@ import {
   readEvalMetadata,
   readIteration,
   resultFile,
-  tagged,
   timingFile,
   type Assertion,
   type CheckResult,
   type CheckResults,
-  type TaggedAssertion,
   type ToolUsedCheck,
 } from './eval-layout.ts';
 import {
@@ -207,7 +205,7 @@ function verdict(
     return { name, text, withOnly, passed: false, evidence: sessionError };
   }
 
-  const found = kindVerdict(tagged(assertion), calls, judges, checks);
+  const found = kindVerdict(assertion, calls, judges, checks);
 
   return found === undefined || found === 'split'
     ? found
@@ -216,7 +214,7 @@ function verdict(
 
 // The grader's verdict as its kind gives it: from the recorded check, the session's calls, or the judges' majority.
 function kindVerdict(
-  grader: TaggedAssertion,
+  grader: Assertion,
   calls: readonly ToolCall[],
   judges: readonly (readonly Expectation[])[],
   checks: CheckResults,

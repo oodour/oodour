@@ -132,73 +132,32 @@ interface Grader {
   readonly withOnly: boolean;
 }
 
-// The kinds of grader in `claude plugin eval`'s format, a set fixed outside this code, as the front matter's `type`
-// names them.
-export const graderKinds = ['llm', 'tool_used', 'check'] as const;
-
-export type GraderKind = (typeof graderKinds)[number];
-
 // An `llm` grader: it has no check and goes to the judges.
 export interface JudgedAssertion extends Grader {
-  readonly type?: 'llm';
-  readonly toolUsed: null;
+  readonly type: 'llm';
 }
 
 // A `tool_used` grader, graded from the session's calls.
 export interface CheckedAssertion extends Grader {
-  readonly type?: 'tool_used';
+  readonly type: 'tool_used';
   readonly toolUsed: ToolUsedCheck;
 }
 
 // A `check` grader: a command run in the run's work copy after the session, which passes on exit status 0.
 export interface CommandAssertion extends Grader {
-  readonly type?: 'check';
-  readonly toolUsed: null;
+  readonly type: 'check';
   readonly command: readonly string[];
 }
 
-// One grader of a case. Its `type` names its kind; eval_metadata.json written before the tag has none.
+// One grader of a case. Its `type` names its kind, as the front matter of `claude plugin eval`'s format does.
 export type Assertion = JudgedAssertion | CheckedAssertion | CommandAssertion;
 
-// A grader whose kind is named by its tag, so a switch on `type` covers every kind.
-export type TaggedAssertion =
-  | (JudgedAssertion & { readonly type: 'llm' })
-  | (CheckedAssertion & { readonly type: 'tool_used' })
-  | (CommandAssertion & { readonly type: 'check' });
-
-// The grader with its kind's tag: its own, or for one read from eval_metadata.json written before the tag, the kind
-// its shape tells. Goes once every iteration still graded has been set up again, and the tag is required.
-export function tagged(assertion: Assertion): TaggedAssertion {
-  switch (assertion.type) {
-    case 'llm':
-      return { ...assertion, type: assertion.type };
-    case 'tool_used':
-      return { ...assertion, type: assertion.type };
-    case 'check':
-      return { ...assertion, type: assertion.type };
-    case undefined:
-      return taggedByShape(assertion);
-    default:
-      return assertion satisfies never;
-  }
-}
-
-function taggedByShape(assertion: Assertion): TaggedAssertion {
-  if ('command' in assertion) {
-    return { ...assertion, type: 'check' };
-  }
-
-  return assertion.toolUsed === null
-    ? { ...assertion, type: 'llm' }
-    : { ...assertion, type: 'tool_used' };
-}
-
 export function isCheck(assertion: Assertion): assertion is CommandAssertion {
-  return tagged(assertion).type === 'check';
+  return assertion.type === 'check';
 }
 
 export function isJudged(assertion: Assertion): assertion is JudgedAssertion {
-  return tagged(assertion).type === 'llm';
+  return assertion.type === 'llm';
 }
 
 // How a check grader's command ended in the run's work copy after the session: its exit status, or null when it did
@@ -241,30 +200,26 @@ function isGrader(value: Readonly<Record<string, unknown>>): boolean {
   );
 }
 
+// For each kind-specific field, the check its value must pass, or null when the kind must not have the field.
+type KindFields = Readonly<
+  Record<'toolUsed' | 'command', ((field: unknown) => boolean) | null>
+>;
+
+const kindFields: ReadonlyMap<unknown, KindFields> = new Map([
+  ['llm', { toolUsed: null, command: null }],
+  ['tool_used', { toolUsed: isToolUsedCheck, command: null }],
+  ['check', { toolUsed: null, command: isCommand }],
+]);
+
 // The fields the grader's kind needs, and none another kind has.
 function hasKindFields(value: Readonly<Record<string, unknown>>): boolean {
-  const { toolUsed } = value;
-  const kind = 'type' in value ? value['type'] : kindByShape(value);
-
-  switch (kind) {
-    case 'llm':
-      return toolUsed === null && !('command' in value);
-    case 'tool_used':
-      return isToolUsedCheck(toolUsed) && !('command' in value);
-    case 'check':
-      return toolUsed === null && isCommand(value['command']);
-    default:
-      return false;
-  }
-}
-
-// The kind of a grader from eval_metadata.json written before the tag. Goes with `taggedByShape`.
-function kindByShape(value: Readonly<Record<string, unknown>>): GraderKind {
-  if ('command' in value) {
-    return 'check';
-  }
-
-  return value['toolUsed'] === null ? 'llm' : 'tool_used';
+  const fields = kindFields.get(value['type']);
+  return (
+    fields !== undefined &&
+    Object.entries(fields).every(([name, check]) =>
+      check === null ? !(name in value) : check(value[name]),
+    )
+  );
 }
 
 // A check grader's command: a program and its arguments.

@@ -107,7 +107,6 @@ const graderReaders: ReadonlyMap<unknown, GraderReader> = new Map<
       name,
       text: body,
       withOnly: withOnly(arm, undefined, file),
-      toolUsed: null,
     }),
   ],
   ['tool_used', toolUsedGrader],
@@ -162,7 +161,6 @@ function checkGrader(
     name,
     text: body,
     withOnly: withOnly(arm, undefined, file),
-    toolUsed: null,
     command: [...command],
   };
 }

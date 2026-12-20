@@ -25,12 +25,14 @@ import { isRecord } from './json-values.ts';
 import type { ToolCall } from './eval-transcript.ts';
 
 const skillFired: Assertion = {
+  type: 'tool_used',
   name: 'skill-fired',
   text: 'It fired.',
   withOnly: true,
   toolUsed: { tool: 'Skill', inputMatch: null, min: 1, max: null },
 };
 const readSome: Assertion = {
+  type: 'tool_used',
   name: 'read',
   text: 'It read a file.',
   withOnly: false,
