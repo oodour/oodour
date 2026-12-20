@@ -184,8 +184,8 @@ export function slimArgs(
 export type Scaffold = (script: string, cwd: string) => void;
 
 // Each model's eval folder gets eval_metadata.json and the prompt without its front matter; each run without a working
-// copy gets one, scaffolded when its case has a script. A scaffold must not write a .claude/settings.json, which would
-// apply to the session.
+// copy gets one, scaffolded when its case has a script. A scaffold must not write what Claude Code reads as settings or
+// instructions for the session.
 export function setup(
   iterationDir: string,
   cases: readonly (EvalCase & { readonly id: number })[],
@@ -237,11 +237,28 @@ function makeWorkCopy(
     scaffold(script, run.workCopy);
   }
 
-  if (existsSync(join(run.workCopy, '.claude', 'settings.json'))) {
+  const steering = sessionPathsIn(run.workCopy);
+
+  if (steering.length > 0) {
     throw new Error(
-      `the scaffold of ${run.caseName} wrote ${run.workCopy}/.claude/settings.json, which would apply to the session`,
+      `the scaffold of ${run.caseName} wrote ${steering.join(', ')} into ${run.workCopy}, which would apply to the session`,
     );
   }
+}
+
+// The paths in a working copy that Claude Code reads as settings or instructions for a session started there; a
+// CLAUDE.md below the top loads once the session reads that folder.
+function sessionPathsIn(workCopy: string): string[] {
+  const instructions = new Set(['CLAUDE.md', 'CLAUDE.local.md']);
+
+  return [
+    ...['.claude', '.mcp.json'].filter((name) =>
+      existsSync(join(workCopy, name)),
+    ),
+    ...readdirSync(workCopy, { recursive: true, encoding: 'utf8' })
+      .filter((path) => instructions.has(basename(path)))
+      .map((path) => path.replaceAll('\\', '/')),
+  ];
 }
 
 function caseNamed<T extends Pick<EvalCase, 'name'>>(

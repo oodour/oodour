@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { EvalCase } from './eval-cases.ts';
 import type { Iteration } from './eval-layout.ts';
@@ -194,29 +194,46 @@ const demeterChainMetadata = {
   assertions: [],
 };
 
-test('setup refuses a scaffold that writes .claude/settings.json into the working copy', () => {
-  const root = temp();
-  const plan = planRuns(
-    `${root}/iteration-1`,
-    iteration,
-    ['demeter-chain'],
-    `${root}/work`,
-  );
+// Each path Claude Code reads from the working folder of a session, so a scaffold that unpacked one would steer it.
+const sessionPaths = [
+  '.claude/skills',
+  '.mcp.json',
+  'CLAUDE.md',
+  'CLAUDE.local.md',
+  'packages/a/CLAUDE.md',
+];
 
-  assert.throws(() => {
-    setup(
+sessionPaths.forEach((path) => {
+  test(`setup refuses a scaffold that writes ${path} into the working copy`, () => {
+    const root = temp();
+    const plan = planRuns(
       `${root}/iteration-1`,
-      [{ ...evalCase, scaffold: 's.sh' }],
-      plan,
-      (_script, cwd) => {
-        mkdirSync(`${cwd}/.claude`, { recursive: true });
-        writeFileSync(`${cwd}/.claude/settings.json`, '{}');
-      },
+      iteration,
+      ['demeter-chain'],
+      `${root}/work`,
     );
-  }, /wrote .*\.claude\/settings\.json/);
+
+    assert.throws(
+      () => {
+        setup(
+          `${root}/iteration-1`,
+          [{ ...evalCase, scaffold: 's.sh' }],
+          plan,
+          (_script, cwd) => {
+            mkdirSync(dirname(`${cwd}/${path}`), { recursive: true });
+            writeFileSync(`${cwd}/${path}`, '');
+          },
+        );
+      },
+      (error: unknown) =>
+        error instanceof Error &&
+        error.message.includes(`wrote ${path.split('/')[0] ?? ''}`) &&
+        error.message.endsWith('which would apply to the session'),
+    );
+  });
 });
 
-test('setup keeps a scaffold that writes a .claude folder without settings.json', () => {
+test('setup keeps a scaffold that writes files Claude Code does not read as instructions', () => {
   const root = temp();
   const plan = planRuns(
     `${root}/iteration-1`,
@@ -230,12 +247,14 @@ test('setup keeps a scaffold that writes a .claude folder without settings.json'
     [{ ...evalCase, scaffold: 's.sh' }],
     plan,
     (_script, cwd) => {
-      mkdirSync(`${cwd}/.claude/skills`, { recursive: true });
+      mkdirSync(`${cwd}/docs/claude`, { recursive: true });
+      writeFileSync(`${cwd}/docs/NOT-CLAUDE.md`, '');
+      writeFileSync(`${cwd}/mcp.json`, '');
     },
   );
 
   assert.equal(
-    plan.every(({ workCopy }) => existsSync(`${workCopy}/.claude/skills`)),
+    plan.every(({ workCopy }) => existsSync(`${workCopy}/docs/NOT-CLAUDE.md`)),
     true,
   );
 });
