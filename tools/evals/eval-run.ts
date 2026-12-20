@@ -19,6 +19,7 @@ import {
   mkdirSync,
   readdirSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -184,8 +185,8 @@ export function slimArgs(
 export type Scaffold = (script: string, cwd: string) => void;
 
 // Each model's eval folder gets eval_metadata.json and the prompt without its front matter; each run without a working
-// copy gets one, scaffolded when its case has a script. A scaffold must not write a .claude/settings.json, which would
-// apply to the session.
+// copy gets one, scaffolded when its case has a script. A scaffold must not write what Claude Code reads as settings or
+// instructions for the session.
 export function setup(
   iterationDir: string,
   cases: readonly (EvalCase & { readonly id: number })[],
@@ -237,11 +238,31 @@ function makeWorkCopy(
     scaffold(script, run.workCopy);
   }
 
-  if (existsSync(join(run.workCopy, '.claude', 'settings.json'))) {
+  const steering = sessionPathsIn(run.workCopy);
+
+  if (steering.length > 0) {
+    // A copy left behind would count as made, and a later setup would skip it unchecked.
+    rmSync(run.workCopy, { recursive: true });
     throw new Error(
-      `the scaffold of ${run.caseName} wrote ${run.workCopy}/.claude/settings.json, which would apply to the session`,
+      `the scaffold of ${run.caseName} wrote ${steering.join(', ')} into ${run.workCopy}, which would apply to the session`,
     );
   }
+}
+
+// The paths in a working copy that Claude Code reads as settings or instructions for a session started there, at any
+// depth: a CLAUDE.md or .claude folder below the top loads once the session works in that folder. Names match in any
+// case, as the file systems of Windows and macOS do.
+function sessionPathsIn(workCopy: string): string[] {
+  const sessionNames = new Set([
+    '.claude',
+    '.mcp.json',
+    'claude.md',
+    'claude.local.md',
+  ]);
+
+  return readdirSync(workCopy, { recursive: true, encoding: 'utf8' }).filter(
+    (path) => sessionNames.has(basename(path).toLowerCase()),
+  );
 }
 
 function caseNamed<T extends Pick<EvalCase, 'name'>>(

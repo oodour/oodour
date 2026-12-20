@@ -12,6 +12,7 @@ import {
 } from './module-links.ts';
 import { readModules } from './modules.ts';
 import type { Quadrant } from './quadrant.ts';
+import { reportList, reportText } from './report-text.ts';
 
 export interface FileMeasures {
   readonly file: string;
@@ -205,7 +206,7 @@ function ignoredLines({ ignored }: Measured): string[] {
 
   const folders =
     ignored.length > 0
-      ? `the folder${ignored.length > 1 ? 's' : ''} ${ignored.join(', ')}, and `
+      ? `the folder${ignored.length > 1 ? 's' : ''} ${reportList(ignored)}, and `
       : '';
 
   return [
@@ -221,7 +222,7 @@ export function renderHotspots(
   ranked: Ranked,
 ): string {
   return [
-    `Hot spots in ${scope}: ${String(measured.files.length)} production files, ${measured.history.period(since)}.`,
+    `Hot spots in ${reportText(scope)}: ${String(measured.files.length)} production files, ${measured.history.period(since)}.`,
     `History: ${measured.history.line()}`,
     thresholdsLine(ranked.thresholds, measured.history),
     ...ignoredLines(measured),
@@ -254,20 +255,21 @@ function thresholdsLine(
 function leftOutLines(measured: Measured): string[] {
   return [
     ...(measured.reexportsOnly.length > 0
-      ? [`Left out, only re-exporting: ${measured.reexportsOnly.join(', ')}.`]
+      ? [`Left out, only re-exporting: ${reportList(measured.reexportsOnly)}.`]
       : []),
     ...(measured.parseErrors.length > 0
-      ? [`Left out, not parsed: ${measured.parseErrors.join('; ')}`]
+      ? [`Left out, not parsed: ${reportList(measured.parseErrors, '; ')}`]
       : []),
     ...(measured.skipped.length > 0
       ? [
           'Left out, not entered (links, folders it may not list, names ending in a dot or a space, other repositories): ' +
-            `${measured.skipped.join(', ')}.`,
+            `${reportList(measured.skipped)}.`,
         ]
       : []),
   ];
 }
 
+// Every cell is escaped as a whole, so a field read from the repository cannot add a line or a cell.
 function tableRow(row: Ranked['rows'][number], history: History): string {
   const [commits, quadrant] = history.cells(row);
 
@@ -283,7 +285,9 @@ function tableRow(row: Ranked['rows'][number], history: History): string {
       ? row.concreteClassesNamed.join(', ')
       : 'none',
     quadrant,
-  ].join(' | ');
+  ]
+    .map((cell) => reportText(String(cell)))
+    .join(' | ');
 }
 
 function thresholdsOf(files: readonly FileMeasures[]): Thresholds {

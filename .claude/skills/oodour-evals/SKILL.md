@@ -70,7 +70,8 @@ The scripts live in `tools/evals/`; each says its usage in its header. Run them 
    is required and lies outside the home folder, which run-slim refuses; on this machine use
    `D:/tmp/slim-claude-p/oodour-evals`, and pass the same `--work-root` to `run` and `rerun`. It runs a case's scaffold
    script with bash in an empty working copy, keeps every working copy that exists, and refuses a scaffold that writes
-   `.claude/settings.json`, which would apply to the session. The real-repository cases' scaffolds fetch their pinned
+   a `.claude` folder, a `.mcp.json`, a `CLAUDE.md` or a `CLAUDE.local.md` at any depth and in any case, which would
+   apply to the session; it deletes that working copy first. The real-repository cases' scaffolds fetch their pinned
    commit from GitHub, so `setup` needs the network.
 
 Done when `setup` printed a `made` line for each new run and the working copies of scaffolded cases hold their files.
