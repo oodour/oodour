@@ -8,7 +8,8 @@ import {
 import { RuleTester as ESLintRuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { OopRuleModule } from '../create-rule.ts';
-import { listExistingRules, type ConfiguredRuleId } from '../existing-rules.ts';
+import { listCues, type ConfiguredRuleId } from '../existing-rules.ts';
+import type { Remedy } from '../remedy.ts';
 import { installedRule } from './installed-rules.ts';
 
 // Importing this module is what connects RuleTester to node:test, so a single spec runs with no preload flag.
@@ -59,8 +60,8 @@ export interface ConfiguredCases {
 export function testConfiguredRules(
   cases: Readonly<Record<ConfiguredRuleId, ConfiguredCases>>,
 ): void {
-  const configured = listExistingRules().filter(
-    ({ stance }) => 'cue' in stance && stance.options !== undefined,
+  const configured = listCues().filter(
+    ({ stance }) => stance.options !== undefined,
   );
   const missing = configured
     .filter(({ id }) => !Object.hasOwn(cases, id))
@@ -77,9 +78,9 @@ export function testConfiguredRules(
 
 /** Runs cases against one configured existing rule, under ESLint's own RuleTester, with the catalog's options. */
 export function testConfiguredRule(id: string, cases: ConfiguredCases): void {
-  const row = listExistingRules().find((candidate) => candidate.id === id);
+  const row = listCues().find((candidate) => candidate.id === id);
   const rule = row && installedRule(row);
-  const options = row && 'cue' in row.stance ? row.stance.options : undefined;
+  const options = row?.stance.options;
 
   if (rule === undefined || options === undefined) {
     throw new Error(`${id} is not a configured cue of an installed rule.`);
@@ -120,17 +121,32 @@ export function cureContractProblem<
   cases: RunTests<TMessageIds, TOptions>,
 ): string | undefined {
   const { kind } = rule.meta.docs.remedy;
+  const { exercised, missing } = cureContracts[kind];
 
-  if (kind === 'fix' && !showsOutput(cases)) {
-    return `${rule.name} declares remedy "fix", but no invalid case has an output.`;
-  }
-
-  if (kind === 'suggestion' && !showsSuggestions(cases)) {
-    return `${rule.name} declares remedy "suggestion", but no error of an invalid case has suggestions.`;
-  }
-
-  return undefined;
+  return exercised(cases)
+    ? undefined
+    : `${rule.name} declares remedy "${kind}", but ${missing}.`;
 }
+
+/** What the cases of each remedy kind must show, so a new kind does not compile until it says. */
+const cureContracts: Readonly<
+  Record<
+    Remedy['kind'],
+    {
+      readonly exercised: (
+        cases: RunTests<string, readonly unknown[]>,
+      ) => boolean;
+      readonly missing: string;
+    }
+  >
+> = {
+  fix: { exercised: showsOutput, missing: 'no invalid case has an output' },
+  suggestion: {
+    exercised: showsSuggestions,
+    missing: 'no error of an invalid case has suggestions',
+  },
+  none: { exercised: () => true, missing: '' },
+};
 
 /**
  * Runs RuleTester cases against one of this plugin's rules, as node:test tests, under the tester its
