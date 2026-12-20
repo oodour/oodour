@@ -57,7 +57,7 @@ Git, and `measure` loads the project's TypeScript program to add the metrics tha
 
 ## Exit status
 
-The command exits with 0 when it printed its report. It exits with 1 when the folder is missing, is a network or device
+The command exits with 0 when it printed its report, or the usage for `--help` or `-h`. It exits with 1 when the folder is missing, is a network or device
 path, or the run failed, with the reason on standard error. It exits with 2 for a command line it does not take, with
 the usage on standard error.
 

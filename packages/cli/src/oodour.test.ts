@@ -313,6 +313,16 @@ const wrongArguments: readonly (readonly [readonly string[], string])[] = [
   ],
 ];
 
+test('--help and -h print the usage and exit 0', () => {
+  assert.deepEqual(
+    [['--help'], ['-h']].map((args) => runCommand(args)),
+    [
+      { status: 0, stdout: usage, stderr: '' },
+      { status: 0, stdout: usage, stderr: '' },
+    ],
+  );
+});
+
 test('a wrong argument is named above the usage, with exit 2', () => {
   for (const [args, reason] of wrongArguments) {
     const result = runCommand(args);

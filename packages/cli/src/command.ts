@@ -34,6 +34,7 @@ const usage =
   'usage: oodour [--trusted-repository] hotspots [--since <date>] [--limit <count>] [-- <folder>]\n' +
   '       oodour [--trusted-repository] measure [-- <folder>]\n';
 const trustFlag = '--trusted-repository';
+const helpFlags: ReadonlySet<string | undefined> = new Set(['--help', '-h']);
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -167,6 +168,10 @@ export function runCommand(
   args: readonly string[],
   host: Host = nodeHost,
 ): CommandResult {
+  if (args.length === 1 && helpFlags.has(args[0])) {
+    return { status: 0, stdout: usage, stderr: '' };
+  }
+
   if (args[0] === trustFlag) {
     return runWith(args.slice(1), trustedMeasures(host), host);
   }
