@@ -90,6 +90,19 @@ Run Fallow twice, for two jobs:
   `fallow health --hotspots --since 1y --report-only`. It lists files that are both complex and often changed over the
   year the OOdour plugin's audit counts, and never fails the run.
 
+### On a codebase that already breaks the limits
+
+At a limit of 4, an existing codebase usually starts with many functions over it: the four repositories the limit was
+measured on had 2.4% to 8.8% of their functions above it, and this preset's own repository adopted it through a
+baseline too. Adopt the preset that way instead of raising the limit:
+
+1. Save what exists once: `fallow health --save-baseline fallow-baselines/health-baseline.json --baseline-mode identity`.
+   Keep the file outside Fallow's cache folder `.fallow/`, and commit it.
+2. Gate every change against it: add `--baseline fallow-baselines/health-baseline.json --baseline-mode identity` to the
+   gate's command. Only a function that is not in the baseline fails the run.
+3. Fix a new finding rather than saving the baseline again. Save it again only after renaming or moving functions that
+   are in it, since `identity` matches each finding by its file and function name.
+
 
 ## The recommended preset
 
