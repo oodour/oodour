@@ -501,18 +501,20 @@ function summaryTable(
   ): string => measured(entries, configs, metric, format);
 
   return [
-    tableRow(['Metric', ...configs.map(titled), change?.header]),
-    change === undefined
-      ? '|--------|------------|'
-      : '|--------|------------|---------------|-------|',
-    tableRow(['Pass Rate', measure('pass_rate', percent), change?.pass_rate]),
-    tableRow(['Time', measure('time_seconds', seconds), change?.time_seconds]),
-    tableRow(['Tokens', measure('tokens', count), change?.tokens]),
+    tableRow(['Metric', ...configs.map(titled), ...change.header]),
+    change.separator,
+    tableRow(['Pass Rate', measure('pass_rate', percent), ...change.pass_rate]),
+    tableRow([
+      'Time',
+      measure('time_seconds', seconds),
+      ...change.time_seconds,
+    ]),
+    tableRow(['Tokens', measure('tokens', count), ...change.tokens]),
   ];
 }
 
-function tableRow(cells: readonly (string | undefined)[]): string {
-  return `| ${cells.filter((cell) => cell !== undefined).join(' | ')} |`;
+function tableRow(cells: readonly string[]): string {
+  return `| ${cells.join(' | ')} |`;
 }
 
 // Each configuration's mean and standard deviation of one metric, as table cells.
@@ -531,13 +533,19 @@ function measured(
     .join(' | ');
 }
 
-// The delta column's cells, or none for a round with one configuration.
+// The table's separator and the delta column's cells; a round with one configuration has no delta cells.
 function deltaColumn(
   entries: readonly ReturnType<typeof runEntry>[],
   [first, second]: Configs,
 ) {
   if (second === undefined) {
-    return undefined;
+    return {
+      separator: '|--------|------------|',
+      header: [],
+      pass_rate: [],
+      time_seconds: [],
+      tokens: [],
+    };
   }
 
   const change = delta(
@@ -546,10 +554,11 @@ function deltaColumn(
   );
 
   return {
-    header: 'Delta',
-    pass_rate: change.pass_rate,
-    time_seconds: `${change.time_seconds}s`,
-    tokens: change.tokens,
+    separator: '|--------|------------|---------------|-------|',
+    header: ['Delta'],
+    pass_rate: [change.pass_rate],
+    time_seconds: [`${change.time_seconds}s`],
+    tokens: [change.tokens],
   };
 }
 
