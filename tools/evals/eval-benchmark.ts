@@ -474,9 +474,9 @@ export function benchmarkMarkdown(
   ].join('\n');
 }
 
-// The configurations a run summary holds, in the order `configs` named them.
+// The configurations a run summary holds, in the order `configs` named them; `delta`, when present, comes after both.
 function summarisedConfigs(summary: RunSummary): Configs {
-  const [first, second] = Object.keys(summary).filter((key) => key !== 'delta');
+  const [first, second] = Object.keys(summary);
 
   if (first === undefined) {
     throw new Error('a run summary holds at least one configuration');

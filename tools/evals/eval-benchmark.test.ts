@@ -520,21 +520,41 @@ test('writeBenchmark summarises a round with one configuration, with no delta', 
   });
 
   writeBenchmark(iteration, 'oodour', '2026-11-30T00:00:00Z');
+  const table = writtenTable(iteration);
+
+  assert.deepEqual(
+    [
+      writtenSummaryKeys(iteration),
+      table.slice(0, 3),
+      table.map((line) => line.split('|').length),
+    ],
+    [
+      ['with_plugin'],
+      [
+        '| Metric | With Plugin |',
+        '|--------|------------|',
+        '| Pass Rate | 75% ± 35% |',
+      ],
+      [4, 4, 4, 4, 4],
+    ],
+  );
+});
+
+function writtenSummaryKeys(iteration: string): string[] | undefined {
   const written: unknown = JSON.parse(
     readFileSync(join(iteration, 'benchmark.json'), 'utf8'),
   );
   const summary = isRecord(written) ? written['run_summary'] : undefined;
 
-  assert.deepEqual(
-    [
-      isRecord(summary) ? Object.keys(summary) : undefined,
-      readFileSync(join(iteration, 'benchmark.md'), 'utf8').includes(
-        '| Metric | With Plugin |\n|--------|------------|\n| Pass Rate | 75% ± 35% |',
-      ),
-    ],
-    [['with_plugin'], true],
-  );
-});
+  return isRecord(summary) ? Object.keys(summary) : undefined;
+}
+
+// The table rows of the iteration's benchmark.md.
+function writtenTable(iteration: string): string[] {
+  return readFileSync(join(iteration, 'benchmark.md'), 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('|'));
+}
 
 // A graded iteration with one of its files replaced by the given text.
 function brokenIteration(file: string, text: string): string {
