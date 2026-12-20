@@ -184,7 +184,9 @@ the words for its rate of change that step 2's complex quadrant rules out.
 - Say what is healthy and should be left alone, and why.
 - Recommend an order of work. Code is opened up for a specific change only once that change has been requested. Without
   a request, use churn and complexity only to rank where general work that loosens coupling pays first, not to guess the
-  next feature, and say in the report that this ranking is a judgement.
+  next feature, and say in the report that this ranking is a judgement. That work is how objects reach their
+  collaborators, as step 1 of `${CLAUDE_PLUGIN_ROOT}/references/judging-design.md` lists it; a conditional on kinds the
+  code owns still waits for a change that adds a case to it or repeats it.
 - For a class in the often-changed and complex quadrant, recommend that it stop growing: build each new piece of
   behaviour as small new classes that work with it, even where they look out of place beside it. The big class sends
   messages to them, but receives them injected or built by a factory, so it learns roles rather than more class names,

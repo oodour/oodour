@@ -101,9 +101,10 @@ Judge each candidate finding with `${CLAUDE_PLUGIN_ROOT}/references/judging-desi
 - A new object, collaborator or abstraction for a requirement nobody has asked for is not a finding. Wait for the actual
   change request, which shows the shape the code needs, and treat an unforced change to working code as a bet. At most,
   name it in one line as what to reconsider when that request arrives.
-- Some unforced changes are bets always worth taking: those that loosen coupling (behaviour on instances, collaborators
-  injected as roles, objects created at the edges, no chains through other objects), because change will come where no
-  one can predict. A change of that kind is a strength to name, not a finding.
+- Some unforced changes are bets always worth taking: those that loosen coupling, as step 1 of
+  `${CLAUDE_PLUGIN_ROOT}/references/judging-design.md` lists them, because change will come where no one can predict. A change of that kind is a strength to name, not a finding. Replacing a conditional on kinds the code
+  owns with an object per kind is not one of these bets: it waits for the change that
+  `${CLAUDE_PLUGIN_ROOT}/references/variants-and-conditionals.md`, Choosing versus doing, names.
 - Indirection the change adds without need is a finding: a layer, wrapper or general method that no current caller needs
   makes the code harder to read and no cheaper to change, and an early wrong abstraction can hide the right one. Name
   what the simpler form would be. When the change adds a one-line method that only forwards, or leaves a class that only

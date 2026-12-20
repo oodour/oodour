@@ -18,7 +18,10 @@ behaviour, is the object-oriented form.
 - **It does the work for each kind.** Branches that compute, format or decide something per kind point to a missing
   object per kind once, on kinds the code owns, a change adds a case to it or a second switch repeats them. Every new kind
   adds a branch here and in each place that switches on the same value. A change that only adds entries using the kinds
-  already there, such as a new rule that reuses an existing option, adds no case and leaves it a place to look.
+  already there, such as a new rule that reuses an existing option, adds no case and leaves it a place to look. Name a
+  place to look in one line, with the change that would turn it into a finding, and leave its cure out of the work to do
+  now: that a caller knows the kinds is the reason for the cure once a trigger holds, not a trigger of its own. Entries
+  of a table that one routine reads alike stay data, not a factory call per entry that returns an object.
 - **A closed set fixed outside the code stays a switch.** When the kinds mirror a set that a syntax, a file format or a
   protocol fixes, such as the node types of a parser or the value forms of an attribute, the code never adds one, so an
   object per kind buys nothing, even where several places switch on it. When several places ask the same question of
@@ -187,7 +190,7 @@ never named or given its own objects:
 A switch on the language's own built-in, stable types is tolerable, as when a utility formats a number one way and a
 string another. So is a switch over a closed set of kinds fixed outside the code (see Choosing versus doing). The sign
 above is a switch on a domain kind that the code itself owns, deciding behaviour that a domain object could own.
-Elsewhere, one class check undoes the trust the role gives: send the message, and let a factory pick the player so the
+Elsewhere, once a trigger in Choosing versus doing holds, one class check undoes the trust the role gives: send the message, and let a factory pick the player so the
 sender stays unaware of the choice. Each new player of a role gets the role's shared test; see Role tests in
 [javascript-and-typescript.md](javascript-and-typescript.md).
 
