@@ -78,41 +78,60 @@ export function wrapRule<TOptions extends readonly unknown[]>(
         nodes.length > 0 &&
         !hasTypeScriptParserServices(context.sourceCode)
       ) {
-        const refuse = (): never => {
-          throw new Error(
-            `@oodour/${name} needs typescript-eslint's parser, which reads JavaScript too: set ` +
-              '`languageOptions.parser` for the files it lints.',
-          );
-        };
-
-        return Object.fromEntries(nodes.map((node) => [node, refuse]));
+        return refusingListener(name, nodes);
       }
 
-      // ESLint freezes the context, so a Proxy may not change `options` or `report`; an object that inherits from the
-      // context and shadows both may.
-      const forwarding: unknown = Object.create(context, {
-        options: { value: options },
-        report: {
-          value: (descriptor: ReportDescriptor<string>) => {
-            context.report({
-              ...descriptor,
-              messageId: 'found',
-              suggest: null,
-            });
-          },
-        },
-      });
-
-      if (!isRuleContext(forwarding)) {
-        throw new Error(
-          // Stryker disable next-line StringLiteral: never thrown, as the forwarding object inherits from a rule context
-          'The forwarding context lost the rule context it inherits from.',
-        );
-      }
-
-      return upstream.create(forwarding);
+      return upstream.create(forwardingContext(context, options));
     },
   });
+}
+
+/** A listener that throws on each of `nodes`, so a file another parser built fails only where the wrapped rule would crash. */
+function refusingListener(
+  name: string,
+  nodes: readonly `${AST_NODE_TYPES}`[],
+): RuleListener {
+  const refuse = (): never => {
+    throw new Error(
+      `@oodour/${name} needs typescript-eslint's parser, which reads JavaScript too: set ` +
+        '`languageOptions.parser` for the files it lints.',
+    );
+  };
+
+  return Object.fromEntries(nodes.map((node) => [node, refuse]));
+}
+
+/**
+ * The context the wrapped rule runs with: it reads `options`, and every report it makes goes out under the one message
+ * `found`, without the wrapped rule's suggestions.
+ */
+function forwardingContext(
+  context: Readonly<RuleContext<'found', readonly unknown[]>>,
+  options: readonly unknown[],
+): Readonly<RuleContext<string, unknown[]>> {
+  // ESLint freezes the context, so a Proxy may not change `options` or `report`; an object that inherits from the
+  // context and shadows both may.
+  const forwarding: unknown = Object.create(context, {
+    options: { value: options },
+    report: {
+      value: (descriptor: ReportDescriptor<string>) => {
+        context.report({
+          ...descriptor,
+          messageId: 'found',
+          suggest: null,
+        });
+      },
+    },
+  });
+
+  if (!isRuleContext(forwarding)) {
+    throw new Error(
+      // Stryker disable next-line StringLiteral: never thrown, as the forwarding object inherits from a rule context
+      'The forwarding context lost the rule context it inherits from.',
+    );
+  }
+
+  return forwarding;
 }
 
 function isRuleContext(
