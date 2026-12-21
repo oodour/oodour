@@ -3,6 +3,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
 import { type FunctionNode, isFunction } from './functions.ts';
+import { propertyName } from './property-name.ts';
 
 /**
  * The kinds of unit the walk opens and closes; a metric names the kinds it measures.
@@ -222,7 +223,7 @@ function memberNameWords(member: Member, node: FunctionNode): string[] {
     return [`#${member.key.name}`];
   }
 
-  const name = staticPropertyName(member) ?? node.id?.name;
+  const name = propertyName(member) ?? node.id?.name;
 
   return name === undefined ? [] : [`'${name}'`];
 }
@@ -233,26 +234,4 @@ function isPrivate(
   return (
     !member.computed && member.key.type === AST_NODE_TYPES.PrivateIdentifier
   );
-}
-
-function staticPropertyName({ key, computed }: Member): string | undefined {
-  switch (key.type) {
-    case AST_NODE_TYPES.Identifier: {
-      return computed ? undefined : key.name;
-    }
-
-    case AST_NODE_TYPES.Literal: {
-      return String(key.value);
-    }
-
-    case AST_NODE_TYPES.TemplateLiteral: {
-      return key.expressions.length === 0
-        ? (key.quasis[0]?.value.cooked ?? undefined)
-        : undefined;
-    }
-
-    default: {
-      return undefined;
-    }
-  }
 }

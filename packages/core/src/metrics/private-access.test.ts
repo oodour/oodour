@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { measure, parseSource, privateAccess, type Source } from '../index.ts';
+import { typedSource } from '../testing/typed-source.ts';
 
 function sourceOf(text: string): Source {
   const source = parseSource(text, 'file.ts');
@@ -12,9 +13,9 @@ function sourceOf(text: string): Source {
   return source;
 }
 
-/** Each access as `<source text>: <underscored>`; without types no access has a non-public name. */
-function accesses(text: string): string[] {
-  return measure(sourceOf(text), [privateAccess])
+/** Each access as `<source text>: <non-public> <underscored>`; without types no access has a non-public name. */
+function accesses(text: string, source = sourceOf(text)): string[] {
+  return measure(source, [privateAccess])
     .of(privateAccess)
     .flatMap(({ value }) => value)
     .map(
@@ -26,6 +27,20 @@ function accesses(text: string): string[] {
 describe('privateAccess', () => {
   it('finds an underscored member of another object, and not a dunder name or a computed key', () => {
     assert.deepEqual(accesses("o._a; o.__b; o['_c']; o.d;"), ['o._a: - _a']);
+  });
+
+  it('with types, finds a private or protected member read through a dot or a constant string key', () => {
+    const text = [
+      'class A { private secret = 1; protected guarded = 2; open = 3; }',
+      'declare const o: A;',
+      "o['secret']; o[`secret`]; o['guarded']; o.open; o['open'];",
+    ].join('\n');
+
+    assert.deepEqual(accesses(text, typedSource(text)), [
+      "o['secret']: secret -",
+      'o[`secret`]: secret -',
+      "o['guarded']: guarded -",
+    ]);
   });
 
   it('passes an access through this, super, or a variable that holds this in the same function', () => {
