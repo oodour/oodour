@@ -5,6 +5,7 @@ import {
 import { childrenOf, isNode } from '../children.ts';
 import { type FunctionNode, isCallArgument, isFunction } from '../functions.ts';
 import { defineMetric } from '../metric.ts';
+import { isLogicalAssignment } from '../operators.ts';
 import type { Source } from '../source.ts';
 import { isTypeOnly } from '../type-only.ts';
 
@@ -155,9 +156,6 @@ function isMagicNumber(node: TSESTree.Literal): boolean {
   );
 }
 
-/** Compound assignments that branch; every other compound assignment is arithmetic or bitwise. */
-const logicalAssignment = new Set(['||=', '&&=', '??=']);
-
 function callEvent(
   node: TSESTree.CallExpression | TSESTree.NewExpression,
 ): Event {
@@ -201,7 +199,7 @@ function blockEvent(node: TSESTree.BlockStatement): Event {
 
 /** A compound assignment other than a logical one is also an operation; a logical one branches. */
 function assignmentEvent(node: TSESTree.AssignmentExpression): Event {
-  if (node.operator !== '=' && !logicalAssignment.has(node.operator)) {
+  if (node.operator !== '=' && !isLogicalAssignment(node.operator)) {
     return {
       a: 1,
       c: 1,
@@ -212,7 +210,7 @@ function assignmentEvent(node: TSESTree.AssignmentExpression): Event {
     };
   }
 
-  return { a: 1, b: logicalAssignment.has(node.operator) ? 1 : 0 };
+  return { a: 1, b: isLogicalAssignment(node.operator) ? 1 : 0 };
 }
 
 function binaryEvent(node: TSESTree.BinaryExpression): Event {

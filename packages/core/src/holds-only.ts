@@ -3,6 +3,7 @@ import {
   AST_NODE_TYPES,
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
+import { isLogicalAssignment } from './operators.ts';
 import { withoutTypeAssertions } from './without-type-assertions.ts';
 
 /**
@@ -96,12 +97,7 @@ function isLoopVariable({ parent }: TSESTree.VariableDeclarator): boolean {
 function givesItsValue(
   operator: TSESTree.AssignmentExpression['operator'],
 ): boolean {
-  return (
-    operator === '=' ||
-    operator === '||=' ||
-    operator === '&&=' ||
-    operator === '??='
-  );
+  return operator === '=' || isLogicalAssignment(operator);
 }
 
 /** The expressions that hold the value: an assignment's target holds it too, and a plain `=` also its right side. */

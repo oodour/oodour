@@ -3,8 +3,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
 import { defineMetric } from '../metric.ts';
-
-const logicalAssignment = new Set(['&&=', '||=', '??=']);
+import { isLogicalAssignment } from '../operators.ts';
 
 /** Cyclomatic complexity as ESLint's `complexity` rule counts it (the classic variant), held there by a differential test. */
 export const complexity = defineMetric({
@@ -43,7 +42,7 @@ function pathsAdded(node: TSESTree.Node): number {
     }
 
     case AST_NODE_TYPES.AssignmentExpression: {
-      return logicalAssignment.has(node.operator) ? 1 : 0;
+      return isLogicalAssignment(node.operator) ? 1 : 0;
     }
 
     case AST_NODE_TYPES.MemberExpression:

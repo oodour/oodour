@@ -3,6 +3,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/typescript-estree';
 import { defineMetric } from '../metric.ts';
+import { isLogicalAssignment } from '../operators.ts';
 import type { Position } from '../units.ts';
 
 /** The three counts of one function. The size is their vector length, `Math.hypot(a, b, c)`. */
@@ -13,7 +14,6 @@ export interface AbcCounts {
 }
 
 const comparisons = new Set(['==', '===', '!=', '!==', '<', '>', '<=', '>=']);
-const logicalAssignment = new Set(['&&=', '||=', '??=']);
 const tested = new Set<string>([
   AST_NODE_TYPES.IfStatement,
   AST_NODE_TYPES.ConditionalExpression,
@@ -104,7 +104,7 @@ function conditionsOfType(node: TSESTree.Node): number {
     }
 
     case AST_NODE_TYPES.AssignmentExpression: {
-      return logicalAssignment.has(node.operator) ? 1 : 0;
+      return isLogicalAssignment(node.operator) ? 1 : 0;
     }
 
     case AST_NODE_TYPES.MemberExpression:
