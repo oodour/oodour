@@ -19,6 +19,7 @@ import { delimiter, dirname, join, win32 } from 'node:path';
 import type { TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { type Host, type Kind, type Listed, nodeHost } from './host.ts';
+import type { Measured } from './hotspots.ts';
 
 type Files = Readonly<Record<string, string>>;
 
@@ -362,7 +363,7 @@ function heldEntries(entries: Readonly<Record<string, FakeEntry>>): Held {
 // The fake's files; reading an entry as a kind it is not fails as reading a missing one does.
 function fakeFiles(
   held: Held,
-): Pick<Host, 'lstat' | 'readlink' | 'readFile' | 'readdir'> {
+): Pick<Host, 'lstat' | 'stat' | 'readlink' | 'readFile' | 'readdir'> {
   const entryAt = (path: string): FakeEntry | undefined =>
     held.get(fakeKey(path))?.entry;
   const missing = (path: string): never => {
@@ -372,6 +373,11 @@ function fakeFiles(
   return {
     lstat: (path) => {
       const entry = entryAt(path);
+
+      return entry && kindOf(entry);
+    },
+    stat: (path) => {
+      const entry = linkedEntryAt(held, path);
 
       return entry && kindOf(entry);
     },
@@ -399,6 +405,31 @@ function fakeFiles(
   };
 }
 
+// The entry a path leads to once its links are followed, a link's target read from the link's folder; undefined when
+// nothing is there or the links run in a loop, as Windows gives up on one.
+function linkedEntryAt(
+  held: Held,
+  path: string,
+  hopsLeft = 64,
+): FakeEntry | undefined {
+  const entry = held.get(fakeKey(path))?.entry;
+  const target = linkTarget(path, entry);
+
+  if (target === undefined) {
+    return entry;
+  }
+
+  return hopsLeft > 0 ? linkedEntryAt(held, target, hopsLeft - 1) : undefined;
+}
+
+const linkTarget = (
+  path: string,
+  entry: FakeEntry | undefined,
+): string | undefined =>
+  entry !== undefined && 'link' in entry
+    ? win32.resolve(win32.dirname(path), entry.link)
+    : undefined;
+
 const listedIn = (held: Held, key: string): readonly Listed[] =>
   [...held]
     .filter(([path]) => path !== key && fakeKey(win32.dirname(path)) === key)
@@ -423,3 +454,19 @@ function setVariable(variable: string, value: string | undefined): void {
     process.env[variable] = value;
   }
 }
+
+type FileMeasures = Measured['files'][number];
+
+// The measures of a file that has no commits, dependents, functions or classes, but for the values given.
+export const fileMeasures = (
+  file: string,
+  values: Partial<FileMeasures> = {},
+): FileMeasures => ({
+  file,
+  commits: 0,
+  dependents: { production: 0, test: 0 },
+  largest: undefined,
+  exportsConcreteClass: false,
+  concreteClassesNamed: [],
+  ...values,
+});

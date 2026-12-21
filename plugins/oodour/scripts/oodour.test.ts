@@ -197,6 +197,22 @@ test('a folder that does not exist is named on stderr with exit 1', () => {
   });
 });
 
+test('a scope that names a file, or a link that leads to one, is no folder', () => {
+  const host = windowsHost('C:\\work', {
+    'C:\\work\\a.ts': { file: 'export const a = 1;' },
+    'C:\\work\\to-a': { link: 'a.ts' },
+  });
+
+  assert.deepEqual(
+    ['a.ts', 'to-a'].map((scope) => runCommand(['hotspots', scope], host)),
+    ['a.ts', 'to-a'].map((scope) => ({
+      status: 1,
+      stdout: '',
+      stderr: `oodour: no folder ${scope}\n`,
+    })),
+  );
+});
+
 test('a network or device path is refused before anything reads it, with exit 1', () => {
   const device = '\\\\?\\C:\\repo';
   const unread = (path: string): never => {
@@ -205,6 +221,7 @@ test('a network or device path is refused before anything reads it, with exit 1'
   const host: Host = {
     ...windowsHost(device.slice(4), {}),
     lstat: unread,
+    stat: unread,
     readlink: unread,
     readFile: unread,
     readdir: unread,

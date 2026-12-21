@@ -145,6 +145,38 @@ test('the fake Windows host reads a file, a link and a folder, and fails to read
   assert.throws(() => host.readdir(file), { code: 'ENOENT' });
 });
 
+test('the fake Windows host follows links to what they lead to, read from their own folder, and finds nothing past a loop', () => {
+  const host = windowsHost('C:\\work', {
+    'C:\\work\\a.ts': { file: 'text' },
+    'C:\\work\\Sub\\to-a': { link: '..\\a.ts' },
+    'C:\\work\\to-to-a': { link: 'C:\\work\\Sub\\to-a' },
+    'C:\\work\\to-sub': { link: 'Sub' },
+    'C:\\work\\nowhere': { link: 'gone' },
+    'C:\\work\\loop': { link: 'loop' },
+  });
+  const kind = (path: string) => {
+    const found = host.stat(path);
+
+    return (
+      found && [found.isFile(), found.isDirectory(), found.isSymbolicLink()]
+    );
+  };
+
+  assert.deepEqual(
+    ['a.ts', 'Sub\\to-a', 'to-to-a', 'to-sub', 'nowhere', 'loop'].map((name) =>
+      kind(win32.join('C:\\work', name)),
+    ),
+    [
+      [true, false, false],
+      [true, false, false],
+      [true, false, false],
+      [false, true, false],
+      undefined,
+      undefined,
+    ],
+  );
+});
+
 test('a repository with other commits is built for them', (context) => {
   repositoryWith(context, [{ 'a.ts': 'one' }]);
 
