@@ -84,7 +84,10 @@ export function trustDecision(
   return 'ask';
 }
 
-if (import.meta.main) {
+// Node.js 23.6 to 23.11 run this file without setting import.meta.main, so only `false` may skip the gate.
+export const runsAsHook = (main: unknown): boolean => main !== false;
+
+if (runsAsHook(Reflect.get(import.meta, 'main'))) {
   const { CLAUDE_PLUGIN_ROOT: pluginRoot } = process.env;
 
   // The hook never allows: it asks for input it cannot read and, in auto mode, for any call but the untrusted command;

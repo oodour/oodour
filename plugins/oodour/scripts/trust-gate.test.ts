@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { trustDecision } from './trust-gate.ts';
+import { runsAsHook, trustDecision } from './trust-gate.ts';
 
 const root = '/plugins/oodour/1.0.0';
 const script = `${root}/scripts/oodour.ts`;
@@ -190,6 +190,13 @@ test('run as a hook, it prints an ask with its reason for the trusted command an
         'oodour: a trusted audit lets Git, tests and linters start programs this repository names; allow it only if you trust the repository.',
     },
   });
+});
+
+test('the gate runs unless Node.js says another module imported it, also where Node.js leaves import.meta.main unset', () => {
+  assert.deepEqual(
+    [runsAsHook(true), runsAsHook(undefined), runsAsHook(false)],
+    [true, true, false],
+  );
 });
 
 test('outside auto mode the hook leaves the decision to the permission settings', () => {
