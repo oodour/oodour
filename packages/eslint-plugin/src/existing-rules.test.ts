@@ -110,6 +110,26 @@ test('every duplicate is turned off in favour of a rule of this plugin, which re
   assert.deepEqual(elsewhere, []);
 });
 
+test('every wrapped rule has a catalog row that turns off the rule it wraps', () => {
+  const wrapped = Object.entries(rules).flatMap(([name, { meta }]) =>
+    meta.docs.wraps === undefined ? [] : [{ name, wraps: meta.docs.wraps }],
+  );
+  const turnedOffFor = (name: string, wraps: string): boolean =>
+    listExistingRules().some(
+      ({ id, stance }) =>
+        id === wraps &&
+        ('conflict' in stance ||
+          ('duplicateOf' in stance &&
+            stance.duplicateOf === `@oodour/${name}`)),
+    );
+
+  assert.notEqual(wrapped.length, 0);
+  assert.deepEqual(
+    wrapped.filter(({ name, wraps }) => !turnedOffFor(name, wraps)),
+    [],
+  );
+});
+
 test('each catalog row carries the rule ID its source prefix gives it', () => {
   const row = listExistingRules().find(
     ({ id }) => id === 'unicorn/no-array-sort',

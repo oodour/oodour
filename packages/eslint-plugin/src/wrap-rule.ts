@@ -59,7 +59,7 @@ export function wrapRule<TOptions extends readonly unknown[]>(
     name,
     meta: {
       type: 'suggestion',
-      docs,
+      docs: { ...docs, wraps },
       messages: { found: message },
       // Without the wrapped rule there is no schema to check options against; `create` throws before they matter.
       schema: upstream?.meta.schema ?? { type: 'array' },
