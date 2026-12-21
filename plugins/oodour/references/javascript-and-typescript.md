@@ -8,7 +8,9 @@ and options objects; Inheritance, mixins and built-in types; Immutable values, c
 state and `await`; Framework code at the edges; Characterisation tests.
 
 Examples are TypeScript in syntax that Node.js can strip (`erasableSyntaxOnly`, TypeScript 5.8 and later): no `enum`, no
-runtime `namespace`, no constructor parameter properties. A JavaScript note follows where the languages differ.
+runtime `namespace`, no constructor parameter properties. A JavaScript note follows where the languages differ. The
+examples mark private state with `#` to stay short; in the developer's code, pick the marker as Private state, below,
+says.
 
 ## Roles
 

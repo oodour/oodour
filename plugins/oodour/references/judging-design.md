@@ -30,8 +30,7 @@ Obsession; Consistency; Does it do one job?; More smells.
    them; the easiest well-understood one goes first. For a smell's name, how to spot it, and the reference file that
    holds its cure, Read [smells.md](smells.md).
 3. Say plainly when the design is fine. A conditional that only chooses which object to create, an inheritance tree that
-   meets all four safe-hierarchy conditions together (shallow, narrow, its subclasses at the edges of the object graph,
-   and each subclass using all it inherits), and duplicated lines that may still diverge are often the right call.
+   meets the conditions of When a hierarchy is safe to keep in [inheritance.md](inheritance.md), and duplicated lines that may still diverge are often the right call.
    Support that verdict with the specific properties of this code.
 4. For each smell, Read the file that covers it before you recommend a cure. This file names the smells; the cures,
    their steps and their exceptions are in those files, not here:
@@ -45,7 +44,9 @@ Obsession; Consistency; Does it do one job?; More smells.
    - a long method or function: Taking a long method apart in [changing-in-steps.md](changing-in-steps.md);
    - a class or method that does more than one job: Does it do one job? below;
    - a class you have not read yet, alike methods, a raw value standing for a domain idea, values that travel together,
-     or a class carrying traces of where it was born: the checks below.
+     or a class carrying traces of where it was born: the checks below;
+   - any other smell, such as Feature Envy, Middle Man, Temporary Field, Global Data or Mutable Data: its entry in
+     [smells.md](smells.md), which gives the cure itself or names the file that does.
 5. Keep each finding concrete: the file and lines, the smell's name, what change it makes expensive, the cure, and the
    first small step toward it.
 6. To decide whether a restructuring can stop, check the code against TRUE, and grade each refactoring step by it.
