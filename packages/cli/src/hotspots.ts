@@ -210,11 +210,15 @@ function parsedFile(
         line: unit.node.loc.start.line,
         complexity: value,
       }))
-      .reduce<FunctionComplexity | undefined>(
-        (most, next) =>
-          most === undefined || next.complexity > most.complexity ? next : most,
-        undefined,
-      ),
+      .toSorted(largestFirst)
+      .at(0),
     shape: shape.value,
   };
 }
+
+// Ties go to the function that starts first, then to the first by name, so the order a walk reports them in counts
+// for nothing.
+const largestFirst = (a: FunctionComplexity, b: FunctionComplexity): number =>
+  b.complexity - a.complexity ||
+  a.line - b.line ||
+  a.name.localeCompare(b.name, 'en');

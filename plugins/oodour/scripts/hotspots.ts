@@ -163,12 +163,13 @@ function dependentCounts(
   };
 }
 
-function largestOf(
+// Ties go to the function that starts first, then to the first by name, so the order a walk reports them in counts
+// for nothing.
+const largestFirst = (a: FunctionComplexity, b: FunctionComplexity): number =>
+  b.complexity - a.complexity ||
+  a.line - b.line ||
+  a.name.localeCompare(b.name, 'en');
+
+const largestOf = (
   functions: readonly FunctionComplexity[],
-): FunctionComplexity | undefined {
-  return functions.reduce<FunctionComplexity | undefined>(
-    (most, next) =>
-      most === undefined || next.complexity > most.complexity ? next : most,
-    undefined,
-  );
-}
+): FunctionComplexity | undefined => functions.toSorted(largestFirst).at(0);

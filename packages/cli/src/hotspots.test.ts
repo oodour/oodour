@@ -133,6 +133,28 @@ test('of nested functions as complex as each other, the largest is the outer one
   );
 });
 
+test('of functions as complex as each other, the largest is the one that starts first, then the first by name', (context) => {
+  const root = folderWith(context, {
+    'a.ts': [
+      'export function outer(a: boolean) {',
+      '  const inner = (b: boolean) => (b ? 1 : 0);',
+      '  return a ? inner(a) : 0;',
+      '}',
+    ].join('\n'),
+    'b.ts':
+      'export function b(x: boolean) { return x ? 1 : 0; } export function a(y: boolean) { return y ? 1 : 0; }',
+  });
+  outsideAnyRepository(context);
+
+  assert.deepEqual(
+    measureUntrustedScope(root, nodeHost).files.map(({ largest }) => largest),
+    [
+      { name: "Function 'outer'", line: 1, complexity: 2 },
+      { name: "Function 'a'", line: 1, complexity: 2 },
+    ],
+  );
+});
+
 test('a file the parser cannot read is left out and named with where it stopped', (context) => {
   const root = repositoryWith(context, [
     { 'a.ts': 'export const a = 1;', 'broken.ts': 'function (\n' },
