@@ -4,6 +4,10 @@ import {
 } from '@typescript-eslint/typescript-estree';
 import { defineMetric } from '../metric.ts';
 import { type ExistingTypes, typeAt } from '../source.ts';
+import {
+  withoutTypeAssertions,
+  withTypeAssertions,
+} from '../without-type-assertions.ts';
 
 /** A chain of member accesses and the number of distinct types it steps through. */
 export interface TypeHoppingChain {
@@ -46,16 +50,21 @@ function typeName(receiver: TSESTree.Node, types: ExistingTypes): string {
 
 /** True unless the access continues the chain: as the object of a member access, or as a called method that does. */
 function isOutermost(node: TSESTree.MemberExpression): boolean {
-  const { parent } = node;
+  const asserted = withTypeAssertions(node);
+  const { parent } = asserted;
 
-  if (parent.type === T.MemberExpression && parent.object === node) {
+  if (parent?.type === T.MemberExpression && parent.object === asserted) {
     return false;
   }
 
+  if (parent?.type !== T.CallExpression || parent.callee !== asserted) {
+    return true;
+  }
+
+  const call = withTypeAssertions(parent);
+
   return !(
-    parent.type === T.CallExpression &&
-    parent.callee === node &&
-    parent.parent.type === T.MemberExpression
+    call.parent?.type === T.MemberExpression && call.parent.object === call
   );
 }
 
@@ -70,17 +79,15 @@ function receiversOf(
     current.type === T.MemberExpression ||
     current.type === T.CallExpression
   ) {
-    const inner: TSESTree.Node =
+    const inner =
       current.type === T.MemberExpression ? current.object : current.callee;
+    const bare = withoutTypeAssertions(inner);
 
-    if (
-      current.type === T.MemberExpression &&
-      inner.type !== T.ThisExpression
-    ) {
+    if (current.type === T.MemberExpression && bare.type !== T.ThisExpression) {
       receivers.push(inner);
     }
 
-    current = inner;
+    current = bare;
   }
 
   return receivers;

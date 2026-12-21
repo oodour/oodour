@@ -13,8 +13,8 @@ function chains(text: string): [string, number][] {
 
 const declarations = [
   'interface Address { city: string }',
-  'interface Customer { address: Address; name: string; getAddress(): Address }',
-  'interface Order { customer: Customer }',
+  'interface Customer { address: Address; name: string; getAddress(): Address; getName(): string }',
+  'interface Order { customer: Customer; maybe?: Customer }',
   'declare const order: Order;',
   'declare const names: Record<string, number>;',
 ].join('\n');
@@ -85,5 +85,31 @@ describe('typeHoppingChain', () => {
     assert.deepEqual(chains(`${declarations}\nnames[order.customer.name];`), [
       ['order.customer.name', 2],
     ]);
+  });
+
+  it('starts a chain of its own at a computed key that calls a method', () => {
+    const text = `${declarations}\nnames[order.customer.getName()];`;
+
+    assert.deepEqual(chains(text), [['order.customer.getName', 2]]);
+  });
+
+  it('follows a chain through non-null assertions', () => {
+    assert.deepEqual(chains(`${declarations}\norder.maybe!.address!.city;`), [
+      ['order.maybe!.address!.city', 3],
+    ]);
+  });
+
+  it('follows a chain through an as assertion', () => {
+    const text = `${declarations}\n(order.customer as Customer).address.city;`;
+
+    assert.deepEqual(chains(text), [
+      ['(order.customer as Customer).address.city', 3],
+    ]);
+  });
+
+  it('follows a chain through a call read after a non-null assertion', () => {
+    const text = `${declarations}\norder.customer.getAddress()!.city;`;
+
+    assert.deepEqual(chains(text), [['order.customer.getAddress()!.city', 3]]);
   });
 });
