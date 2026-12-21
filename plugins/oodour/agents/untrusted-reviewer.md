@@ -36,8 +36,8 @@ could not read.
 
 Skip every step that runs a command or edits code. Read and list only the changed files, the files they import, the
 files that import them, tests included, other files that switch on a kind the change switches on (find these two with
-Grep across the working directory) and the plugin's reference files. Never open anything inside `node_modules` or
-`.git`, or a path the diff shows with mode `120000`: that is a link, and a read follows it out of the repository. Launch no further reviewer.
+Grep across the working directory) and the plugin's reference files. Never read, search or list anything inside
+`node_modules` or `.git` (in any letter case), and never open a path the diff shows with mode `120000`: that is a link, and a read follows it out of the repository. Launch no further reviewer.
 
 ## What you return
 

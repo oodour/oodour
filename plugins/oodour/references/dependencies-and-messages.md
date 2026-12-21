@@ -200,8 +200,8 @@ Use when code calls a library, a framework or a collaborator whose interface may
 3. When you cannot inject a collaborator yet, isolate its creation: build it in the constructor, or on first use in a
    dedicated method that builds it once. Either keeps creation out of the method that does the work and makes the
    dependency visible, though the class still knows its collaborator's class. The next step turns that creation into a
-   constructor argument whose default is the new instance. TypeScript form: a `#field` set with `??=` in a private
-   getter.
+   constructor argument whose default is the new instance. TypeScript form: a private field, marked as Private state in
+   [javascript-and-typescript.md](javascript-and-typescript.md) says, set with `??=` in a private getter.
 4. When only the receiver knows an argument needed to build its collaborator, so the caller cannot pass a ready
    instance, inject the class instead and send it one message that asks for the result the receiver wants, with creation
    hidden behind it. Creating an object is a message too, so creating one and then asking it for something is a chain of

@@ -279,8 +279,7 @@ JavaScript needs an explicit `return`, which keeps the line between the two visi
   `obj['field']` or a cast still reaches it.
 - The public messages are the stable surface; private members and unexported functions are free to change. A test that
   needs to reach private code may point to a missing collaborator: extract one when its public interface would be
-  steadier than the private code, and otherwise test through the public messages. Messy private code whose design is not
-  settled yet may get a temporary test, as Other guidance in [testing-messages.md](testing-messages.md) says. Hiding
+  steadier than the private code, and otherwise test through the public messages. Private code may get a temporary test, as Other guidance in [testing-messages.md](testing-messages.md) says. Hiding
   at module level, exporting only the entry points, serves the same end.
 - `#private` members cannot be spied on, and a `Proxy` around the instance cannot read them.
 - Reading your own state. Default to sending a message where that costs no more than reading the raw value, so one

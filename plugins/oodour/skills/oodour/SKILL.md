@@ -27,8 +27,7 @@ Advise on a question; change code only on an explicit request to do so, then sto
 When you did change code, end by offering a design review of the change by a reviewer agent, which starts with fresh
 context and so without your reasons for the change. When the developer asked for a review of it, run that review, not
 the offer: load the `oodour-review` skill with the Skill tool and follow its step 1, which picks the reviewer agent for
-the trust the developer stated and says what to give it, and check its findings against the code before you relay
-them.
+the trust the developer stated, says what to give it and how to relay its findings.
 
 Before you answer each request, follow-up questions included, Read each reference file the matching section below names
 for the request, and every further reference that file sends you to for the smell or practice at hand: the steps and
@@ -136,4 +135,5 @@ reference file covers the idea, say so and answer in general terms.
 Where an idea does not carry over to JavaScript or TypeScript as stated, use the equivalent in
 `${CLAUDE_PLUGIN_ROOT}/references/javascript-and-typescript.md`. Write TypeScript by default, in syntax that Node.js can
 strip (no `enum`, `namespace` or constructor parameter properties), and add a JavaScript note where the languages
-differ.
+differ. The reference files' examples mark private state with `#` to stay short; in the developer's code, pick the
+marker as Private state in that file says.
