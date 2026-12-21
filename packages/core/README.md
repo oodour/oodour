@@ -9,7 +9,9 @@ It measures:
 - long parameter lists, flag arguments, feature envy and data clumps;
 - switches that repeat across a file;
 - code that reaches into another object's private members;
+- calls made only after asking whether the collaborator has the method;
 - chains that step through several types;
+- defaults given to the same key of a type in more than one place;
 - the shape of a module.
 
 `@oodour/eslint-plugin`, `@oodour/cli` and `@oodour/test-metrics` all measure with this package, so a lint rule, the
@@ -53,7 +55,8 @@ and the metric's value. `measured.of(metric)` lists them in the order the units 
 
 ## Metrics that need types
 
-`typeHoppingChain` needs the program's types, and `privateAccess` reports more with them. The core never builds a
+`typeHoppingChain`, `defaultSites` and `repeatedDefault` need the program's types, and `privateAccess` reports more
+with them. The core never builds a
 program. Hand it the one you have, in the shape typescript-eslint's parser services give it. Inside an ESLint rule,
 `context.sourceCode.parserServices` holds both `program` and `esTreeNodeToTSNodeMap` when the config turns on type
 information:
