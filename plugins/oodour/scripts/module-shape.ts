@@ -21,6 +21,8 @@ export interface ModuleShape {
   readonly imports: readonly string[];
   readonly reexportsOnly: boolean;
   readonly classNameByExportName: ReadonlyMap<string, string>;
+  /** The names exported from the file's own scope, `default` included; names bound by destructuring are left out. */
+  readonly ownExportNames: readonly string[];
   readonly reexports: readonly {
     readonly from: string;
     readonly originalNameByExportName: ReexportedNames;
@@ -29,6 +31,8 @@ export interface ModuleShape {
     readonly from: string;
     readonly name: string;
   }[];
+  /** The files imported as a namespace, `import * as`, which takes every name they export. */
+  readonly namespaceImports: readonly string[];
   readonly createdClasses: readonly string[];
 }
 
@@ -55,10 +59,50 @@ export function moduleShape(
           ts.isImportDeclaration(statement),
       ),
     classNameByExportName: concreteClassesByExportName(statements),
+    ownExportNames: statements.flatMap(ownExportNamesOf),
     reexports: reexportsOf(statements, resolve),
     importedNames: importedNamesOf(statements, resolve),
+    namespaceImports: namespaceImportsOf(statements, resolve),
     createdClasses: createdClassesOf(source),
   };
+}
+
+const defaultExportNames = (statement: ts.ExportAssignment): string[] =>
+  statement.isExportEquals === true ? [] : ['default'];
+
+function ownExportNamesOf(statement: ts.Statement): string[] {
+  if (ts.isExportAssignment(statement)) {
+    return defaultExportNames(statement);
+  }
+
+  return ts.isExportDeclaration(statement)
+    ? localNameByExportName(statement).map(([exported]) => exported)
+    : exportedDeclarationNames(statement);
+}
+
+function exportedDeclarationNames(statement: ts.Statement): string[] {
+  if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+    return [];
+  }
+
+  return hasModifier(statement, ts.SyntaxKind.DefaultKeyword)
+    ? ['default']
+    : declaredNames(statement);
+}
+
+const identifierNames = (node: ts.Node | undefined): string[] =>
+  node !== undefined && ts.isIdentifier(node) ? [node.text] : [];
+
+function declaredNames(statement: ts.Statement): string[] {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.flatMap(({ name }) =>
+      identifierNames(name),
+    );
+  }
+
+  return identifierNames(
+    ts.isDeclarationStatement(statement) ? statement.name : undefined,
+  );
 }
 
 function reexportsOf(
@@ -107,6 +151,20 @@ function importedNamesOf(
             name,
           }));
     });
+}
+
+function namespaceImportsOf(
+  statements: readonly ts.Statement[],
+  resolve: (specifier: string) => string | undefined,
+): string[] {
+  return statements
+    .filter(ts.isImportDeclaration)
+    .filter(({ importClause }) =>
+      present(importClause?.namedBindings).some(ts.isNamespaceImport),
+    )
+    .map(({ moduleSpecifier }) => moduleSpecifier)
+    .filter(ts.isStringLiteral)
+    .flatMap(({ text }) => present(resolve(text)));
 }
 
 function concreteClassesByExportName(
@@ -207,11 +265,10 @@ function createdClassesOf(source: ts.SourceFile): string[] {
   return [...created];
 }
 
-function hasModifier(
-  declaration: ts.ClassDeclaration,
-  kind: ts.SyntaxKind,
-): boolean {
+function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
   return (
-    declaration.modifiers?.some((modifier) => modifier.kind === kind) ?? false
+    (ts.canHaveModifiers(node) &&
+      ts.getModifiers(node)?.some((modifier) => modifier.kind === kind)) ??
+    false
   );
 }

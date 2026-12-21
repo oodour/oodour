@@ -86,10 +86,12 @@ per production file, named from the repository's top folder:
   repository, a shallow clone, a partial clone (renames not followed), a treeless clone or a missing repository (no
   counts) limits this measure; say so in the report, and say so too when the period is longer than the history.
 - **Dependents in scope**: the production and test files inside the scope that import it, by any form of import, path
-  alias or package name, counted through files that only re-export it. Files outside the scope are not counted, so when
-  the scope is less than the repository, say so directly under the table for its counts, beside any dependent count
-  you report in a finding, and before calling a file unused or safe to change alone. Files that only re-export are left
-  out of the rows, since their commits and dependents belong to the code they pass on.
+  alias or package name, counted through files that only re-export it: an import of names from such a file counts for
+  the files those names come from, and an import of the whole file (a namespace import, an import for its side effects,
+  `require()`, `import()`) or of a name traced to no file, for everything it passes on. Files outside the scope are not counted, so when the scope is less than the repository, say
+  so directly under the table for its counts, beside any dependent count you report in a finding, and before calling a
+  file unused or safe to change alone. Files that only re-export are left out of the rows, since their commits and
+  dependents belong to the code they pass on.
 - **Largest function**: the count ESLint's `complexity` rule gives the file's most complex function. Treat it as a
   fallible fact that starts a judgement, not one that ends it. It is also the least number of tests that covers the
   function's paths, so a hot spot with fewer tests than its count has untested logic; say so in the report. Where the
