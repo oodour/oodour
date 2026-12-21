@@ -15,6 +15,8 @@ const drifted = [
   'files.ts',
   'git.test.ts',
   'history.ts',
+  'hotspots-report.test.ts',
+  'hotspots-report.ts',
   'hotspots.test.ts',
   'hotspots.ts',
   'modules.test.ts',

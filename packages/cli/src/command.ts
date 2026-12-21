@@ -1,4 +1,3 @@
-import { statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { rankHotSpots } from '@oodour/core';
 import { localPath } from './below.ts';
@@ -7,8 +6,8 @@ import {
   type Measured,
   measureTrustedScope,
   measureUntrustedScope,
-  renderHotspots,
 } from './hotspots.ts';
+import { renderHotspots } from './hotspots-report.ts';
 import {
   type MeasuredScope,
   measureTrustedFiles,
@@ -161,7 +160,7 @@ function unauditable(
     return `${scope} is a network or device path, or leads to one; audit a local folder`;
   }
 
-  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
+  if (!host.stat(folder)?.isDirectory()) {
     return `no folder ${scope}`;
   }
 

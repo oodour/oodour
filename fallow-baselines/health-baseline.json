@@ -42,9 +42,14 @@
         "count": 1
       }
     },
+    "packages/cli/src/hotspots-report.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
     "packages/cli/src/hotspots.ts": {
       "complexity_moderate": {
-        "count": 2
+        "count": 1
       }
     },
     "packages/cli/src/metadata-config.ts": {
@@ -255,9 +260,14 @@
         "count": 1
       }
     },
-    "plugins/oodour/scripts/hotspots.ts": {
+    "plugins/oodour/scripts/hotspots-ranking.ts": {
       "complexity_moderate": {
-        "count": 2
+        "count": 1
+      }
+    },
+    "plugins/oodour/scripts/hotspots-report.ts": {
+      "complexity_moderate": {
+        "count": 1
       }
     },
     "plugins/oodour/scripts/metadata-config.ts": {
@@ -417,7 +427,7 @@
         "count": 1
       }
     },
-    "packages/cli/src/hotspots.ts\u0000ignoredLines": {
+    "packages/cli/src/hotspots-report.ts\u0000ignoredLines": {
       "complexity_moderate": {
         "count": 1
       }
@@ -915,12 +925,12 @@
         "count": 1
       }
     },
-    "plugins/oodour/scripts/hotspots.ts\u0000ignoredLines": {
+    "plugins/oodour/scripts/hotspots-report.ts\u0000ignoredLines": {
       "complexity_moderate": {
         "count": 1
       }
     },
-    "plugins/oodour/scripts/hotspots.ts\u0000quadrantOf": {
+    "plugins/oodour/scripts/hotspots-ranking.ts\u0000quadrantOf": {
       "complexity_moderate": {
         "count": 1
       }

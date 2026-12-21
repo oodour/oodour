@@ -1,4 +1,3 @@
-import { statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { localPath } from './below.ts';
 import { type Host, nodeHost } from './host.ts';
@@ -6,9 +5,9 @@ import {
   type Measured,
   measureTrustedScope,
   measureUntrustedScope,
-  rankHotSpots,
-  renderHotspots,
 } from './hotspots.ts';
+import { rankHotSpots } from './hotspots-ranking.ts';
+import { renderHotspots } from './hotspots-report.ts';
 
 interface HotspotsCommand {
   readonly scope: string;
@@ -147,7 +146,7 @@ function runWith(
     );
   }
 
-  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
+  if (!host.stat(folder)?.isDirectory()) {
     return failure(1, `oodour: no folder ${scope}\n`);
   }
 

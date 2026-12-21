@@ -4,6 +4,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  statSync,
   type Stats,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -28,6 +29,8 @@ export interface Host {
   readonly homedir: () => string;
   readonly ignoresCase: boolean;
   readonly lstat: (path: string) => Kind | undefined;
+  // The kind of what a path leads to, its links followed; undefined when nothing is there.
+  readonly stat: (path: string) => Kind | undefined;
   readonly readlink: (path: string) => string;
   readonly readFile: (path: string) => Buffer;
   readonly readdir: (path: string) => readonly Listed[];
@@ -43,6 +46,7 @@ export const nodeHost: Host = {
   homedir,
   ignoresCase: ignoresCase(process.platform),
   lstat: (file) => lstatSync(file, { throwIfNoEntry: false }),
+  stat: (file) => statSync(file, { throwIfNoEntry: false }),
   readlink: (file) => readlinkSync(file),
   readFile: (file) => readFileSync(file),
   readdir: (folder) => readdirSync(folder, { withFileTypes: true }),
