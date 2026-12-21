@@ -8,7 +8,14 @@
 // Repository-only; nothing here ships with the plugin.
 import { globSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { isRecord, readJson, writeJson } from './json-values.ts';
+import {
+  isListOf,
+  isNonEmptyListOf,
+  isRecord,
+  isString,
+  readJson,
+  writeJson,
+} from './json-values.ts';
 
 // The file's JSON object, or an empty one when the file holds some other JSON value.
 function readRecord(path: string): Readonly<Record<string, unknown>> {
@@ -30,14 +37,6 @@ export interface Iteration {
   readonly runs: Readonly<Record<string, number>>;
   // The case folders, absolute.
   readonly cases: readonly string[];
-}
-
-function isStringList(value: unknown): value is readonly string[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((item) => typeof item === 'string')
-  );
 }
 
 function isRunCount(value: unknown): value is number {
@@ -96,13 +95,15 @@ export function readIteration(iterationDir: string): Iteration {
   const file = `${iterationDir}/iteration.json`;
   const { configs, models, runs, cases } = readRecord(file);
   const plugins = configPlugins(configs);
-  const counts = isStringList(models) ? runsPerModel(runs, models) : null;
+  const counts = isNonEmptyListOf(models, isString)
+    ? runsPerModel(runs, models)
+    : null;
 
   if (
     plugins === null ||
-    !isStringList(models) ||
+    !isNonEmptyListOf(models, isString) ||
     counts === null ||
-    !isStringList(cases)
+    !isNonEmptyListOf(cases, isString)
   ) {
     throw new Error(
       `${file} needs configs (name -> {plugin: <folder> | null}), models, runs (a count, or a count per model) and cases`,
@@ -133,29 +134,30 @@ interface Grader {
 
 // An `llm` grader: it has no check and goes to the judges.
 export interface JudgedAssertion extends Grader {
-  readonly toolUsed: null;
+  readonly type: 'llm';
 }
 
 // A `tool_used` grader, graded from the session's calls.
 export interface CheckedAssertion extends Grader {
+  readonly type: 'tool_used';
   readonly toolUsed: ToolUsedCheck;
 }
 
 // A `check` grader: a command run in the run's work copy after the session, which passes on exit status 0.
 export interface CommandAssertion extends Grader {
-  readonly toolUsed: null;
+  readonly type: 'check';
   readonly command: readonly string[];
 }
 
-// One grader of a case.
+// One grader of a case. Its `type` names its kind, as the front matter of `claude plugin eval`'s format does.
 export type Assertion = JudgedAssertion | CheckedAssertion | CommandAssertion;
 
 export function isCheck(assertion: Assertion): assertion is CommandAssertion {
-  return 'command' in assertion;
+  return assertion.type === 'check';
 }
 
 export function isJudged(assertion: Assertion): assertion is JudgedAssertion {
-  return assertion.toolUsed === null && !isCheck(assertion);
+  return assertion.type === 'llm';
 }
 
 // How a check grader's command ended in the run's work copy after the session: its exit status, or null when it did
@@ -187,23 +189,42 @@ function isToolUsedCheck(value: unknown): value is ToolUsedCheck {
 }
 
 export function isAssertion(value: unknown): value is Assertion {
+  return isRecord(value) && isGrader(value) && hasKindFields(value);
+}
+
+function isGrader(value: Readonly<Record<string, unknown>>): boolean {
   return (
-    isRecord(value) &&
-    typeof value['name'] === 'string' &&
-    typeof value['text'] === 'string' &&
-    typeof value['withOnly'] === 'boolean' &&
-    (value['toolUsed'] === null || isToolUsedCheck(value['toolUsed'])) &&
-    (!('command' in value) ||
-      (value['toolUsed'] === null && isCommand(value['command'])))
+    isString(value['name']) &&
+    isString(value['text']) &&
+    typeof value['withOnly'] === 'boolean'
   );
 }
 
-export function isCommand(value: unknown): value is readonly string[] {
+// For each kind-specific field, the check its value must pass, or null when the kind must not have the field.
+type KindFields = Readonly<
+  Record<'toolUsed' | 'command', ((field: unknown) => boolean) | null>
+>;
+
+const kindFields: ReadonlyMap<unknown, KindFields> = new Map([
+  ['llm', { toolUsed: null, command: null }],
+  ['tool_used', { toolUsed: isToolUsedCheck, command: null }],
+  ['check', { toolUsed: null, command: isCommand }],
+]);
+
+// The fields the grader's kind needs, and none another kind has.
+function hasKindFields(value: Readonly<Record<string, unknown>>): boolean {
+  const fields = kindFields.get(value['type']);
   return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((part) => typeof part === 'string')
+    fields !== undefined &&
+    Object.entries(fields).every(([name, check]) =>
+      check === null ? !(name in value) : check(value[name]),
+    )
   );
+}
+
+// A check grader's command: a program and its arguments.
+export function isCommand(value: unknown): value is readonly string[] {
+  return isNonEmptyListOf(value, isString);
 }
 
 // A case as eval-run.ts setup writes it into each of its eval folders, for the grader, the judges and the benchmark.
@@ -231,17 +252,6 @@ export function writeEvalMetadata(
 ): void {
   mkdirSync(evalDir, { recursive: true });
   writeJson(metadataFile(evalDir), metadata);
-}
-
-function isListOf<T>(
-  value: unknown,
-  guard: (item: unknown) => item is T,
-): value is readonly T[] {
-  return Array.isArray(value) && value.every(guard);
-}
-
-function isString(value: unknown): value is string {
-  return typeof value === 'string';
 }
 
 function isCaseIdentity(value: Readonly<Record<string, unknown>>): boolean {

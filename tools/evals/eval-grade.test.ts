@@ -44,16 +44,17 @@ const hotspotsCheck = {
   max: null,
 };
 const hotspots: Assertion = {
+  type: 'tool_used',
   name: 'ran-hotspots',
   text: 'The hot-spot command ran.',
   withOnly: true,
   toolUsed: hotspotsCheck,
 };
 const judged: Assertion = {
+  type: 'llm',
   name: 'c1',
   text: 'PASS if: it ranks the reporters.',
   withOnly: false,
-  toolUsed: null,
 };
 
 // A Read, two hot-spot runs (#2, #5), a denied hot-spot run and another Bash command.
@@ -228,10 +229,10 @@ test('isExpectation takes a text, a pass and evidence; listed refuses a list wit
 });
 
 const testsPass: Assertion = {
+  type: 'check',
   name: 'tests-pass',
   text: 'The tests pass.',
   withOnly: false,
-  toolUsed: null,
   command: ['node', '--test'],
 };
 

@@ -86,88 +86,62 @@ test('readIteration refuses a file without configs, models, whole runs or cases,
   });
 });
 
-const check = { tool: 'Skill', inputMatch: null, min: 1, max: null };
+const tool = { tool: 'Read', inputMatch: null, min: 1, max: null };
 
-test('isAssertion takes a named grader text with its arm and a tool_used check or null', () => {
-  const assertion = { name: 's', text: 'a', withOnly: true };
+const graders = {
+  llm: { type: 'llm', name: 'g', text: 'a', withOnly: false },
+  tool_used: {
+    type: 'tool_used',
+    name: 'g',
+    text: 'a',
+    withOnly: false,
+    toolUsed: tool,
+  },
+  check: {
+    type: 'check',
+    name: 'g',
+    text: 'a',
+    withOnly: false,
+    command: ['node', '--test'],
+  },
+} as const;
 
+test('isAssertion takes a tool_used grader with its check, and refuses a check with a field of the wrong type', () => {
   assert.deepEqual(
     [
-      { ...assertion, toolUsed: null },
-      { ...assertion, toolUsed: check },
-      { ...assertion, toolUsed: { ...check, inputMatch: 'x', max: 2 } },
-    ].map((value) => isAssertion(value)),
-    [true, true, true],
-  );
-});
-
-test('isAssertion refuses a tool_used check with a field of the wrong type', () => {
-  assert.deepEqual(
-    [
-      { ...check, min: '1' },
-      { ...check, tool: 3 },
-      { ...check, inputMatch: 3 },
-      { ...check, max: '2' },
-      'Skill',
-    ].map((toolUsed) =>
-      isAssertion({ name: 's', text: 'a', withOnly: true, toolUsed }),
-    ),
-    [false, false, false, false, false],
+      tool,
+      { ...tool, inputMatch: 'x', max: 2 },
+      { ...tool, min: '1' },
+      { ...tool, tool: 3 },
+      { ...tool, inputMatch: 3 },
+      { ...tool, max: '2' },
+      'Read',
+      null,
+    ].map((toolUsed) => isAssertion({ ...graders.tool_used, toolUsed })),
+    [true, true, false, false, false, false, false, false],
   );
 });
 
 test('a check grader goes to no judge; an llm grader does', () => {
-  const grader = { name: 'tests-pass', text: 'a', withOnly: false };
-
   assert.deepEqual(
-    [
-      { ...grader, toolUsed: null, command: ['node', '--test'] },
-      { ...grader, toolUsed: null },
-    ].map((assertion) => isJudged(assertion)),
+    [graders.check, graders.llm].map((assertion) => isJudged(assertion)),
     [false, true],
   );
 });
 
 test('isCheck tells a check grader from a tool_used or llm grader', () => {
-  const grader = { name: 'tests-pass', text: 'a', withOnly: false };
-
   assert.deepEqual(
-    [
-      { ...grader, toolUsed: null, command: ['node', '--test'] },
-      { ...grader, toolUsed: null },
-      {
-        ...grader,
-        toolUsed: { tool: 'Read', inputMatch: null, min: 1, max: null },
-      },
-    ].map((assertion) => isCheck(assertion)),
+    [graders.check, graders.llm, graders.tool_used].map((assertion) =>
+      isCheck(assertion),
+    ),
     [true, false, false],
   );
 });
 
-test('isAssertion refuses a grader that holds both a tool_used check and a command', () => {
-  assert.equal(
-    isAssertion({
-      name: 'mixed',
-      text: 'a',
-      withOnly: false,
-      toolUsed: { tool: 'Read', inputMatch: null, min: 1, max: null },
-      command: ['node', '--test'],
-    }),
-    false,
-  );
-});
-
 test('isAssertion takes a check grader with a list of strings for its command, and refuses any other command', () => {
-  const grader = {
-    name: 'tests-pass',
-    text: 'a',
-    withOnly: false,
-    toolUsed: null,
-  };
-
   assert.deepEqual(
     [['node', '--test'], ['node'], [], ['node', 3], 'node --test'].map(
-      (command) => isAssertion({ ...grader, command }),
+      (command) => isAssertion({ ...graders.check, command }),
     ),
     [true, true, false, false, false],
   );
@@ -190,12 +164,42 @@ test('isCheckResult takes an exit status or null with the output, and refuses an
 test('isAssertion refuses a grader without its name, text or arm', () => {
   assert.deepEqual(
     [
-      { name: 'c1', text: 'a', toolUsed: null },
-      { name: 'c1', withOnly: false, toolUsed: null },
-      { text: 'a', withOnly: false, toolUsed: null },
+      { type: 'llm', name: 'c1', text: 'a' },
+      { type: 'llm', name: 'c1', withOnly: false },
+      { type: 'llm', text: 'a', withOnly: false },
       'a',
     ].map((value) => isAssertion(value)),
     [false, false, false, false],
+  );
+});
+
+test('isAssertion takes a grader of each kind its tag names, and refuses an unknown or missing tag', () => {
+  const { name, text, withOnly } = graders.llm;
+
+  assert.deepEqual(
+    [
+      ...Object.values(graders),
+      { ...graders.llm, type: 'regex' },
+      { ...graders.llm, type: null },
+      { name, text, withOnly },
+    ].map((value) => isAssertion(value)),
+    [true, true, true, false, false, false],
+  );
+});
+
+test('isAssertion refuses a grader whose fields are those of another kind than its tag names', () => {
+  assert.deepEqual(
+    [
+      { ...graders.llm, type: 'tool_used' },
+      { ...graders.llm, type: 'check' },
+      { ...graders.llm, toolUsed: null },
+      { ...graders.tool_used, type: 'llm' },
+      { ...graders.tool_used, command: ['node', '--test'] },
+      { ...graders.check, type: 'llm' },
+      { ...graders.check, type: 'tool_used' },
+      { ...graders.check, toolUsed: null },
+    ].map((value) => isAssertion(value)),
+    [false, false, false, false, false, false, false, false],
   );
 });
 
@@ -205,7 +209,7 @@ const metadata = {
   prompt: 'Review this.',
   allowed_tools: ['Read'],
   max_turns: null,
-  assertions: [{ name: 'c1', text: 'a', withOnly: false, toolUsed: null }],
+  assertions: [graders.llm],
 };
 
 function readsMetadata(value: unknown): boolean {
@@ -238,6 +242,19 @@ test('readEvalMetadata gives back what writeEvalMetadata wrote, and refuses a fi
       [],
     ].map(readsMetadata),
     [true, false, false, false, false, false, false, false],
+  );
+});
+
+test('writeEvalMetadata writes each grader tag into eval_metadata.json', () => {
+  const evalDir = join(mkdtempSync(join(tmpdir(), 'eval-layout-')), 'eval-x');
+  writeEvalMetadata(evalDir, {
+    ...metadata,
+    assertions: Object.values(graders),
+  });
+
+  assert.deepEqual(
+    readEvalMetadata(evalDir).assertions.map(({ type }) => type),
+    ['llm', 'tool_used', 'check'],
   );
 });
 

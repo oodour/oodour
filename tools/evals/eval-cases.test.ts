@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import { frontMatter, parseGrader, readCase } from './eval-cases.ts';
+import type { ToolUsedCheck } from './eval-layout.ts';
 
 function caseFolder(
   files: Readonly<Record<string, string>>,
@@ -47,9 +48,9 @@ function toolUsedGrader(front: string): ReturnType<typeof parseGrader> {
 // The grader g.md, whose body is "It ran.", with its arm and tool_used check.
 function ranGrader(
   withOnly: boolean,
-  toolUsed: NonNullable<ReturnType<typeof parseGrader>['toolUsed']>,
+  toolUsed: ToolUsedCheck,
 ): ReturnType<typeof parseGrader> {
-  return { name: 'g', text: 'It ran.', withOnly, toolUsed };
+  return { type: 'tool_used', name: 'g', text: 'It ran.', withOnly, toolUsed };
 }
 
 test('a tool_used grader takes its tool, input pattern, bounds from 1 with no maximum by default, and its arm', () => {
@@ -80,10 +81,10 @@ test('an llm grader is judged on its body; an unknown type, a missing tool or a 
   assert.deepEqual(
     parseGrader('graders/c1.md', '---\ntype: llm\n---\n\nPASS if: x.\n'),
     {
+      type: 'llm',
       name: 'c1',
       text: 'PASS if: x.',
       withOnly: false,
-      toolUsed: null,
     },
   );
 
@@ -130,17 +131,17 @@ test('a check grader takes the command it runs in the work copy, and counts for 
     ],
     [
       {
+        type: 'check',
         name: 'tests-pass',
         text: 'The tests pass.',
         withOnly: false,
-        toolUsed: null,
         command: ['node', '--test'],
       },
       {
+        type: 'check',
         name: 'tests-pass',
         text: 'The tests pass.',
         withOnly: true,
-        toolUsed: null,
         command: ['npm', 'test'],
       },
     ],

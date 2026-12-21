@@ -25,12 +25,14 @@ import { isRecord } from './json-values.ts';
 import type { ToolCall } from './eval-transcript.ts';
 
 const skillFired: Assertion = {
+  type: 'tool_used',
   name: 'skill-fired',
   text: 'It fired.',
   withOnly: true,
   toolUsed: { tool: 'Skill', inputMatch: null, min: 1, max: null },
 };
 const readSome: Assertion = {
+  type: 'tool_used',
   name: 'read',
   text: 'It read a file.',
   withOnly: false,
@@ -263,7 +265,10 @@ test('benchmark joins each run notes and signs a negative delta', () => {
 
 test('benchmarkMarkdown writes the header, the run count and a row per metric with each configuration titled', () => {
   assert.equal(
-    benchmarkMarkdown(benchmark([bCaseRun, aCaseRun], options)),
+    benchmarkMarkdown(
+      benchmark([bCaseRun, aCaseRun], options),
+      options.configs,
+    ),
     [
       '# Skill Benchmark: oodour',
       '',
@@ -276,7 +281,7 @@ test('benchmarkMarkdown writes the header, the run count and a row per metric wi
       '1 run each per configuration',
       '',
       '| Metric | With Plugin | Without Plugin | Delta |',
-      '|--------|------------|---------------|-------|',
+      '| --- | --- | --- | --- |',
       '| Pass Rate | 50% ± 0% | 100% ± 0% | -0.50 |',
       '| Time | 12.5s ± 0.0s | 20.0s ± 0.0s | -7.5s |',
       '| Tokens | 1500 ± 0 | 1000 ± 0 | +500 |',
@@ -305,15 +310,8 @@ test('benchmark summarises each model apart, in name order, while run_summary po
     [['opus', 'sonnet'], '+0.25', '+0.50', '+0.33'],
   );
   assert.match(
-    benchmarkMarkdown(result),
+    benchmarkMarkdown(result, options.configs),
     /## Summary: opus\n\n2 runs each per configuration\n[^#]*\+0\.25 \|[^#]*## Summary: sonnet\n\n1 run each per configuration\n[^#]*\| Pass Rate \| 50% ± 0% \| 0% ± 0% \| \+0\.50 \|/,
-  );
-});
-
-test('benchmarkMarkdown refuses a run summary that holds no configuration', () => {
-  assert.throws(
-    () => benchmarkMarkdown({ ...benchmark(runs, options), run_summary: {} }),
-    /^Error: a run summary holds at least one configuration$/,
   );
 });
 
@@ -333,7 +331,7 @@ test('benchmark gives each configuration its pass rate, time and tokens and the 
     [[1], 2, { pass_rate: '+0.25', time_seconds: '+0.0', tokens: '+0' }],
   );
   assert.match(
-    benchmarkMarkdown(result),
+    benchmarkMarkdown(result, options.configs),
     /\n2 runs each per configuration\n[^]*\| Pass Rate \| 75% ± 35% \| 50% ± 71% \| \+0.25 \|/,
   );
 });
@@ -539,7 +537,7 @@ test('writeBenchmark summarises a round with one configuration, with no delta', 
       ['with_plugin'],
       [
         '| Metric | With Plugin |',
-        '|--------|------------|',
+        '| --- | --- |',
         '| Pass Rate | 75% ± 35% |',
       ],
       [4, 4, 4, 4, 4],

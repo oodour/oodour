@@ -60,12 +60,13 @@ const demeterChainMetadata = {
   max_turns: 6,
   assertions: [
     {
+      type: 'tool_used',
       name: 'skill-fired',
       text: 'It fired.',
       withOnly: true,
       toolUsed: { tool: 'Skill', inputMatch: null, min: 1, max: null },
     },
-    { name: 'c1', text: judgedText, withOnly: false, toolUsed: null },
+    { type: 'llm', name: 'c1', text: judgedText, withOnly: false },
   ],
 };
 
@@ -378,7 +379,7 @@ test('unblind takes the verdicts in any order and passes over entries without a 
     ...demeterChainMetadata,
     assertions: [
       ...demeterChainMetadata.assertions,
-      { name: 'c2', text: 'Also judged.', withOnly: false, toolUsed: null },
+      { type: 'llm', name: 'c2', text: 'Also judged.', withOnly: false },
     ],
   };
   const reversed = JSON.stringify([

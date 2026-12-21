@@ -8,6 +8,26 @@ export function isRecord(
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+// A JSON list whose every item passes the guard; an empty list passes.
+export function isListOf<T>(
+  value: unknown,
+  guard: (item: unknown) => item is T,
+): value is readonly T[] {
+  return Array.isArray(value) && value.every(guard);
+}
+
+// A JSON list with at least one item, whose every item passes the guard.
+export function isNonEmptyListOf<T>(
+  value: unknown,
+  guard: (item: unknown) => item is T,
+): value is readonly T[] {
+  return isListOf(value, guard) && value.length > 0;
+}
+
 export function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
