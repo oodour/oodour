@@ -66,10 +66,13 @@ export function trustDecision(
   const command = fieldOf(fieldOf(parsed, 'tool_input'), 'command');
   const tool = fieldOf(parsed, 'tool_name');
 
-  // hooks.json filters Bash and PowerShell calls to those naming oodour.ts; for Monitor the gate filters them itself.
+  // hooks.json filters Bash and PowerShell calls to those naming oodour.ts; for Monitor the gate filters them itself, in
+  // any letter case, as Windows opens the script by any.
   if (
     tool === 'Monitor' &&
-    !(typeof command === 'string' && command.includes('oodour.ts'))
+    !(
+      typeof command === 'string' && command.toLowerCase().includes('oodour.ts')
+    )
   ) {
     return undefined;
   }

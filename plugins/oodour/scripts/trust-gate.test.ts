@@ -124,6 +124,22 @@ test('in auto mode a Monitor call of the trusted command asks, the untrusted one
   );
 });
 
+test('in auto mode a Monitor call that names the script in other letter case asks, since Windows opens it all the same', () => {
+  const shouted = `${root}/scripts/OODOUR.TS`;
+
+  assert.equal(
+    trustDecision(
+      call(
+        `node ${shouted} --trusted-repository hotspots -- /work/repo`,
+        'auto',
+        'Monitor',
+      ),
+      root,
+    ),
+    'ask',
+  );
+});
+
 test('a Monitor call that names no oodour.ts, or watches a socket, is left to the permission settings; a Bash one asks', () => {
   assert.equal(trustDecision(call('gh run watch 123'), root), 'ask');
   assert.deepEqual(
