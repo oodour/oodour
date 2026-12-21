@@ -276,6 +276,22 @@ export function listExistingRules(): readonly CatalogRow[] {
     });
 }
 
+/** Every cue of the catalog: the existing rules the presets turn on. */
+export function listCues(): readonly (CatalogRow & { readonly stance: Cue })[] {
+  return listExistingRules().flatMap((row) => {
+    const { stance } = row;
+
+    return 'cue' in stance ? [{ ...row, stance }] : [];
+  });
+}
+
+/** Every catalog entry whose stance turns its rule off for `key`: the conflicts, or the duplicates. */
+export function listTurnedOff(
+  key: 'conflict' | 'duplicateOf',
+): readonly CatalogRow[] {
+  return listExistingRules().filter(({ stance }) => key in stance);
+}
+
 function isSourceId(key: string): key is SourceId {
   return Object.hasOwn(existingRules, key);
 }

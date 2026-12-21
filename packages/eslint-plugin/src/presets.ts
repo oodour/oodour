@@ -1,7 +1,7 @@
 import eslintCommentsPlugin from '@eslint-community/eslint-plugin-eslint-comments';
 import tseslintPlugin from '@typescript-eslint/eslint-plugin';
 import type { Companion, OopRuleModule, Tier } from './create-rule.ts';
-import { listExistingRules, type CatalogRow } from './existing-rules.ts';
+import { listCues, listTurnedOff, type CatalogRow } from './existing-rules.ts';
 
 /** The prefix of this plugin's rule IDs: `@oodour/type-hopping-chain`. */
 export const pluginNamespace = '@oodour';
@@ -172,11 +172,7 @@ class PresetBuilder {
 function turnedOff(name: string, key: 'conflict' | 'duplicateOf'): OopConfig {
   return {
     name,
-    rules: Object.fromEntries(
-      listExistingRules().flatMap(({ id, stance }) =>
-        key in stance ? [[id, 'off']] : [],
-      ),
-    ),
+    rules: Object.fromEntries(listTurnedOff(key).map(({ id }) => [id, 'off'])),
   };
 }
 
@@ -229,22 +225,18 @@ function ownRuleEntries(plugin: RegisteredPlugin): readonly PresetEntry[] {
 }
 
 function cueEntries(): readonly PresetEntry[] {
-  return listExistingRules().flatMap((row) => {
+  return listCues().map((row) => {
     const { id, source, stance } = row;
 
-    return 'cue' in stance
-      ? [
-          {
-            id,
-            setting: ['error', ...(stance.options ?? [])],
-            tier: stance.tier,
-            typed: requiresTypeChecking(row),
-            defaultsNeedTypes: false,
-            skipsTestFiles: false,
-            companion: companions.find((name) => name === source),
-          },
-        ]
-      : [];
+    return {
+      id,
+      setting: ['error', ...(stance.options ?? [])],
+      tier: stance.tier,
+      typed: requiresTypeChecking(row),
+      defaultsNeedTypes: false,
+      skipsTestFiles: false,
+      companion: companions.find((name) => name === source),
+    };
   });
 }
 

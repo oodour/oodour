@@ -45,22 +45,57 @@ export type SelectorRow = {
 
 export type SelectorMessageId = 'found' | 'suggestion';
 
-function remedyOf(row: SelectorRemedyFields): Remedy {
+/** What a report adds to offer the remedy: a fix, a suggestion, or nothing. */
+type RemedyOffer = (
+  node: TSESTree.Node,
+  sourceCode: Readonly<TSESLint.SourceCode>,
+) => {
+  readonly fix?: TSESLint.ReportFixFunction;
+  readonly suggest?: TSESLint.ReportSuggestionArray<SelectorMessageId>;
+};
+
+/** The one place a row's remedy is decided: the remedy its docs declare, and what each report offers for it. */
+function remedyOf(row: SelectorRemedyFields): {
+  readonly remedy: Remedy;
+  readonly offer: RemedyOffer;
+} {
   if (row.because !== undefined) {
-    return { kind: 'none', because: row.because };
+    return {
+      remedy: { kind: 'none', because: row.because },
+      offer: () => ({}),
+    };
   }
 
   if (row.suggest !== undefined) {
-    return { kind: 'suggestion', because: row.suggest.because };
+    const { because, fix } = row.suggest;
+
+    return {
+      remedy: { kind: 'suggestion', because },
+      offer: (node, sourceCode) => ({
+        suggest: [
+          {
+            messageId: 'suggestion',
+            fix: (fixer) => fix(node, fixer, sourceCode),
+          },
+        ],
+      }),
+    };
   }
 
-  return { kind: 'fix' };
+  const { fix } = row;
+
+  return {
+    remedy: { kind: 'fix' },
+    offer: (node, sourceCode) => ({
+      fix: (fixer) => fix(node, fixer, sourceCode),
+    }),
+  };
 }
 
 export function defineSelectorRule(
   row: SelectorRow,
 ): OopRuleModule<SelectorMessageId, []> {
-  const { fix, suggest } = row;
+  const { remedy, offer } = remedyOf(row);
 
   return defineMetricRule<[], SelectorMessageId, readonly TSESTree.Node[]>({
     name: row.name,
@@ -71,7 +106,7 @@ export function defineSelectorRule(
         description: row.description,
         concept: row.concept,
         cures: row.cures,
-        remedy: remedyOf(row),
+        remedy,
         tier: row.tier,
         skipsTestFiles: true,
       },
@@ -88,20 +123,7 @@ export function defineSelectorRule(
         context.report({
           node,
           messageId: 'found',
-          ...(fix === undefined
-            ? {}
-            : { fix: (fixer) => fix(node, fixer, context.sourceCode) }),
-          ...(suggest === undefined
-            ? {}
-            : {
-                suggest: [
-                  {
-                    messageId: 'suggestion',
-                    fix: (fixer) =>
-                      suggest.fix(node, fixer, context.sourceCode),
-                  },
-                ],
-              }),
+          ...offer(node, context.sourceCode),
         });
       }
     },
