@@ -166,6 +166,29 @@ test('outside a repository a linked file or folder is no source either', (contex
   assert.deepEqual(sources(root, undefined, nodeHost).all, ['a.ts']);
 });
 
+test('not trusted, a scope that is a link, or lies below one in its repository, is refused, as the walk enters no link', (context) => {
+  const outside = folderWith(context, { 'secret.ts': '', 'lib/c.ts': '' });
+  const root = folderWith(context, { 'a.ts': '' });
+  symlinkSync(outside, join(root, 'linked'), 'junction');
+  runGit(root, ['init', '-q']);
+
+  for (const scope of [join(root, 'linked'), join(root, 'linked', 'lib')]) {
+    assert.throws(() => sources(scope, undefined, nodeHost), /link/);
+  }
+});
+
+test('outside a repository a scope that is a link is refused too', (context) => {
+  const outside = folderWith(context, { 'secret.ts': '' });
+  const root = folderWith(context, {});
+  symlinkSync(outside, join(root, 'linked'), 'junction');
+  outsideAnyRepository(context);
+
+  assert.throws(
+    () => sources(join(root, 'linked'), undefined, nodeHost),
+    /link/,
+  );
+});
+
 test('in a repository not trusted, a file its .gitignore ignores is no source, as Git would leave it out', (context) => {
   const root = folderWith(context, {
     '.gitignore': 'dist/\n',

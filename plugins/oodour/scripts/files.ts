@@ -291,9 +291,25 @@ export const sources = (
     ? sourcesWalked(scope, host)
     : sourcesListedByGit(repository, host);
 
+// A link could lead anywhere, outside the repository too, so the walk starts at no link, as it enters none.
+const isReachedThroughLink = (
+  root: string,
+  top: string | undefined,
+  host: Host,
+): boolean =>
+  host.lstat(root)?.isSymbolicLink() === true ||
+  (top !== undefined && placeBelow(top, host)(root) !== 'direct');
+
 function sourcesWalked(scope: string, host: Host): Sources {
   const root = host.resolve(scope);
   const top = repositoryTop(root, host);
+
+  if (isReachedThroughLink(root, top, host)) {
+    throw new Error(
+      `${root} is a link or lies below one, and an audit of a repository not trusted enters no link`,
+    );
+  }
+
   const ignoring = top === undefined ? undefined : ignoringAt(top, root, host);
 
   if (ignoring === 'whole scope') {
