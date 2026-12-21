@@ -18,7 +18,7 @@ default, and reports each place after the first one for that key:
 
 The values do not have to match; two defaults for one key that differ are the copies already drifting. A value of an
 inline object type, such as `{ limit?: number }`, and a plain value do not count. The rule sees one file; the
-measuring command of the OOdour CLI lists the same findings per file.
+measuring command of the OOdour CLI lists these defaults per file and also the keys whose defaults repeat across files.
 
 Knowing a spec's default is part of knowing how to build objects from it. With that knowledge in two places, the
 copies can drift apart, and a change to the default means finding every copy: Duplicated Code that turns into Shotgun

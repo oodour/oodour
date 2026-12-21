@@ -13,7 +13,7 @@ terminals link to it. It names the concept, Untested Code, what it found and the
 The other two are pointers to read, not gates.
 
 The path count is the one that the `complexity` rule of ESLint counts, so it matches the `complexity` rule of
-`eslint-plugin`. The reporters count it with the OOdour metrics core, which a test holds equal to ESLint's rule, so they
+`@oodour/eslint-plugin`. The reporters count it with the OOdour metrics core, which a test holds equal to ESLint's rule, so they
 need no ESLint.
 
 The package needs Node.js 22.18 or later, and the Vitest reporter needs Vitest 5.1 or a later 5.x. The reporters were

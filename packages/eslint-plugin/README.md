@@ -14,8 +14,9 @@ Function to that object, or to a module function for a pure calculation; keep `s
 an instance. No automatic change: the method's new home is a design choice.
 ```
 
-It names the design problem (here the Feature Envy smell), says what to look at, and names the cure. A cure is
-most often a named refactoring, such as Move Function or Extract Function, from the refactoring catalogue
+It names the design problem (here the Feature Envy smell, as the `class-methods-use-this` rule reports it), says what to
+look at, and names the cure. A cure is most often a named refactoring, such as Move Function or Extract Function, from
+the refactoring catalogue
 ([refactoring.com/catalog](https://refactoring.com/catalog/)); a few are design practices instead, such as
 Dependency Injection. The last sentence says whether ESLint can fix it for you.
 

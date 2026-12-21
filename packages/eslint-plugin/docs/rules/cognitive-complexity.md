@@ -12,7 +12,7 @@ This rule runs the `cognitive-complexity` rule of eslint-plugin-sonarjs under a 
 and its cures. Cognitive complexity adds a point for each break in the straight flow of a function: an `if`, `else if`
 or `else`, a `?:`, a `switch`, a loop, a `catch`, each run of the same logical operator (`a && b && c` is one run,
 `a && b || c` two), and a jump to a label. An `if`, `?:`, `switch`, loop or `catch` adds one more point for each level
-of nesting it sits in. The rule reports a function whose total is above the threshold.
+of nesting it sits in. The rule reports a function whose total is above the limit.
 
 It is in none of the four presets, because it needs eslint-plugin-sonarjs installed. Install that package and add the
 `sonarjs` config, which turns this rule on:
@@ -77,5 +77,5 @@ The `sonarjs` config runs this rule on test files too.
 
 ## When not to use it
 
-A function written as a flat sequence of guard clauses can still score above a low threshold. When nothing in it is
-nested, raise the threshold rather than split the guards apart.
+A function written as a flat sequence of guard clauses can still score above a low limit. When nothing in it is
+nested, raise the limit rather than split the guards apart.

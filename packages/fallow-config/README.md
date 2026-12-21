@@ -100,8 +100,8 @@ baseline too. Adopt the preset that way instead of raising the limit:
    Keep the file outside Fallow's cache folder `.fallow/`, and commit it.
 2. Gate every change against it: add `--baseline fallow-baselines/health-baseline.json --baseline-mode identity` to the
    gate's command. Only a function that is not in the baseline fails the run.
-3. Fix a new finding rather than saving the baseline again. Save it again only after renaming or moving functions that
-   are in it, since `identity` matches each finding by its file and function name.
+3. Fix a new report rather than saving the baseline again. Save it again only after renaming or moving functions that
+   are in it, since `identity` matches each report by its file and function name.
 
 
 ## The recommended preset
@@ -117,8 +117,8 @@ suite checks that this table and `fallowrc.json` hold the same keys and values.
 | `rules.complexity-cyclomatic` | `"error"` | The cyclomatic limit below. | Fallow's default is already `error`; stating it keeps the gate failing if that default changes. A function over the limit fails the run. |
 | `rules.complexity-cognitive` | `"error"` | The cognitive limit below. | Stated for the same reason. |
 | `rules.complexity-crap` | `"error"` | Complex functions that no test covers. | Stays at `error`. CRAP is cyclomatic² × (1 − coverage)³ + cyclomatic, so with the cyclomatic limit at 4 a function within that limit scores at most 20, below Fallow's CRAP limit of 30. CRAP therefore fails no function the cyclomatic limit passes; it marks which flagged functions tests leave uncovered. Read that only from a run with `--coverage`. The `overrides` row below turns it off in test files. |
-| `health.maxCyclomatic` | `4` | The hot-spot step of the OOdour plugin's audit: cyclomatic complexity is the least number of tests that covers a function's paths, and the complex functions inside hot spots are where the audit reads first. The same limit as the `complexity` rule of `eslint-plugin` in its strict presets. | A factory method that picks among three classes with a default sits at 4, the most any function reaches in the well-factored reference code the limit was measured on (measured with ESLint and Fallow 3.43.2). Fallow and ESLint count the same on 97% of 25,034 functions in four repositories, and where they differ ESLint is higher (it also counts default values and every `?.`), so one number serves both and the two flagged sets overlap most (90.5%). At 4, Fallow flags 8.0 to 8.8% of source functions in the siryn-node-test and siryn-playwright packages of muirjs/muir and in tometo-tub/tometo, and 2.4% in ts-morph. Fallow's default of 20 flags under 0.2%. Each flag asks for a fix or a stated exception. A legacy repository adopts the preset through a Fallow baseline, not a raised limit. |
-| `health.maxCognitive` | `4` | Cognitive complexity, the second reading of how hard a function is to follow: nesting and runs of boolean operators weigh more than a flat branch. The same limit as the `cognitive-complexity` rule of `eslint-plugin`, and the same number as the cyclomatic limit. | The same reference code never goes above 2. Fallow and sonarjs count the same on 82% of functions; Fallow is almost always the higher, because it also counts runs of `\|\|` and `??`, and at 4 the flagged sets overlap 82.0%. At 4, Fallow flags 4.3 to 5.7% of source functions in siryn-node-test, siryn-playwright and tometo-tub/tometo, and 1.8% in ts-morph; nearly all of them are over the cyclomatic limit too, so the cognitive limit adds few reports of its own (1 or 2 functions per repository, 37 in ts-morph). |
+| `health.maxCyclomatic` | `4` | The hot-spot step of the OOdour plugin's audit: cyclomatic complexity is the least number of tests that covers a function's paths, and the complex functions inside hot spots are where the audit reads first. The same limit as the `complexity` rule of `@oodour/eslint-plugin` in its strict presets. | A factory method that picks among three classes with a default sits at 4, the most any function reaches in the well-factored reference code the limit was measured on (measured with ESLint and Fallow 3.43.2). Fallow and ESLint count the same on 97% of 25,034 functions in four repositories, and where they differ ESLint is higher (it also counts default values and every `?.`), so one number serves both and the two flagged sets overlap most (90.5%). At 4, Fallow flags 8.0 to 8.8% of source functions in the siryn-node-test and siryn-playwright packages of muirjs/muir and in tometo-tub/tometo, and 2.4% in ts-morph. Fallow's default of 20 flags under 0.2%. Each flag asks for a fix or a stated exception. A legacy repository adopts the preset through a Fallow baseline, not a raised limit. |
+| `health.maxCognitive` | `4` | Cognitive complexity, the second reading of how hard a function is to follow: nesting and runs of boolean operators weigh more than a flat branch. The same limit as the `cognitive-complexity` rule of `@oodour/eslint-plugin`, and the same number as the cyclomatic limit. | The same reference code never goes above 2. Fallow and sonarjs count the same on 82% of functions; Fallow is almost always the higher, because it also counts runs of `\|\|` and `??`, and at 4 the flagged sets overlap 82.0%. At 4, Fallow flags 4.3 to 5.7% of source functions in siryn-node-test, siryn-playwright and tometo-tub/tometo, and 1.8% in ts-morph; nearly all of them are over the cyclomatic limit too, so the cognitive limit adds few reports of its own (1 or 2 functions per repository, 37 in ts-morph). |
 | `health.changeCoupling.minDegree` | `0.4` | Shotgun Surgery: files that change together with no import between them, so one change needs edits in each. | Change coupling is advisory: no rule exists for it, so it never fails the run. Measured on pairs with at least 5 shared commits, 0.25 sits below the median degree in siryn-node-test (0.34) and siryn-playwright (0.32) and lists most pairs, mostly a file and its own test. 0.4 keeps the strongest third: 32 of 102 pairs in siryn-playwright, 5 of 18 in siryn-node-test, 4 in ts-morph (all source files, among them the two runtime adapters that change together), and 10 in tometo-tub/tometo, none of them two source files. tldraw still gets 143, mostly release lockstep and sibling tools. Fallow has no setting that leaves out only the pairs of a source file and its test; see "Test files" below. |
 | `duplicates.ignore` | `["**/*.test.*","**/*.spec.*","**/__tests__/**","**/test/**","**/tests/**","**/spec/**","**/e2e/**"]` | Duplication in production code only: removing duplication pays much less in tests, where each test reads best on its own. | Fallow's own duplication ignores already skip `*.test.*`, `*.spec.*`, `__tests__` and `__mocks__`; this list adds the test folders. Fallow adds `duplicates.ignore` to its own ignores (`ignoreDefaults` stays `true`). |
 | `overrides` | `[{"files":["**/*.test.*","**/*.spec.*","**/__tests__/**","**/test/**","**/tests/**","**/spec/**","**/e2e/**"],"rules":{"complexity-crap":"off"}}]` | CRAP for production code only. | CRAP asks for tests of risky code, a question that has no answer for a test file. An `off` rule drops a report only when every limit it exceeds is off, so a test function over the cyclomatic or cognitive limit is still reported. |
@@ -141,7 +141,7 @@ checks against `strict.json` the same way:
 
 <!-- strict-preset-values:end -->
 
-The size limit OOdour follows is per class, not per file, and `eslint-plugin`
+The size limit OOdour follows is per class, not per file, and `@oodour/eslint-plugin`
 checks it with its `max-class-lines` rule, at 110 lines of code in its strict presets only. A file can hold several
 small classes and module functions that each stay within their limits, so file length is a looser backstop. It catches
 a module that has taken on several jobs, and only the strict preset sets it.
@@ -149,7 +149,7 @@ a module that has taken on several jobs, and only the strict preset sets it.
 ## Test files
 
 Every test glob above is the same list: the test files and test folders RuboCop and Qlty treat as tests (`*.test.*`,
-`*.spec.*`, `__tests__`, `test`, `tests`, `spec` and `e2e`). They are the test-file globs of `eslint-plugin`,
+`*.spec.*`, `__tests__`, `test`, `tests`, `spec` and `e2e`). They are the test-file globs of `@oodour/eslint-plugin`,
 without its declaration-file glob, and the tests of both packages pin the same list.
 
 Only the checks that judge production code leave test files out: CRAP, duplication and file length. The cyclomatic and
@@ -162,7 +162,7 @@ so a test that imports its subject never pairs with it. The one setting that dro
 Fallow's `extends` merges objects key by key but replaces arrays. If your own config sets `duplicates.ignore`,
 `overrides` or, with the strict preset, `health.thresholdOverrides`, repeat the preset's test-file entry in it.
 
-## With eslint-plugin
+## With @oodour/eslint-plugin
 
 Each tool works alone, and both can run fully enabled. They share the cyclomatic and cognitive limits, but they count
 differently, so a function near a limit can fail one and pass the other. ESLint counts cyclomatic complexity a little
@@ -215,8 +215,8 @@ once, turn one tool's complexity limits off:
 
 ## Why two presets
 
-The complexity limits match those of `eslint-plugin`'s strict presets and its `sonarjs` config, so both tools hold a
-function to the same numbers there; `eslint-plugin`'s recommended presets set no complexity limit. There is no
+The complexity limits match those of `@oodour/eslint-plugin`'s strict presets and its `sonarjs` config, so both tools hold a
+function to the same numbers there; `@oodour/eslint-plugin`'s recommended presets set no cyclomatic or cognitive limit. There is no
 measured second set of complexity limits to back a lenient preset. The presets differ in one check instead, the
 file-length limit. It is strict only because the limit OOdour takes from its sources is per class, not per file. The
 recommended preset sets no length limit; pair it with ESLint's strict preset for the class limit. The strict preset adds
