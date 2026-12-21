@@ -70,6 +70,21 @@ test('an installed plugin package that fails to load with another error code thr
   );
 });
 
+test('an installed plugin package that misses a dependency of its own throws its error', () => {
+  const missingDependency = (): never => notInstalled('some-dependency');
+
+  assert.throws(
+    () =>
+      optionalPluginRule(
+        'some/',
+        'eslint-plugin-some',
+        'some-rule',
+        missingDependency,
+      ),
+    { message: "Cannot find module 'some-dependency'" },
+  );
+});
+
 test('a plugin package whose rules are not an object has no rule to load', () => {
   assert.equal(
     optionalPluginRule('odd/', 'eslint-plugin-odd', 'some-rule', () => ({

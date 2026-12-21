@@ -60,7 +60,7 @@ function loadedPlugin(
   try {
     return load(packageName);
   } catch (error) {
-    if (isModuleNotFound(error)) {
+    if (isPackageNotFound(error, packageName)) {
       return undefined;
     }
 
@@ -68,12 +68,13 @@ function loadedPlugin(
   }
 }
 
-function isModuleNotFound(error: unknown): boolean {
+// A missing dependency of the package raises the same code, under that dependency's name.
+function isPackageNotFound(error: unknown, packageName: string): boolean {
   return (
-    typeof error === 'object' &&
-    error !== null &&
+    error instanceof Error &&
     'code' in error &&
-    error.code === 'MODULE_NOT_FOUND'
+    error.code === 'MODULE_NOT_FOUND' &&
+    error.message.startsWith(`Cannot find module '${packageName}'`)
   );
 }
 
