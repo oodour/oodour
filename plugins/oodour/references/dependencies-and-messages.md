@@ -77,8 +77,7 @@ class's purpose, change rarely, and are pinned down by tests that double as thei
 detail the class may rework whenever it likes; nothing outside should depend on it, and the tests can leave it alone, or
 test it apart from the public ones so that readers of the tests do not come to depend on it. Keep private methods out of
 the lasting tests: they are covered through the public ones, and a separate test of private logic is only a temporary
-one, deleted the first time it fails (The message grid and Other guidance in
-[testing-messages.md](testing-messages.md)).
+one (The message grid and Other guidance in [testing-messages.md](testing-messages.md)).
 
 For the public side, choose names that state the sender's goal rather than the receiver's procedure, names you expect to
 keep, and named arguments (an options object; Parameter lists and options objects in
