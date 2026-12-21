@@ -14,8 +14,9 @@ export interface Conflict {
 }
 
 /**
- * An existing rule that one of this plugin's own rules replaces, turned off in every preset so one problem is reported
- * once. Unlike a conflict it does not work against OOdour, so the `conflicts` config leaves it alone.
+ * An existing rule that one of this plugin's own rules replaces, turned off in each config that turns that rule on, so
+ * one problem is reported once. Unlike a conflict it does not work against OOdour, so the `conflicts` config leaves it
+ * alone.
  */
 export interface Duplicate {
   readonly duplicateOf: string;

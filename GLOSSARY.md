@@ -93,7 +93,8 @@ An existing rule a preset or a companion config turns on because it points at a 
 An existing rule that works against a concept, off in every preset and available as a config of its own.
 
 **Duplicate**:
-An existing rule that one of this plugin's own rules replaces, off in every preset so one problem is reported once.
+An existing rule that one of this plugin's own rules replaces, off in each preset or companion config that turns that
+rule on, so one problem is reported once.
 
 **Tier**:
 The level of guidance a rule belongs to: recommended, for every consumer, or strict, for a team that wants more rules

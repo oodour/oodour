@@ -109,10 +109,14 @@ type RulesOf = (
 
 /** The configs one plugin's rule registry and the existing-rule catalog make up. */
 class PresetBuilder {
-  readonly conflicts = turnedOff('oodour/conflicts', 'conflict');
+  readonly conflicts: OopConfig = {
+    name: 'oodour/conflicts',
+    rules: Object.fromEntries(
+      listTurnedOff('conflict').map(({ id }) => [id, 'off']),
+    ),
+  };
   readonly #plugin: RegisteredPlugin;
   readonly #plugins: OopConfig;
-  readonly #duplicates = turnedOff('oodour/duplicates', 'duplicateOf');
   readonly #allEntries: readonly PresetEntry[];
 
   constructor(plugin: RegisteredPlugin) {
@@ -131,13 +135,15 @@ class PresetBuilder {
   // A rule that needs an optional plugin goes in that plugin's companion config, since turning on a rule of an
   // unregistered plugin throws, and a wrapper of a missing rule throws too.
   companion(source: Companion): OopConfig[] {
+    const entries = this.#allEntries.filter(
+      (entry) => entry.companion === source,
+    );
+
     return [
       {
         name: `oodour/${source}`,
         plugins: { [pluginNamespace]: this.#plugin },
-        rules: rulesOf(
-          this.#allEntries.filter((entry) => entry.companion === source),
-        ),
+        rules: { ...duplicatesOf(entries), ...rulesOf(entries) },
       },
     ];
   }
@@ -162,18 +168,25 @@ class PresetBuilder {
         ignores: testFileGlobs,
         rules: rulesFor(entries.filter((entry) => entry.skipsTestFiles)),
       },
-      this.#duplicates,
+      { name: 'oodour/duplicates', rules: duplicatesOf(entries) },
       this.conflicts,
     ];
   }
 }
 
-/** A config that turns off every catalog rule whose stance has `key`. */
-function turnedOff(name: string, key: 'conflict' | 'duplicateOf'): OopConfig {
-  return {
-    name,
-    rules: Object.fromEntries(listTurnedOff(key).map(({ id }) => [id, 'off'])),
-  };
+/** Turns off each existing rule whose replacement `entries` turn on, so one problem is reported once. */
+function duplicatesOf(
+  entries: readonly PresetEntry[],
+): NonNullable<OopConfig['rules']> {
+  const turnedOn = new Set(entries.map(({ id }) => id));
+
+  return Object.fromEntries(
+    listTurnedOff('duplicateOf').flatMap(({ id, stance }) =>
+      'duplicateOf' in stance && turnedOn.has(stance.duplicateOf)
+        ? [[id, 'off']]
+        : [],
+    ),
+  );
 }
 
 const rulesOf: RulesOf = (entries) =>

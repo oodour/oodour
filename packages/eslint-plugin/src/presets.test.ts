@@ -9,6 +9,7 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 import plugin, { type OOdourPlugin } from './index.ts';
+import { listTurnedOff } from './existing-rules.ts';
 import { testFileGlobs } from './presets.ts';
 import { selectorRules } from './rules/selector-rules.ts';
 
@@ -319,22 +320,27 @@ test('strict turns on max-class-lines at 110 lines, not counting blank lines and
   ]);
 });
 
-test('every preset turns off the size limits it wraps, so each place gets one report, under our message', async () => {
-  const wrapped = [
-    ...Object.keys(sizeLimits),
-    '@typescript-eslint/max-params',
-    'sonarjs/cognitive-complexity',
-  ];
+test('a config turns off an existing rule exactly where it turns on the rule of this plugin that replaces it', async () => {
+  const configs = [...presetNames, 'sonarjs'] as const;
+  const duplicates = listTurnedOff('duplicateOf').flatMap(({ id, stance }) =>
+    'duplicateOf' in stance ? [{ id, replacement: stance.duplicateOf }] : [],
+  );
 
   const settings = await Promise.all(
-    presetNames.flatMap((preset) =>
-      wrapped.map(async (id) => severityOf(await ruleSetting(preset, id))),
+    configs.flatMap((config) =>
+      duplicates.map(async ({ id, replacement }) => [
+        severityOf(await ruleSetting(config, id)),
+        severityOf(await ruleSetting(config, replacement)),
+      ]),
     ),
   );
 
   assert.deepEqual(
     settings,
-    presetNames.flatMap(() => wrapped.map(() => 0)),
+    settings.map(([, replacement]) => [
+      replacement === undefined ? undefined : 0,
+      replacement,
+    ]),
   );
 });
 

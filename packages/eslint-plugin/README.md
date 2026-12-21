@@ -93,7 +93,9 @@ export default defineConfig(
 Every preset also:
 
 - turns on, at `error`, some existing rules of ESLint and typescript-eslint that point at the same problems;
-- turns off the existing rules that one of this plugin's rules replaces, so one problem is reported once;
+- turns off each existing rule that one of the rules it turns on replaces, so one problem is reported once. A limit
+  of your own, such as `complexity: ['error', 10]`, stays on under a preset that does not turn on this plugin's
+  `complexity`;
 - turns off the existing rules whose advice works against these rules, such as one that tells you to make a method
   `static` where moving it to the object whose data it uses is the cure;
 - requires a description on every comment that turns a rule off.
