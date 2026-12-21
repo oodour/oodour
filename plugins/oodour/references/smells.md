@@ -1,7 +1,7 @@
 # Smells
 
-Use when you need a smell's name, how to spot it in JavaScript or TypeScript, its usual cure, or the leaf that holds
-that cure. judging-design.md step 2 sends you here.
+Use when you need a smell's name, how to spot it in JavaScript or TypeScript, its usual cure, or the reference file
+that holds that cure. judging-design.md step 2 sends you here.
 
 Contents: Bloaters; Object-oriented tools misused; Change preventers; Dispensables; Couplers; Outside the families.
 
@@ -161,5 +161,5 @@ Where a smell is known by two names, both are given.
 - **Mysterious Name** and **Loops** are smells too. For names, see Naming in
   [duplication-and-abstraction.md](duplication-and-abstraction.md).
 
-Done looks like: each finding names one smell, says what change it makes expensive, and names the cure from the leaf
-this file points to, read before you recommend it.
+Done looks like: each finding names one smell, says what change it makes expensive, and names the cure from the reference
+file this one points to, read before you recommend it.

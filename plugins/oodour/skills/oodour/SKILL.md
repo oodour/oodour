@@ -24,21 +24,22 @@ functions or a record of closures can play a role as well as a class can.
 
 Advise on a question; change code only on an explicit request to do so, then stop.
 
-When you did change code, end by offering a design review of the change by the `oodour:reviewer` agent, which starts
-with fresh context and so without your reasons for the change. When the developer asked for a review of it, run that
-review, not the offer: launch `oodour:reviewer` with the scope as step 1 of the `oodour-review` skill describes, and
-check its findings against the code before you relay them.
+When you did change code, end by offering a design review of the change by a reviewer agent, which starts with fresh
+context and so without your reasons for the change. When the developer asked for a review of it, run that review, not
+the offer: load the `oodour-review` skill with the Skill tool and follow its step 1, which picks the reviewer agent for
+the trust the developer stated and says what to give it, and check its findings against the code before you relay
+them.
 
-This file only routes. Before you answer each request, follow-up questions included, Read each reference file the
-matching section below names for the request, and every further reference that file sends you to for the smell or
-practice at hand: the steps, the exceptions and the sources are there, not here. An answer written from this file alone
+Before you answer each request, follow-up questions included, Read each reference file the matching section below names
+for the request, and every further reference that file sends you to for the smell or practice at hand: the steps and
+the exceptions are there, not here. An answer written from this file alone
 is incomplete. The developer has the code, not this plugin: state in the answer what a reference says, and name no file
 of the plugin.
 
 ## Shape: new code, or code that must change
 
 1. Pin down what the requirement asks for, and build nothing it does not ask for.
-2. Name the shape of the change and open the matching leaf:
+2. Name the shape of the change and open the matching reference file:
    - a new kind of thing that a conditional switches on, or a flag argument that steers shared code:
      `${CLAUDE_PLUGIN_ROOT}/references/variants-and-conditionals.md`;
    - shared code that callers keep bending with parameters, or duplication you are tempted to remove:
@@ -127,8 +128,8 @@ restructuring, name each test that checks how rather than what, and say what it 
 
 ## Explain
 
-Answer from the leaf that covers the idea, tied to the developer's code where there is code. When no leaf covers the
-idea, say so and answer in general terms.
+Answer from the reference file that covers the idea, tied to the developer's code where there is code. When no
+reference file covers the idea, say so and answer in general terms.
 
 ## JavaScript and TypeScript
 

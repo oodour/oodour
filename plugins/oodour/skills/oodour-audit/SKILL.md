@@ -7,9 +7,9 @@ allowed-tools: Read(${CLAUDE_PLUGIN_ROOT}/**) Bash(node "${CLAUDE_PLUGIN_ROOT}/s
 
 # oodour-audit: design audit of a package or repository
 
-This file only routes. Read `${CLAUDE_PLUGIN_ROOT}/references/judging-design.md`, and for each smell you report the file
-that judging-design.md's step 4 names, before you write the report; the cures and their steps are there, not here. If
-those reads are no longer in your context when you write the report, Read them again first.
+Read `${CLAUDE_PLUGIN_ROOT}/references/judging-design.md`, and for each smell you report the file that judging-design.md's
+step 4 names, before you write the report; the cures and their steps are there, not here. After a context compaction,
+Read them again before you write the report.
 
 ## 1. Scope, trust and map
 

@@ -3,7 +3,7 @@
 Used by every skill in this plugin: by `oodour` for a question about one piece of code, by `oodour-review` for each
 change in a change set, and by `oodour-audit` for each hot spot in a package.
 
-Contents: steps 1-6; Smells and checks this leaf owns: The Squint Test; Is a class hiding inside this one?; Primitive
+Contents: steps 1-6; Smells and checks this file owns: The Squint Test; Is a class hiding inside this one?; Primitive
 Obsession; Consistency; Does it do one job?; More smells.
 
 1. Judge the code by what it costs to change, not by how it looks or by a metric alone. Ask what change is likely, and
@@ -27,13 +27,13 @@ Obsession; Consistency; Does it do one job?; More smells.
    are alike and how, which stand apart, and what decides the next case. Code that answers these at a glance mirrors its
    problem.
 2. Name each smell you see in the vocabulary of named smells and refactorings, and pair it with its usual cure. Rank
-   them; the easiest well-understood one goes first. For a smell's name, how to spot it, and the leaf that holds its
-   cure, Read [smells.md](smells.md).
+   them; the easiest well-understood one goes first. For a smell's name, how to spot it, and the reference file that
+   holds its cure, Read [smells.md](smells.md).
 3. Say plainly when the design is fine. A conditional that only chooses which object to create, an inheritance tree that
    meets all four safe-hierarchy conditions together (shallow, narrow, its subclasses at the edges of the object graph,
    and each subclass using all it inherits), and duplicated lines that may still diverge are often the right call.
    Support that verdict with the specific properties of this code.
-4. For each smell, Read the file that covers it before you recommend a cure. This leaf names the smells; the cures,
+4. For each smell, Read the file that covers it before you recommend a cure. This file names the smells; the cures,
    their steps and their exceptions are in those files, not here:
    - a conditional that switches on a kind, or a flag argument:
      [variants-and-conditionals.md](variants-and-conditionals.md);
@@ -54,7 +54,7 @@ Obsession; Consistency; Does it do one job?; More smells.
    to extend it is also a good way, so imitating it spreads good habits. Code that meets all four is good enough; stop
    there. Classes that each have one job reach these qualities (Does it do one job?, below).
 
-## Smells and checks this leaf owns
+## Smells and checks this file owns
 
 ### The Squint Test
 
@@ -166,7 +166,7 @@ of them leans on the same few values, move that job into a new class and inject 
 methods to small objects and extracting and injecting one duty at a time. These signs mark a job ready to move into a
 new class: names that share a prefix or suffix when a new requirement arrives, an "and" in the description of what the
 class does, parts that change at different rates, a duty a test cannot fake, or a group of methods that leans on the
-same few values. When one shows, weigh the split against the leaf's opening step 1 and the paragraph after this one,
+same few values. When one shows, weigh the split against this file's opening step 1 and the paragraph after this one,
 then split or contain the job as they say. Leave a short method that works alone while nothing asks for a change, yet
 treat the split as a judgment call: an unrequested change is a bet, and one that loosens coupling in the sense of step 1
 is worth making even then. For the steps of Extract Class, see Primitive Obsession above.

@@ -7,9 +7,9 @@ allowed-tools: Read(${CLAUDE_PLUGIN_ROOT}/**)
 
 # oodour-review: design review of a change
 
-This file only routes. Before you report a finding, Read the reference its question in step 3 names, and the file
-judging-design.md sends you to for its smell: the cure, its steps and its exceptions are there, not here. If those reads
-are no longer in your context when you write the report, Read them again first. A finding written from this file alone
+Before you report a finding, Read the reference its question in step 3 names, and the file judging-design.md sends you
+to for its smell: the cure, its steps and its exceptions are there, not here. After a context compaction, Read them
+again before you write the report. A finding written from this file alone
 is incomplete.
 
 ## 1. Scope
@@ -74,7 +74,7 @@ For each changed area, ask:
 - **A new flag or parameter on shared code?** Shared code gaining a boolean or a mode for one caller is the usual path
   to a wrong abstraction: `${CLAUDE_PLUGIN_ROOT}/references/duplication-and-abstraction.md`.
 - **Duplication removed or added?** Judge it by the concept, not by matching text, and by whether a change request is
-  driving it (same leaf).
+  driving it (same reference file).
 - **A collaborator created inside the class, or a new chain through other objects?**
   `${CLAUDE_PLUGIN_ROOT}/references/dependencies-and-messages.md`.
 - **A new subclass or a deeper hierarchy?** `${CLAUDE_PLUGIN_ROOT}/references/inheritance.md`.
