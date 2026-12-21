@@ -88,7 +88,12 @@ export function defineMetricRule<
         ESLintUtils.getParserServices(context);
       }
 
-      const batch = batches.get(sourceCode) ?? { metrics: new Set() };
+      const earlier = batches.get(sourceCode);
+      // A batch that has walked belongs to an earlier run over the same source, which may have asked for other metrics.
+      const batch =
+        earlier === undefined || earlier.measured !== undefined
+          ? { metrics: new Set<Metric<unknown>>() }
+          : earlier;
 
       batches.set(sourceCode, batch);
       batch.metrics.add(metric);

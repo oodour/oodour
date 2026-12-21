@@ -127,6 +127,27 @@ test("a metric rule walks a parser's own node types by the parser's visitor keys
   assert.deepEqual(messages, ['1 2']);
 });
 
+test('linting the same source again with another metric rule measures that metric too', () => {
+  const linter = new Linter();
+  const config = (rule: keyof typeof rules) => [
+    {
+      files: ['**'],
+      languageOptions: { parser },
+      plugins: { m: metricRules },
+      rules: { [`m/${rule}`]: 'error' as const },
+    },
+  ];
+
+  linter.verify('function f(p) { return p ? 1 : 2; }', config('abc'));
+
+  assert.deepEqual(
+    linter
+      .verify(linter.getSourceCode(), config('paths'))
+      .map(({ message }) => message.split(' No automatic')[0]),
+    ['2'],
+  );
+});
+
 test('two metric rules on one file share one walk', () => {
   const visits: string[] = [];
   const tracing = (label: string): Metric<number> =>
