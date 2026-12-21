@@ -89,6 +89,7 @@ test("a repository's JavaScript and TypeScript files are its sources, named from
     inScope: ['src/a.ts', 'src/b.jsx'],
     skipped: [],
     ignored: undefined,
+    isTest,
   });
 });
 
@@ -438,6 +439,7 @@ test('outside a repository a folder whose name ends in a dot holds no source and
     inScope: ['a.ts'],
     skipped: ['odd.'],
     ignored: undefined,
+    isTest,
   });
 });
 
@@ -662,6 +664,7 @@ test('in a repository not trusted, a scope folder its parent .gitignore ignores 
     inScope: [],
     skipped: [],
     ignored: 'whole scope',
+    isTest,
   });
 });
 
@@ -764,5 +767,6 @@ test('outside a repository the sources are the files below the scope, without no
     inScope: ['b.mjs', 'src/a.ts'],
     skipped: [],
     ignored: undefined,
+    isTest,
   });
 });

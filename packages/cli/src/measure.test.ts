@@ -13,6 +13,21 @@ import {
 } from './measure.ts';
 import { nodeHost } from './host.ts';
 
+test('measuring a scope that is a test folder measures no production file, trusted or not', (context) => {
+  const root = repositoryWith(context, [
+    { 'tests/a.ts': 'export const a = 1;' },
+  ]);
+  const scope = join(root, 'tests');
+
+  assert.deepEqual(
+    [
+      measureUntrustedFiles(scope, nodeHost).files,
+      measureTrustedFiles(scope, nodeHost).files,
+    ],
+    [[], []],
+  );
+});
+
 const unitMetricNames = [
   'complexity',
   'abc-size',

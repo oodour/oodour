@@ -5,7 +5,6 @@ import {
   dependentsThroughReexports,
   type FileMeasures,
   type FunctionComplexity,
-  isTest,
   measure,
   type ModuleShape,
   moduleShape,
@@ -37,6 +36,7 @@ interface Readings {
   readonly modules: ReturnType<typeof readModules>;
   readonly dependents: ReturnType<typeof dependentsThroughReexports>;
   readonly history: History;
+  readonly isTest: (file: string) => boolean;
 }
 
 export function measureTrustedScope(
@@ -74,7 +74,7 @@ function measureCounted(
   history: History,
   host: Host,
 ): Measured {
-  const { inScope, skipped, ignored } = found;
+  const { inScope, skipped, ignored, isTest } = found;
   const readings = readingsOf(found, history, host);
   const production = inScope.filter((file) => !isTest(file));
   const isReexportOnly = (file: string): boolean =>
@@ -98,7 +98,7 @@ function measureCounted(
 }
 
 function readingsOf(
-  { root, all, inScope }: Sources,
+  { root, all, inScope, isTest }: Sources,
   history: History,
   host: Host,
 ): Readings {
@@ -111,6 +111,7 @@ function readingsOf(
     modules,
     dependents: importersIn(inScope, dependentsThroughReexports(modules)),
     history,
+    isTest,
   };
 }
 
@@ -131,6 +132,7 @@ function importersIn(
 
 const dependentCounts = (
   importers: readonly string[],
+  isTest: (file: string) => boolean,
 ): FileMeasures['dependents'] => ({
   production: importers.filter((importer) => !isTest(importer)).length,
   test: importers.filter(isTest).length,
@@ -166,7 +168,10 @@ function measuredFile(
     file,
     commits: readings.history.commitsOf(file),
     // Stryker disable next-line ArrayDeclaration: every file listed has its dependents, an empty list at least
-    dependents: dependentCounts(readings.dependents.get(file) ?? []),
+    dependents: dependentCounts(
+      readings.dependents.get(file) ?? [],
+      readings.isTest,
+    ),
     largest: result.largest,
     exportsConcreteClass: facts.concreteClasses.length > 0,
     concreteClassesNamed: facts.concreteClassesNamed,

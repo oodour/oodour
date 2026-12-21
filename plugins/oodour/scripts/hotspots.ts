@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { churn } from './churn.ts';
 import { type FunctionComplexity, functionComplexity } from './complexity.ts';
-import { type Ignored, isTest, type Sources, sources } from './files.ts';
+import { type Ignored, type Sources, sources } from './files.ts';
 import { gitIn, repositoryTop } from './git.ts';
 import { type History, historyOf, uncountedHistory } from './history.ts';
 import type { Host } from './host.ts';
@@ -35,6 +35,7 @@ interface Surveyed {
   readonly modules: ReadonlyMap<string, ModuleFacts>;
   readonly dependents: ReadonlyMap<string, readonly string[]>;
   readonly history: History;
+  readonly isTest: (file: string) => boolean;
 }
 
 export function measureTrustedScope(
@@ -72,13 +73,14 @@ function measureCounted(
   history: History,
   host: Host,
 ): Measured {
-  const { root, all, inScope, skipped, ignored } = found;
+  const { root, all, inScope, skipped, ignored, isTest } = found;
   const modules = readModules(root, all, host);
   const survey = {
     root,
     modules,
     dependents: importersIn(inScope, dependentsThroughReexports(modules)),
     history,
+    isTest,
   };
   const production = inScope.filter((file) => !isTest(file));
   const measured = production
@@ -126,7 +128,10 @@ function measureFile(
     file,
     commits: survey.history.commitsOf(file),
     // Stryker disable next-line ArrayDeclaration: every file listed has its dependents, an empty list at least
-    dependents: dependentCounts(survey.dependents.get(file) ?? []),
+    dependents: dependentCounts(
+      survey.dependents.get(file) ?? [],
+      survey.isTest,
+    ),
     largest: largestOf(complexity.functions),
     exportsConcreteClass: concreteClasses.length > 0,
     concreteClassesNamed,
@@ -150,6 +155,7 @@ function importersIn(
 
 function dependentCounts(
   importers: readonly string[],
+  isTest: (file: string) => boolean,
 ): FileMeasures['dependents'] {
   return {
     production: importers.filter((importer) => !isTest(importer)).length,

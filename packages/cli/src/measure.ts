@@ -12,7 +12,6 @@ import {
   flogScore,
   groupDefaultSites,
   halsteadVolume,
-  isTest,
   isTyped,
   manualDispatch,
   maxParams,
@@ -203,7 +202,7 @@ function measureSources(
   found: Sources,
   sourceOf: SourceReader,
 ): Omit<MeasuredScope, 'trusted'> {
-  const { root, inScope, skipped, ignored } = found;
+  const { root, inScope, skipped, ignored, isTest } = found;
   const notParsed: string[] = [];
   const untyped: { file: string; reason: string }[] = [];
   const sites: FileSite[] = [];

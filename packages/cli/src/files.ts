@@ -1,4 +1,5 @@
 import { statSync } from 'node:fs';
+import { isTest } from '@oodour/core';
 import { placeBelow } from './below.ts';
 import { repositoryTop, type Repository } from './git.ts';
 import type { Host, Listed } from './host.ts';
@@ -22,6 +23,8 @@ export interface Sources {
   readonly inScope: readonly string[];
   readonly skipped: readonly string[];
   readonly ignored: Ignored;
+  // Whether a listed file is a test, judged by its path from the repository's top, the scope's own folders included.
+  readonly isTest: (file: string) => boolean;
 }
 
 const source = /(?<!\.d)\.[cm]?[jt]sx?$/;
@@ -293,8 +296,11 @@ const isReachedThroughLink = (
   host.lstat(root)?.isSymbolicLink() === true ||
   (top !== undefined && placeBelow(top, host)(root) !== 'direct');
 
-function sourcesWalked(scope: string, host: Host): Sources {
-  const root = host.resolve(scope);
+// The ignore files that apply to a scope reached through no link; undefined outside a repository.
+function ignoringBelowTop(
+  root: string,
+  host: Host,
+): Ignoring | 'whole scope' | undefined {
   const top = repositoryTop(root, host);
 
   if (isReachedThroughLink(root, top, host)) {
@@ -303,16 +309,43 @@ function sourcesWalked(scope: string, host: Host): Sources {
     );
   }
 
-  const ignoring = top === undefined ? undefined : ignoringAt(top, root, host);
+  return top === undefined ? undefined : ignoringAt(top, root, host);
+}
+
+// The walk names files from the scope, so the folders from the repository's top down to it are put back first.
+const testsBelow = (
+  ignoring: Ignoring | undefined,
+): ((file: string) => boolean) =>
+  ignoring === undefined
+    ? isTest
+    : (file) => isTest(joined(ignoring.prefix, file));
+
+function sourcesWalked(scope: string, host: Host): Sources {
+  const root = host.resolve(scope);
+  const ignoring = ignoringBelowTop(root, host);
 
   if (ignoring === 'whole scope') {
-    return { root, all: [], inScope: [], skipped: [], ignored: ignoring };
+    return {
+      root,
+      all: [],
+      inScope: [],
+      skipped: [],
+      ignored: ignoring,
+      isTest,
+    };
   }
 
   const { files, skipped, ignored } = filesBelow(root, host, ignoring);
   const all = files.filter(isSourceOnDisk(root, host));
 
-  return { root, all, inScope: all, skipped, ignored };
+  return {
+    root,
+    all,
+    inScope: all,
+    skipped,
+    ignored,
+    isTest: testsBelow(ignoring),
+  };
 }
 
 function sourcesListedByGit(repository: Repository, host: Host): Sources {
@@ -334,5 +367,6 @@ function sourcesListedByGit(repository: Repository, host: Host): Sources {
     inScope: all.filter((file) => file.startsWith(prefix)),
     skipped: [],
     ignored: undefined,
+    isTest,
   };
 }

@@ -87,6 +87,24 @@ test("measuring a scope joins each production file's commits, dependents, larges
   assert.deepEqual(measured.reexportsOnly, ['src/index.ts']);
 });
 
+test('a scope that is a test folder holds no production file, trusted or not', (context) => {
+  const root = repositoryWith(context, [
+    {
+      'tests/a.ts': 'export const a = 1;',
+      'tests/b.ts': "import { a } from './a';\nexport const b = a;",
+    },
+  ]);
+  const scope = join(root, 'tests');
+
+  assert.deepEqual(
+    [
+      measureUntrustedScope(scope, nodeHost).files,
+      measureTrustedScope(scope, '12 months ago', nodeHost).files,
+    ],
+    [[], []],
+  );
+});
+
 test("a file's largest function is the first of its most complex ones", (context) => {
   const root = folderWith(context, {
     'a.ts': [
