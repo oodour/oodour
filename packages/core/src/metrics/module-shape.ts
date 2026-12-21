@@ -32,11 +32,11 @@ export interface ModuleShape {
   readonly classNameByExportName: ReadonlyMap<string, string>;
   /**
    * The names the file exports from its own scope, `default` included: what it declares and exports, and what
-   * `export { … }` without `from` exports. Names passed on with `export … from` are in `reexports`, and names bound
-   * by destructuring are left out.
+   * `export { … }` without `from` exports. Names passed on with `export … from` are in `reexports` only, a name
+   * imported and then exported by `export { … }` is in both, and names bound by destructuring are left out.
    */
   readonly ownExportNames: readonly string[];
-  /** What the file passes on from other modules. */
+  /** What the file passes on from other modules, with `export … from` or by exporting a name an import bound. */
   readonly reexports: readonly {
     readonly specifier: string;
     readonly originalNameByExportName: ReexportedNames;
@@ -226,6 +226,36 @@ function namesExportedBy(
   ]);
 }
 
+/** The name each import binds in the file, with the module and the name it takes there; namespace imports left out. */
+type ImportBindings = ReadonlyMap<string, ModuleShape['importedNames'][number]>;
+
+function importBindingsOf(
+  statements: readonly TSESTree.ProgramStatement[],
+): ImportBindings {
+  return new Map(
+    statements.flatMap((statement) =>
+      statement.type === AST_NODE_TYPES.ImportDeclaration
+        ? statement.specifiers.flatMap((specifier) =>
+            specifier.type === AST_NODE_TYPES.ImportNamespaceSpecifier
+              ? []
+              : [
+                  [
+                    specifier.local.name,
+                    {
+                      specifier: statement.source.value,
+                      name:
+                        specifier.type === AST_NODE_TYPES.ImportSpecifier
+                          ? nameOf(specifier.imported)
+                          : 'default',
+                    },
+                  ] as const,
+                ],
+          )
+        : [],
+    ),
+  );
+}
+
 function ownExportNamesOf(statement: TSESTree.ProgramStatement): string[] {
   if (statement.type === AST_NODE_TYPES.ExportDefaultDeclaration) {
     return ['default'];
@@ -255,8 +285,10 @@ function declaredNames(
     : identifierNames(declaration.id);
 }
 
+/** An `export { … }` of names an import bound passes them on from the module they were imported from. */
 function reexportsOf(
   statement: TSESTree.ProgramStatement,
+  imported: ImportBindings,
 ): ModuleShape['reexports'] {
   if (
     statement.type === AST_NODE_TYPES.ExportAllDeclaration &&
@@ -267,18 +299,31 @@ function reexportsOf(
     ];
   }
 
-  return statement.type === AST_NODE_TYPES.ExportNamedDeclaration &&
-    statement.source !== null
-    ? [
-        {
-          specifier: statement.source.value,
-          originalNameByExportName: new Map(
-            namesExportedBy(statement.specifiers),
-          ),
-        },
-      ]
-    : [];
+  if (statement.type !== AST_NODE_TYPES.ExportNamedDeclaration) {
+    return [];
+  }
+
+  if (statement.source !== null) {
+    return [
+      {
+        specifier: statement.source.value,
+        originalNameByExportName: new Map(
+          namesExportedBy(statement.specifiers),
+        ),
+      },
+    ];
+  }
+
+  return namesExportedBy(statement.specifiers).flatMap(([exported, local]) =>
+    present(imported.get(local)).map(({ specifier, name }) => ({
+      specifier,
+      originalNameByExportName: new Map([[exported, name]]),
+    })),
+  );
 }
+
+const present = <TValue>(value: TValue | undefined): TValue[] =>
+  value === undefined ? [] : [value];
 
 function importedNamesOf(
   statement: TSESTree.ProgramStatement,
@@ -344,6 +389,7 @@ export const moduleShape = defineMetric({
     const declared = new Set<string | undefined>(
       statements.map((statement) => classDeclaredBy(statement)?.id?.name),
     );
+    const imported = importBindingsOf(statements);
 
     return {
       importSpecifiers: [...importSpecifiers, ...augmentedModules(statements)],
@@ -356,7 +402,9 @@ export const moduleShape = defineMetric({
         ),
       classNameByExportName: classNamesByExportName(statements),
       ownExportNames: statements.flatMap(ownExportNamesOf),
-      reexports: statements.flatMap(reexportsOf),
+      reexports: statements.flatMap((statement) =>
+        reexportsOf(statement, imported),
+      ),
       importedNames: statements.flatMap(importedNamesOf),
       namespaceImports: statements.flatMap(namespaceImportsOf),
       createdClasses: [...created].filter((name) => declared.has(name)),

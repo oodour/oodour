@@ -111,15 +111,18 @@ function importsBehindReexports(
     ],
     ({ from }) => from,
   );
+  const namesFrom = (imported: string): string[] | undefined => {
+    const names = taken.get(imported);
+
+    return names && [...new Set(names.map(({ name }) => name))];
+  };
   const byNamesAlone = (imported: string): boolean =>
     imports.indexOf(imported) === imports.lastIndexOf(imported) &&
     !namespaceImports.includes(imported) &&
     shapes.get(imported)?.reexportsOnly === true;
   const behindNames = (imported: string): string[] | undefined =>
     byNamesAlone(imported)
-      ? taken
-          .get(imported)
-          ?.map(({ name }) => behind(imported, name) ?? imported)
+      ? namesFrom(imported)?.map((name) => behind(imported, name) ?? imported)
       : undefined;
 
   return reexportsOnly

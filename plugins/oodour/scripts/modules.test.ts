@@ -197,6 +197,45 @@ test('a file whose statements only pass on what other files export only re-expor
   );
 });
 
+test('a file names a concrete class that another file imports and then exports by name', (context) => {
+  const modules = modulesOf(context, {
+    'store.ts': 'export class Store {}',
+    'barrel.ts':
+      "import { Store as Kept } from './store';\nexport { Kept as Shelf };",
+    'a.ts': "import { Shelf } from './barrel';",
+  });
+
+  assert.deepEqual(modules.get('a.ts')?.concreteClassesNamed, ['Store']);
+});
+
+test('the file behind a name is listed once when a file imports it from a file that only re-exports and exports it again', (context) => {
+  const modules = modulesOf(context, {
+    'store.ts': 'export class Store {}',
+    'index.ts': "export * from './store';",
+    'a.ts':
+      "import { Store } from './index';\nexport { Store };\nexport const a = 1;",
+  });
+
+  assert.deepEqual(modules.get('a.ts')?.imports, ['store.ts']);
+});
+
+test('a named import from a file that imports names and exports them counts as an import of only the file the name comes from', (context) => {
+  const modules = modulesOf(context, {
+    'barrel.ts':
+      "import { flag } from './flag';\nimport other from './other';\nexport { flag, other };",
+    'flag.ts': 'export const flag = 1;',
+    'other.ts': 'export default 2;',
+    'flag.test.ts': "import { flag } from './barrel';",
+    'other.test.ts': "import { other } from './barrel';",
+  });
+  const dependents = dependentsThroughReexports(modules);
+
+  assert.deepEqual(
+    [dependents.get('flag.ts'), dependents.get('other.ts')],
+    [['flag.test.ts'], ['other.test.ts']],
+  );
+});
+
 test('the concrete classes of a file are the classes it exports that are not abstract', (context) => {
   const modules = modulesOf(context, {
     'a.ts': [

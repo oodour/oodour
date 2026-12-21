@@ -167,7 +167,7 @@ function namesTaken(
   return new Map(
     [...Map.groupBy(named, ({ from }) => from)].map(([from, names]) => [
       from,
-      names.map(({ name }) => name),
+      [...new Set(names.map(({ name }) => name))],
     ]),
   );
 }

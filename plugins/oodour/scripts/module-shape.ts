@@ -109,28 +109,54 @@ function reexportsOf(
   statements: readonly ts.Statement[],
   resolve: (specifier: string) => string | undefined,
 ): ModuleShape['reexports'] {
+  return [
+    ...statements
+      .filter(ts.isExportDeclaration)
+      .flatMap((declaration) => reexportFrom(declaration, resolve)),
+    ...importsExported(statements, resolve),
+  ];
+}
+
+/** An `export { … }` of names an import bound passes them on from the file they were imported from. */
+function importsExported(
+  statements: readonly ts.Statement[],
+  resolve: (specifier: string) => string | undefined,
+): ModuleShape['reexports'] {
+  const imported = importBindingsOf(statements, resolve);
+
   return statements
     .filter(ts.isExportDeclaration)
-    .flatMap(({ moduleSpecifier, exportClause }) => {
-      const from =
-        moduleSpecifier && ts.isStringLiteral(moduleSpecifier)
-          ? resolve(moduleSpecifier.text)
-          : undefined;
+    .flatMap(localNameByExportName)
+    .flatMap(([exported, local]) =>
+      present(imported.get(local)).map(({ from, name }) => ({
+        from,
+        originalNameByExportName: new Map([[exported, name]]),
+      })),
+    );
+}
 
-      if (
-        from === undefined ||
-        (exportClause !== undefined && !ts.isNamedExports(exportClause))
-      ) {
-        return [];
-      }
+function reexportFrom(
+  { moduleSpecifier, exportClause }: ts.ExportDeclaration,
+  resolve: (specifier: string) => string | undefined,
+): ModuleShape['reexports'] {
+  const from =
+    moduleSpecifier && ts.isStringLiteral(moduleSpecifier)
+      ? resolve(moduleSpecifier.text)
+      : undefined;
 
-      const originalNameByExportName =
-        exportClause === undefined
-          ? ('all' as const)
-          : new Map(namesExportedBy(exportClause));
+  if (
+    from === undefined ||
+    (exportClause !== undefined && !ts.isNamedExports(exportClause))
+  ) {
+    return [];
+  }
 
-      return [{ from, originalNameByExportName }];
-    });
+  const originalNameByExportName =
+    exportClause === undefined
+      ? ('all' as const)
+      : new Map(namesExportedBy(exportClause));
+
+  return [{ from, originalNameByExportName }];
 }
 
 function importedNamesOf(
@@ -151,6 +177,39 @@ function importedNamesOf(
             name,
           }));
     });
+}
+
+/** The name each import binds in the file, with the file and the name it takes there; namespace imports left out. */
+function importBindingsOf(
+  statements: readonly ts.Statement[],
+  resolve: (specifier: string) => string | undefined,
+): ReadonlyMap<string, ModuleShape['importedNames'][number]> {
+  return new Map(
+    statements
+      .filter(ts.isImportDeclaration)
+      .flatMap(({ moduleSpecifier, importClause }) => {
+        const from = ts.isStringLiteral(moduleSpecifier)
+          ? resolve(moduleSpecifier.text)
+          : undefined;
+        const bindings = [
+          ...present(importClause?.name).map(
+            ({ text }) => [text, 'default'] as const,
+          ),
+          ...present(importClause?.namedBindings)
+            .filter(ts.isNamedImports)
+            .flatMap(({ elements }) =>
+              elements.map(
+                ({ name, propertyName }) =>
+                  [name.text, (propertyName ?? name).text] as const,
+              ),
+            ),
+        ];
+
+        return from === undefined
+          ? []
+          : bindings.map(([local, name]) => [local, { from, name }] as const);
+      }),
+  );
 }
 
 function namespaceImportsOf(

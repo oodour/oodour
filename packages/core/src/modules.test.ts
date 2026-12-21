@@ -361,6 +361,28 @@ describe('linkModules', () => {
 
     assert.deepEqual(modules.get('a.ts')?.concreteClassesNamed, ['Store']);
   });
+
+  it('lists the file behind a name once when a file imports it from a file that only re-exports and exports it again', () => {
+    const modules = modulesOf({
+      'store.ts': 'export class Store {}',
+      'index.ts': "export * from './store';",
+      'a.ts':
+        "import { Store } from './index';\nexport { Store };\nexport const a = 1;",
+    });
+
+    assert.deepEqual(modules.get('a.ts')?.imports, ['store.ts']);
+  });
+
+  it('names a concrete class that a file imports and then exports by name', () => {
+    const modules = modulesOf({
+      'store.ts': 'export class Store {}',
+      'barrel.ts':
+        "import { Store as Kept } from './store';\nexport { Kept as Shelf };",
+      'a.ts': "import { Shelf } from './barrel';",
+    });
+
+    assert.deepEqual(modules.get('a.ts')?.concreteClassesNamed, ['Store']);
+  });
 });
 
 describe('dependentsThroughReexports', () => {
@@ -400,6 +422,23 @@ describe('dependentsThroughReexports', () => {
       'other.ts': 'export const other = 2;',
       'flag.test.ts': "import { flag } from './index';",
       'other.test.ts': "import { other } from './index';",
+    });
+    const dependents = dependentsThroughReexports(modules);
+
+    assert.deepEqual(
+      [dependents.get('flag.ts'), dependents.get('other.ts')],
+      [['flag.test.ts'], ['other.test.ts']],
+    );
+  });
+
+  it('counts a named import from a file that imports names and exports them as an import of only the file the name comes from', () => {
+    const modules = modulesOf({
+      'barrel.ts':
+        "import { flag } from './flag';\nimport other from './other';\nexport { flag, other };",
+      'flag.ts': 'export const flag = 1;',
+      'other.ts': 'export default 2;',
+      'flag.test.ts': "import { flag } from './barrel';",
+      'other.test.ts': "import { other } from './barrel';",
     });
     const dependents = dependentsThroughReexports(modules);
 
