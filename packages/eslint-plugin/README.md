@@ -114,6 +114,10 @@ page says which of the two it is.
 - `sonarjs`: this plugin's `cognitive-complexity` rule, which runs eslint-plugin-sonarjs's rule under its own message.
   Install eslint-plugin-sonarjs; it need not be registered.
 
+These three configs do not follow the tiers: each turns on every rule it holds, those of the strict tier included.
+Beside `recommended` they add `unicorn/no-array-splice`, `functional/immutable-data` and `cognitive-complexity` at
+its strict limit of 4. Turn off any of them you do not want after the config.
+
 ```ts
 import oodour from '@oodour/eslint-plugin';
 import { defineConfig } from 'eslint/config';
