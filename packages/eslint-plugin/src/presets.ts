@@ -2,6 +2,7 @@ import eslintCommentsPlugin from '@eslint-community/eslint-plugin-eslint-comment
 import tseslintPlugin from '@typescript-eslint/eslint-plugin';
 import type { Companion, OopRuleModule, Tier } from './create-rule.ts';
 import { listCues, listTurnedOff, type CatalogRow } from './existing-rules.ts';
+import { optionalPluginRule } from './upstream-rule.ts';
 
 /** The prefix of this plugin's rule IDs: `@oodour/type-hopping-chain`. */
 export const pluginNamespace = '@oodour';
@@ -201,7 +202,7 @@ const strictRulesOf: RulesOf = (entries) =>
   );
 
 /** A rule a preset turns on: one of this plugin's own, or a cue from the catalog. */
-interface PresetEntry {
+export interface PresetEntry {
   readonly id: string;
   readonly setting: 'error' | ['error', ...unknown[]];
   /** The setting in the strict presets, when it differs from `setting`. */
@@ -237,7 +238,7 @@ function ownRuleEntries(plugin: RegisteredPlugin): readonly PresetEntry[] {
   }));
 }
 
-function cueEntries(): readonly PresetEntry[] {
+export function cueEntries(): readonly PresetEntry[] {
   return listCues().map((row) => {
     const { id, source, stance } = row;
 
@@ -253,11 +254,30 @@ function cueEntries(): readonly PresetEntry[] {
   });
 }
 
-// Core rules never need type information.
+// Core rules never need type information. A companion's rule is read from its plugin when installed.
 function requiresTypeChecking({ source, name }: CatalogRow): boolean {
+  const companion = companions.find((candidate) => candidate === source);
+  const rule: unknown =
+    companion === undefined
+      ? source === '@typescript-eslint'
+        ? tseslintPlugin.rules[name]
+        : undefined
+      : optionalPluginRule('', `eslint-plugin-${companion}`, name).module;
+
+  return hasTypedDocs(rule);
+}
+
+function hasTypedDocs(rule: unknown): boolean {
+  const meta = isObject(rule) && 'meta' in rule ? rule.meta : undefined;
+  const docs = isObject(meta) && 'docs' in meta ? meta.docs : undefined;
+
   return (
-    tseslintPlugin.rules[name]?.meta.docs.requiresTypeChecking === true &&
-    // Stryker disable next-line ConditionalExpression: no catalog row from another source shares a typed typescript-eslint rule's name
-    source === '@typescript-eslint'
+    isObject(docs) &&
+    'requiresTypeChecking' in docs &&
+    docs.requiresTypeChecking === true
   );
+}
+
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
 }

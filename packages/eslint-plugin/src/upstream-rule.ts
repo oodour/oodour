@@ -42,7 +42,12 @@ function loadedRule(
   ruleName: string,
   load: (id: string) => unknown,
 ): unknown {
-  const plugin = loadedPlugin(packageName, load);
+  const loaded = loadedPlugin(packageName, load);
+  // `require` of an ES module plugin returns its namespace, which holds the plugin as `default`.
+  const plugin =
+    isObject(loaded) && !('rules' in loaded) && 'default' in loaded
+      ? loaded.default
+      : loaded;
 
   return hasRules(plugin) ? ownRule(plugin.rules, ruleName) : undefined;
 }

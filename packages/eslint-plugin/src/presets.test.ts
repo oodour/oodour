@@ -10,7 +10,7 @@ import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 import plugin, { type OOdourPlugin } from './index.ts';
 import { listTurnedOff } from './existing-rules.ts';
-import { testFileGlobs } from './presets.ts';
+import { cueEntries, testFileGlobs } from './presets.ts';
 import { selectorRules } from './rules/selector-rules.ts';
 
 const typeHoppingChain = '@oodour/type-hopping-chain';
@@ -526,6 +526,16 @@ test('the sonarjs companion turns on the cognitive-complexity limit as a rule of
   assert.deepEqual(
     await ruleSetting('sonarjs', '@oodour/cognitive-complexity'),
     [2, 4],
+  );
+});
+
+test("a companion cue needs type information exactly when its plugin's rule says so", () => {
+  const typed = (id: string): boolean | undefined =>
+    cueEntries().find((entry) => entry.id === id)?.typed;
+
+  assert.deepEqual(
+    [typed('functional/immutable-data'), typed('unicorn/no-array-sort')],
+    [true, false],
   );
 });
 
