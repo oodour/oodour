@@ -151,7 +151,12 @@ function measuredFile(
   file: string,
   readings: Readings,
 ): FileMeasures | { readonly parseError: string } {
-  const result = readings.parsed.get(file) ?? parsedFile(readings.root, file);
+  const result = readings.parsed.get(file);
+
+  if (result === undefined) {
+    // Stryker disable next-line StringLiteral: every file in scope is among the files parsed, so nothing reaches this message
+    throw new Error(`${file} was not parsed.`);
+  }
 
   if ('parseError' in result) {
     return result;
