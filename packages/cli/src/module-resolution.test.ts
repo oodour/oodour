@@ -53,6 +53,20 @@ test('a link inside the root that leads outside it leads nowhere', (context) => 
   );
 });
 
+test('a path holding a NUL byte names nothing, so an import that holds one resolves to nothing', (context) => {
+  const root = folderWith(context, { 'b.ts': '' });
+  const files = boundedTo(root, nodeHost);
+  const withNul = join(root, 'b\0c');
+
+  assert.deepEqual(
+    [
+      ...answersAbout(files, withNul, withNul, withNul),
+      files.realpath(withNul),
+    ],
+    [false, undefined, false, [], withNul],
+  );
+});
+
 test('reading a config lists no folders, since only its compiler options count', (context) => {
   const root = folderWith(context, { 'y.json': '{}' });
 

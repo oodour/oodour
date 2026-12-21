@@ -18,7 +18,9 @@ interface BoundedFiles extends ts.ParseConfigFileHost {
 // On Windows, reading a path such as \\host\share\x.json sends the user's credentials to that host.
 export function boundedTo(root: string, host: Host): BoundedFiles {
   const place = placeBelow(root, host);
-  const inside = (path: string): boolean => place(path) !== undefined;
+  // No file system can open a path that holds a NUL byte; asked about one, Node.js throws instead of answering.
+  const inside = (path: string): boolean =>
+    !path.includes('\0') && place(path) !== undefined;
 
   return {
     useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
